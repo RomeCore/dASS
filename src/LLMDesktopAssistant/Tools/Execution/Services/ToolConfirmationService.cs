@@ -82,7 +82,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 		{
 			if (!approval.Approved)
 			{
-				ctx.Call.Status = ToolStatus.Cancelled;
+				ctx.Call.Status = ToolStatus.Rejected;
 				ctx.Call.AppendResultLine("User has cancelled the tool execution. " +
 					"Maybe it can be dangerous or unwanted to proceed.");
 				Memorize(ctx, approval);
