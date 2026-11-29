@@ -1,0 +1,172 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			 xmlns:local="using:LLMDesktopAssistant.MVVM.Debug"
+			 xmlns:txt="using:LLMDesktopAssistant.Controls.Text"
+			 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
+			 xmlns:loc="using:LLMDesktopAssistant.Localization"
+			 mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="750"
+			 x:Class="LLMDesktopAssistant.MVVM.Debug.InlineMarkupDebugPageView"
+			 x:DataType="local:InlineMarkupDebugPageViewModel">
+
+	<UserControl.Styles>
+		<Style Selector="TextBlock.label">
+			<Setter Property="FontSize" Value="{DynamicResource FontSizeS}" />
+			<Setter Property="FontWeight" Value="SemiBold" />
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+		</Style>
+		<Style Selector="TextBlock.hint">
+			<Setter Property="FontSize" Value="{DynamicResource FontSizeS}" />
+			<Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
+		</Style>
+	</UserControl.Styles>
+
+	<Grid ColumnDefinitions="*,340"
+		  ColumnSpacing="12"
+		  Margin="8">
+
+		<!-- Playground -->
+
+		<DockPanel Grid.Column="0">
+
+			<Border DockPanel.Dock="Top"
+					BorderBrush="{DynamicResource BorderSubtle}"
+					BorderThickness="0,0,0,1"
+					Padding="0,0,0,6"
+					Margin="0,0,0,8">
+				<TextBlock Classes="hint"
+						   TextWrapping="Wrap"
+						   Text="{loc:Loc debug.inline_markup.hint}" />
+			</Border>
+
+			<StackPanel DockPanel.Dock="Top" Spacing="4">
+
+				<DockPanel>
+					<TextBlock Classes="label"
+							   VerticalAlignment="Center"
+							   Text="{loc:Loc debug.inline_markup.source}" />
+					<StackPanel Orientation="Horizontal"
+								Spacing="4"
+								HorizontalAlignment="Right">
+						<Button Classes="ghost"
+								Content="{loc:Loc debug.inline_markup.escape}"
+								Command="{Binding EscapeCommand}" />
+						<Button Classes="ghost"
+								Content="{loc:Loc debug.inline_markup.reset}"
+								Command="{Binding ResetCommand}" />
+					</StackPanel>
+				</DockPanel>
+
+				<TextBox Text="{Binding Source, Mode=TwoWay}"
+						 AcceptsReturn="True"
+						 TextWrapping="Wrap"
+						 FontFamily="Consolas"
+						 FontSize="{DynamicResource FontSizeS}"
+						 MinHeight="110"
+						 MaxHeight="220"
+						 VerticalAlignment="Stretch"
+						 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+				<TextBlock Text="{Binding Error}"
+						   IsVisible="{Binding HasError}"
+						   TextWrapping="Wrap"
+						   FontFamily="Consolas"
+						   FontSize="{DynamicResource FontSizeS}"
+						   Foreground="{DynamicResource StatusErrorBase}" />
+
+			</StackPanel>
+
+			<TextBlock DockPanel.Dock="Top"
+					   Classes="label"
+					   Margin="0,8,0,4"
+					   Text="{loc:Loc debug.inline_markup.rendered}" />
+
+			<StackPanel DockPanel.Dock="Bottom"
+						Height="190"
+						Margin="0,8,0,0"
+						Spacing="4">
+
+				<TextBlock Classes="label" Text="{loc:Loc debug.inline_markup.tree}" />
+
+				<TextBox Text="{Binding Tree}"
+						 IsReadOnly="True"
+						 AcceptsReturn="True"
+						 TextWrapping="NoWrap"
+						 FontFamily="Consolas"
+						 FontSize="{DynamicResource FontSizeS}"
+						 BorderThickness="0"
+						 Background="{DynamicResource PanelBackground}"
+						 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+						 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+			</StackPanel>
+
+			<Border Background="{DynamicResource PanelBackground}"
+					BorderBrush="{DynamicResource BorderSubtle}"
+					BorderThickness="1"
+					CornerRadius="{DynamicResource RadiusM}"
+					Padding="12,10">
+				<scroll:SmoothScrollViewer VerticalScrollBarVisibility="Auto"
+										   BringIntoViewOnFocusChange="False">
+					<txt:InlineMarkupTextBlock MarkupText="{Binding PreviewMarkup}"
+											   TextWrapping="Wrap" />
+				</scroll:SmoothScrollViewer>
+			</Border>
+
+		</DockPanel>
+
+		<!-- Catalogue -->
+
+		<DockPanel Grid.Column="1">
+
+			<StackPanel DockPanel.Dock="Top"
+						Spacing="2"
+						Margin="0,0,0,6">
+				<TextBlock Classes="label" Text="{loc:Loc debug.inline_markup.samples}" />
+				<TextBlock Classes="hint"
+						   TextWrapping="Wrap"
+						   Text="{loc:Loc debug.inline_markup.samples.hint}" />
+			</StackPanel>
+
+			<ListBox ItemsSource="{Binding Samples}"
+					 SelectedItem="{Binding SelectedSample}"
+					 Background="Transparent"
+					 BorderThickness="0">
+
+				<ListBox.ItemTemplate>
+					<DataTemplate x:DataType="local:InlineMarkupSample">
+						<StackPanel Spacing="3" Margin="0,4">
+
+							<TextBlock Text="{Binding Name}"
+									   FontSize="{DynamicResource FontSizeS}"
+									   Foreground="{DynamicResource TextTertiary}" />
+
+							<TextBlock Text="{Binding Markup}"
+									   FontFamily="Consolas"
+									   FontSize="12"
+									   TextWrapping="Wrap"
+									   Foreground="{DynamicResource TextSecondary}" />
+
+							<txt:InlineMarkupTextBlock MarkupText="{Binding RenderedMarkup}"
+													   TextWrapping="Wrap"
+													   IsVisible="{Binding !HasError}" />
+
+							<TextBlock Text="{Binding Error}"
+									   FontFamily="Consolas"
+									   FontSize="12"
+									   TextWrapping="Wrap"
+									   Foreground="{DynamicResource StatusErrorBase}"
+									   IsVisible="{Binding HasError}" />
+
+						</StackPanel>
+					</DataTemplate>
+				</ListBox.ItemTemplate>
+
+			</ListBox>
+
+		</DockPanel>
+
+	</Grid>
+
+</UserControl>

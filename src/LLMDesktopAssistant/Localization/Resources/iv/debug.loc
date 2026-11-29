@@ -27,6 +27,16 @@ highlight_textbox.reset: Reset sample
 highlight_textbox.spans.title: Highlight spans
 highlight_textbox.placeholder: Try: /help text, /unknown cmd, "quotes"
 
+inline_markup.title: Inline markup
+inline_markup.hint: Edit the markup below - the preview and the inline tree show exactly what InlineMarkup.Parse produces.
+inline_markup.source: Markup source
+inline_markup.rendered: Rendered
+inline_markup.tree: Inline tree
+inline_markup.samples: Catalogue
+inline_markup.samples.hint: Click a row to load it into the playground.
+inline_markup.reset: Reset sample
+inline_markup.escape: Escape specials
+
 addon_cards.title: Addon cards
 addon_cards.reset_all: Reset all
 addon_cards.hint: Toggle the header controls, click the tags, expand the blocks and details to see the card react.
