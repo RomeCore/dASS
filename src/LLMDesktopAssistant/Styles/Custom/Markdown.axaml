@@ -33,10 +33,11 @@
 	<Style Selector="md|CodeInline">
 		<Setter Property="Background" Value="{DynamicResource ControlTrack}"/>
 		<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+		<Setter Property="FontFamily" Value="Consolas, 'Courier New', monospace"/>
 		<Setter Property="CornerRadius" Value="4"/>
 		<Setter Property="Padding" Value="2,0"/>
 	</Style>
-
+	
 	<Style Selector="ctrls|ExtendedCodeBlock">
 		<Setter Property="FontFamily" Value="Consolas, 'Courier New', monospace"/>
 	</Style>
