@@ -1,0 +1,10 @@
+<Styles xmlns="https://github.com/avaloniaui"
+				xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+	
+	<Style Selector="Span.code">
+		<Setter Property="Background" Value="{DynamicResource ControlTrack}"/>
+		<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+		<Setter Property="FontFamily" Value="Consolas, 'Courier New', monospace"/>
+	</Style>
+
+</Styles>

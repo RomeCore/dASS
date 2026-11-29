@@ -10,7 +10,8 @@
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Cards.axaml"/>
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Chat.axaml"/>
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Chips.axaml"/>
-	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/ParameterElements.axaml"/>
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Markdown.axaml"/>
+	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/ParameterElements.axaml"/>
+	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Text.axaml"/>
 
 </Styles>
