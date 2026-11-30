@@ -67,8 +67,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			var wait = new CancellationTokenSource();
 			if (!await AcquireAsync(ctx, keys, wait, ct))
 			{
-				// The user released the invocation from the wait: it runs unguarded, and the cancelled
-				// source stays on the call so the card can tell that this run was not synchronized.
+				// The user released the invocation from the wait: it runs without claiming anything.
 				ct.ThrowIfCancellationRequested();
 				await inner();
 				return;
@@ -151,61 +150,65 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			ctx.Call.SynchronizationWait = wait;
 			ctx.Call.Status = LLM.Domain.ToolStatus.Queued;
 
-			while (true)
+			// The skip button lives for the whole wait, not for one iteration of it: a wake caused by another
+			// waiter is not the end of this invocation's wait, and clearing the source per iteration is what
+			// used to strip the button from an invocation that was still blocked.
+			try
 			{
-				Task changed;
-
-				await _mutex.WaitAsync(ct);
-				try
+				while (true)
 				{
-					var blocker = FindBlocker(keys, waiter);
-					if (blocker is null)
+					Task changed;
+
+					await _mutex.WaitAsync(ct);
+					try
 					{
-						_queue.Remove(waiter);
-						_held.AddRange(keys.Select(key => new HeldKey(key, waiter.Owner)));
-						ctx.Call.SynchronizationWait = null;
-						ctx.Call.SetStatusTitle(previousTitle);
-						return true;
+						var blocker = FindBlocker(keys, waiter);
+						if (blocker is null)
+						{
+							_queue.Remove(waiter);
+							_held.AddRange(keys.Select(key => new HeldKey(key, waiter.Owner)));
+							return true;
+						}
+
+						ctx.Call.SetStatusTitle(blocker);
+
+						if (!_queue.Contains(waiter))
+							_queue.Add(waiter);
+
+						changed = _changed.Task;
+					}
+					finally
+					{
+						_mutex.Release();
 					}
 
-					ctx.Call.SetStatusTitle(blocker);
+					// The wait ends on a state change, on the user's skip or on the caller's cancellation;
+					// none of the three can be missed, because the queue is re-examined after every wake.
+					var skip = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+					using var registration = wait.Token.Register(() => skip.TrySetResult());
 
-					if (!_queue.Contains(waiter))
-						_queue.Add(waiter);
+					try
+					{
+						await Task.WhenAny(changed, skip.Task).WaitAsync(ct);
+					}
+					catch (OperationCanceledException)
+					{
+						await DropAsync(waiter);
+						throw;
+					}
 
-					changed = _changed.Task;
-				}
-				finally
-				{
-					_mutex.Release();
-				}
+					if (!wait.IsCancellationRequested)
+						continue;
 
-				// The wait ends on a state change, on the user's skip or on the caller's cancellation;
-				// none of the three can be missed, because the queue is re-examined after every wake.
-				var skip = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-				using var registration = wait.Token.Register(() => skip.TrySetResult());
-
-				try
-				{
-					await Task.WhenAny(changed, skip.Task).WaitAsync(ct);
-				}
-				catch (OperationCanceledException)
-				{
 					await DropAsync(waiter);
-					throw;
+					return false;
 				}
-				finally
-				{
-					ctx.Call.SynchronizationWait = null;
-					ctx.Call.SetStatusTitle(previousTitle);
-				}
-
-				if (!wait.IsCancellationRequested)
-					continue;
-
-				await DropAsync(waiter);
+			}
+			finally
+			{
+				// The wait is over - granted, skipped or cancelled - so no card keeps a button for it.
+				ctx.Call.SynchronizationWait = null;
 				ctx.Call.SetStatusTitle(previousTitle);
-				return false;
 			}
 		}
 
