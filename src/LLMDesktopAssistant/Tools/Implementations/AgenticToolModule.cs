@@ -240,7 +240,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			if (imageError is not null)
 				return Fail(ctx, imageError);
 
-			var modelName = _chatSettings.Settings.Models.GetEffectiveSelection().AgenticToolsModel;
+			var modelName = _chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Tools);
 			if (string.IsNullOrEmpty(modelName))
 			{
 				ctx.Call.SetStatusIcon(MaterialIconKind.RobotDead);

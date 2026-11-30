@@ -97,10 +97,15 @@ chat.model.chat.hint: Модель чата
 chat.model.router.hint: Модель для роутера агентов
 chat.model.tools.hint: Модель для агентных инструментов
 chat.model.vision.hint: Зрительная модель
+chat.model.advisor.hint: Модель советника
+chat.model.summarization.hint: Модель суммаризации
+chat.model.naming.hint: Модель для именования чата
+chat.model.memory_retrieval.hint: Модель для поиска в памяти
+chat.model.memory_recording.hint: Модель для записи памяти
 chat.commands: Команды
 chat.hooks: Хуки
 chat.models: Модели
-chat.models.hint: Выберите языковые модели, используемые для чата, агентного роутинга, агентных инструментов и зрительных задач.
+chat.models.hint: Выберите модель чата и модель для каждой роли. Роль без выбранной модели использует модель чата.
 chat.prompts: Промпты
 chat.read: Права чтения
 chat.scripts: Lua-скрипты
@@ -109,7 +114,6 @@ chat.summarization: Авто-суммаризация
 chat.summarization.enabled: Включить авто-суммаризацию чата
 chat.summarization.hint: При включении диалог автоматически суммаризируется и сжимается после превышения порога токенов.
 chat.summarization.ignore_last_rounds.hint: Игнорировать последние раунды
-chat.summarization.summarizer_model.hint: Модель суммаризации
 chat.summarization.trigger_tokens.hint: Порог токенов
 chat.tools: Инструменты
 chat.users: Пользователи

@@ -4,6 +4,7 @@ using LLMDesktopAssistant.Agents.Settings;
 using LLMDesktopAssistant.Agents.SubAgents;
 using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.Prompting.Skills;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Settings;
 using LLMDesktopAssistant.Tools;
 
@@ -39,7 +40,8 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 					TriggeredChat = sourceParameters.TriggeredChat,
 					TriggeredMessage = sourceParameters.TriggeredMessage,
 
-					ModelName = directDescriptor.Model ?? chatSettingsObj.Models.GetEffectiveSelection().AgenticToolsModel,
+					ModelName = directDescriptor.Model ??
+											chatSettingsObj.Models.GetEffectiveSelection().Resolve(ModelRole.Tools),
 					Behaviour = AgentTaskExecutionBehaviour.Normal,
 					InitialMessages = [
 						new AgentSystemMessage { Content = directDescriptor.SystemPrompt },
@@ -135,7 +137,8 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 				TriggeredChat = sourceParameters.TriggeredChat,
 				TriggeredMessage = sourceParameters.TriggeredMessage,
 
-				ModelName = info.Model ?? chatSettingsObj.Models.GetEffectiveSelection().AgenticToolsModel,
+				ModelName = info.Model ??
+								chatSettingsObj.Models.GetEffectiveSelection().Resolve(ModelRole.Tools),
 				Behaviour = AgentTaskExecutionBehaviour.Normal,
 				InitialMessages = [
 					new AgentSystemMessage { Content = info.Body },

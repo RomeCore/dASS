@@ -3,6 +3,7 @@ using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Utils;
@@ -62,7 +63,8 @@ namespace LLMDesktopAssistant.LLM.Services
 			
 			try
 			{
-				var namingLLM = modelManager.TryGetModel(chatSettings.Settings.Memory.GetEffectiveSummarization().SummarizerModel);
+				var namingModelName = chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Naming);
+				var namingLLM = modelManager.TryGetModel(namingModelName);
 				if (namingLLM == null)
 				{
 					Log.Warning("Cannot name chat: no naming LLM available.");

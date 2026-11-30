@@ -29,16 +29,6 @@ namespace LLMDesktopAssistant.LLM.Settings
 			set => SetProperty(ref _automaticRetrievalEnabled, value);
 		}
 
-		private string _retrievalModel = string.Empty;
-		/// <summary>
-		/// The model used for automatic memory retrieval.
-		/// </summary>
-		public string RetrievalModel
-		{
-			get => _retrievalModel;
-			set => SetProperty(ref _retrievalModel, value);
-		}
-
 		private bool _automaticRecordingEnabled;
 		/// <summary>
 		/// Whether automatic memory recording for the chat is enabled.
@@ -49,14 +39,5 @@ namespace LLMDesktopAssistant.LLM.Settings
 			set => SetProperty(ref _automaticRecordingEnabled, value);
 		}
 
-		private string _recordingModel = string.Empty;
-		/// <summary>
-		/// The model used for automatic memory recording.
-		/// </summary>
-		public string RecordingModel
-		{
-			get => _recordingModel;
-			set => SetProperty(ref _recordingModel, value);
-		}
 	}
 }

@@ -14,6 +14,7 @@ using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Scripting.Lua.API;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Tools;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Tools.Execution.Contexts;
 using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Utils;
@@ -42,7 +43,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			Runs an agent - a model with tools, skills, sub-agents and memory - outside the chat flow and hands back
 			a handle you control: await it, read its messages at any moment, send follow-ups, cancel it.
 
-			By default the agent uses the model configured as "AgenticToolsModel" in chat settings. No tools,
+			By default the agent uses the model configured for the "Tools" role in chat settings, falling back to the chat model. No tools,
 			skills, sub-agents or memory blocks are available unless you ask for them.
 
 			FUNCTIONS:
@@ -66,7 +67,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				  a longer job - a game loop, a pipeline - that would otherwise flood the chat with dozens of cards.
 
 			    - model: string (optional) - name of the model to use, e.g. "openrouter$google/gemini-3.5-flash".
-			      If omitted, the chat's "AgenticToolsModel" is used.
+			      If omitted, the chat's "Tools" model is used, falling back to the chat model.
 
 			    - tools: table (optional) - mixed array of tool names (strings) and/or callback tool definitions
 			      (tables). If omitted, no tools are available.
@@ -595,7 +596,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var modelName = (parameters.Get("model") as LuaString)?.Value;
 			if (string.IsNullOrEmpty(modelName))
-				modelName = chatSettings.Settings.Models.GetEffectiveSelection().AgenticToolsModel;
+				modelName = chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Tools);
 			if (string.IsNullOrEmpty(modelName))
 				throw new LuaRuntimeException($"{Call}: the agentic model is not configured.");
 

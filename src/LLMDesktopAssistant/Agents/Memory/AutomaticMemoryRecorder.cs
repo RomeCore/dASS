@@ -5,6 +5,7 @@ using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Providers;
 using Serilog;
 
@@ -56,7 +57,8 @@ namespace LLMDesktopAssistant.Agents.Memory
 			if (!agent.Memory.EnableMemory)
 				return;
 
-			var model = modelManager.TryGetModel(memoryOptions.RecordingModel);
+			var model = modelManager.TryGetModel(
+				chatSettings.Models.GetEffectiveSelection().Resolve(ModelRole.MemoryRecording));
 			if (model is null)
 				return;
 

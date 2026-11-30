@@ -7,6 +7,7 @@ using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Prompting.Hooks;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Tools;
 using Material.Icons;
@@ -56,7 +57,8 @@ namespace LLMDesktopAssistant.Agents.Memory
 				return;
 
 			var chat = context.Chat;
-			var memoryOptions = chat.Services.GetRequiredService<IChatSettingsService>().Settings.Memory.GetEffectiveMemoryOptions();
+			var chatSettings = chat.Services.GetRequiredService<IChatSettingsService>().Settings;
+			var memoryOptions = chatSettings.Memory.GetEffectiveMemoryOptions();
 			if (!memoryOptions.AutomaticRetrievalEnabled || !memoryOptions.EnableMemory)
 				return;
 
@@ -64,7 +66,8 @@ namespace LLMDesktopAssistant.Agents.Memory
 			if (!agent.Memory.EnableMemory)
 				return;
 
-			var model = modelManager.TryGetModel(memoryOptions.RetrievalModel);
+			var model = modelManager.TryGetModel(
+				chatSettings.Models.GetEffectiveSelection().Resolve(ModelRole.MemoryRetrieval));
 			if (model is null)
 				return;
 

@@ -53,36 +53,14 @@
 
 
 		<!-- Automatic retrieval -->
-		<Grid ColumnDefinitions="Auto,*"
-					IsEnabled="{Binding EffectiveMemoryOptions.EnableMemory}">
-
-			<CheckBox Grid.Column="0"
-								Content="{loc:Loc settings.chat.memory.auto_retrieval}"
-								IsChecked="{Binding EffectiveMemoryOptions.AutomaticRetrievalEnabled, Mode=TwoWay}"
-								VerticalAlignment="Center"/>
-
-			<ctrl:ModelSelectorControl Grid.Column="1"
-																 Margin="12,0,0,0"
-																 SelectedModel="{Binding EffectiveMemoryOptions.RetrievalModel, Mode=TwoWay}"
-																 IsEnabled="{Binding EffectiveMemoryOptions.AutomaticRetrievalEnabled}"/>
-
-		</Grid>
+		<CheckBox Content="{loc:Loc settings.chat.memory.auto_retrieval}"
+							IsChecked="{Binding EffectiveMemoryOptions.AutomaticRetrievalEnabled, Mode=TwoWay}"
+							IsEnabled="{Binding EffectiveMemoryOptions.EnableMemory}"/>
 
 		<!-- Automatic recording -->
-		<Grid ColumnDefinitions="Auto,*"
-					IsEnabled="{Binding EffectiveMemoryOptions.EnableMemory}">
-
-			<CheckBox Grid.Column="0"
-								Content="{loc:Loc settings.chat.memory.auto_recording}"
-								IsChecked="{Binding EffectiveMemoryOptions.AutomaticRecordingEnabled, Mode=TwoWay}"
-								VerticalAlignment="Center"/>
-
-			<ctrl:ModelSelectorControl Grid.Column="1"
-																 Margin="12,0,0,0"
-																 SelectedModel="{Binding EffectiveMemoryOptions.RecordingModel, Mode=TwoWay}"
-																 IsEnabled="{Binding EffectiveMemoryOptions.AutomaticRecordingEnabled}"/>
-
-		</Grid>
+		<CheckBox Content="{loc:Loc settings.chat.memory.auto_recording}"
+							IsChecked="{Binding EffectiveMemoryOptions.AutomaticRecordingEnabled, Mode=TwoWay}"
+							IsEnabled="{Binding EffectiveMemoryOptions.EnableMemory}"/>
 
 		<Separator Classes="section"/>
 
@@ -138,10 +116,6 @@
 									 Increment="1"
 									 FormatString="N0"
 									 HorizontalAlignment="Stretch"/>
-
-		<TextBlock Text="{loc:Loc settings.chat.summarization.summarizer_model.hint}"
-							 Margin="0,2"/>
-		<ctrl:ModelSelectorControl SelectedModel="{Binding EffectiveSummarization.SummarizerModel, Mode=TwoWay}"/>
 
 	</StackPanel>
 

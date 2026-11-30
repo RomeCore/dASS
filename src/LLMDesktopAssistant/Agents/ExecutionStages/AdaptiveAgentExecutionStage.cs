@@ -5,6 +5,7 @@ using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Utils.Json;
 using RCLargeLanguageModels;
@@ -66,9 +67,11 @@ namespace LLMDesktopAssistant.Agents.ExecutionStages
 			if (await base.SelectNextAgentAsync(selectFrom, context, cancellationToken) is Guid nextAgent)
 				return nextAgent;
 
-			var routerModelName = context.Chat.Services.GetRequiredService<IChatSettingsService>().Settings.Models.GetEffectiveSelection().AgenticRouterModel;
+			var routerModelName = context.Chat.Services.GetRequiredService<IChatSettingsService>().Settings.Models
+				.GetEffectiveSelection().Resolve(ModelRole.Router);
 			if (string.IsNullOrEmpty(routerModelName))
-				throw new InvalidOperationException("Agentic router model is not selected. Please select a router model in chat settings.");
+				throw new InvalidOperationException(
+					"No model is available for agentic routing. Select a router model or a chat model in the chat settings.");
 
 			var modelManager = context.Services.GetRequiredService<IModelManager>();
 			LLModel llm;

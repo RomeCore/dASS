@@ -97,10 +97,15 @@ chat.model.chat.hint: Chat model
 chat.model.router.hint: Agentic routing model
 chat.model.tools.hint: Agentic tools model
 chat.model.vision.hint: Vision model
+chat.model.advisor.hint: Advisor model
+chat.model.summarization.hint: Summarization model
+chat.model.naming.hint: Chat naming model
+chat.model.memory_retrieval.hint: Memory retrieval model
+chat.model.memory_recording.hint: Memory recording model
 chat.commands: Commands
 chat.hooks: Hooks
 chat.models: Models
-chat.models.hint: Select the language models used for the chat, agentic routing, agentic tools and vision tasks.
+chat.models.hint: Select the model for the chat and for every task role. A role left empty uses the chat model.
 chat.prompts: Prompts
 chat.read: Read permissions
 chat.scripts: Lua scripts
@@ -109,7 +114,6 @@ chat.summarization: Auto-summarization
 chat.summarization.enabled: Enable chat auto-summarization
 chat.summarization.hint: When enabled, the conversation is automatically summarized and compacted once it grows beyond the trigger threshold.
 chat.summarization.ignore_last_rounds.hint: Ignore last rounds
-chat.summarization.summarizer_model.hint: Summarizer model
 chat.summarization.trigger_tokens.hint: Trigger tokens
 chat.tools: Tools
 chat.users: Users

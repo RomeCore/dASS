@@ -6,6 +6,7 @@ using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Utils;
 using RCLargeLanguageModels.Metadata;
@@ -37,7 +38,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		public async Task TrySummarizeChatAsync(IUsageMetadata lastUsageMetadata, CancellationToken cancellationToken = default)
 		{
 			var effectiveOptions = chatSettings.Settings.Memory.GetEffectiveSummarization();
-			var summarizationLLM = modelManager.TryGetModel(effectiveOptions.SummarizerModel);
+			var summarizationLLM = modelManager.TryGetModel(
+							chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Summarization));
 
 			try
 			{
@@ -121,7 +123,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		public async Task<SummarizationOutcome> SummarizeMessageWithPreviousMessagesAsync(ChatMessage message, CancellationToken cancellationToken = default)
 		{
 			var effectiveOptions = chatSettings.Settings.Memory.GetEffectiveSummarization();
-			var summarizationLLM = modelManager.TryGetModel(effectiveOptions.SummarizerModel);
+			var summarizationLLM = modelManager.TryGetModel(
+							chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Summarization));
 
 			// If the summarization LLM is not available, do not summarize
 			if (summarizationLLM == null)

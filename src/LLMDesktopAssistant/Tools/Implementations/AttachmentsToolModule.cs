@@ -285,7 +285,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			ctx.Call.SetStatus(MaterialIconKind.Image, $"**{path.MarkdownEscape()}**");
 			ctx.Call.UseMarkdown = true;
 
-			var modelName = _chatSettings.Settings.Models.GetEffectiveSelection().VisionModel;
+			var modelName = _chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Vision);
 			if (string.IsNullOrEmpty(modelName))
 			{
 				ctx.Call.SetResult($"No vision model selected. Say user to select a vision model first.");
