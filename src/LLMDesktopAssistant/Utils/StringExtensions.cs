@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using LLMDesktopAssistant.Controls.Text;
 using LLMDesktopAssistant.Markdown;
 
 namespace LLMDesktopAssistant.Utils
@@ -61,6 +62,11 @@ namespace LLMDesktopAssistant.Utils
 		public static string MarkdownEscape(this string text)
 		{
 			return MarkdownEscaper.Escape(text) ?? string.Empty;
+		}
+
+		public static string MarkupEscape(this string text)
+		{
+			return InlineMarkup.Escape(text) ?? string.Empty;
 		}
 
 		public static string? TruncateEnd(this string? text, int maxLength, string suffix = "...")
