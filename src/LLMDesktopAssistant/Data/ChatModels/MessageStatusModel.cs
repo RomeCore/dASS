@@ -11,6 +11,11 @@
 		Pending,
 
 		/// <summary>
+		/// The message was loaded from database without terminal status.
+		/// </summary>
+		Interrupted,
+
+		/// <summary>
 		/// The message has been successfully processed.
 		/// </summary>
 		Success,

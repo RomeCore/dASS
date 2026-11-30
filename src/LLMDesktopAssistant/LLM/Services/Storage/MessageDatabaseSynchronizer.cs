@@ -123,11 +123,10 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 					IsDisabledForAgents = model.IsDisabledForAgents,
 					Status = model.Status switch
 					{
-						MessageStatusModel.Pending => AssistantMessageStatus.Pending,
 						MessageStatusModel.Success => AssistantMessageStatus.Success,
 						MessageStatusModel.Error => AssistantMessageStatus.Error,
 						MessageStatusModel.Cancelled => AssistantMessageStatus.Cancelled,
-						_ => AssistantMessageStatus.Pending
+						_ => AssistantMessageStatus.Interrupted
 					}
 				},
 				_ => throw new ArgumentOutOfRangeException(nameof(model.Role), "Invalid role"),
@@ -165,11 +164,10 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 					model.ReasoningContent = assistantMessage.ReasoningContent;
 					model.Status = assistantMessage.Status switch
 					{
-						AssistantMessageStatus.Pending => MessageStatusModel.Pending,
 						AssistantMessageStatus.Success => MessageStatusModel.Success,
 						AssistantMessageStatus.Error => MessageStatusModel.Error,
 						AssistantMessageStatus.Cancelled => MessageStatusModel.Cancelled,
-						_ => MessageStatusModel.Pending
+						_ => MessageStatusModel.Interrupted
 					};
 					break;
 			}
