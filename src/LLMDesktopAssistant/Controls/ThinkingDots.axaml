@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 x:Class="LLMDesktopAssistant.Controls.ThinkingDots"
+						 x:Name="Root"
+						 Foreground="{DynamicResource TextSecondary}"
+						 IsHitTestVisible="False">
+
+	<!--
+		Three static dots, each breathing its opacity 0.25 <-> 1 once per cycle, one third of the cycle
+		apart: the bright dot travels right to left with a light crossfade, because the fall of one dot
+		overlaps the rise of the next by 100 ms of its 250 ms ramp.
+		The step is laid out on a Canvas at whole coordinates (0 / 6 / 12) on purpose: a StackPanel with
+		fractional spacing lands on the layout rounding grid and the gaps come out uneven.
+		Authored in design units (4 px dot) and scaled by FontSize in the code-behind.
+	-->
+	<UserControl.Styles>
+
+		<Style Selector="Ellipse.phase0">
+			<Style.Animations>
+				<Animation Duration="0:0:1.2" IterationCount="INFINITE">
+					<KeyFrame Cue="0%">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+					<KeyFrame Cue="20.83%" KeySpline="0.4,0,0.6,1">
+						<Setter Property="Opacity" Value="1"/>
+					</KeyFrame>
+					<KeyFrame Cue="41.67%" KeySpline="0.4,0,0.6,1">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+					<KeyFrame Cue="100%">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+				</Animation>
+			</Style.Animations>
+		</Style>
+
+		<Style Selector="Ellipse.phase1">
+			<Style.Animations>
+				<Animation Duration="0:0:1.2" Delay="0:0:0.4" IterationCount="INFINITE">
+					<KeyFrame Cue="0%">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+					<KeyFrame Cue="20.83%" KeySpline="0.4,0,0.6,1">
+						<Setter Property="Opacity" Value="1"/>
+					</KeyFrame>
+					<KeyFrame Cue="41.67%" KeySpline="0.4,0,0.6,1">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+					<KeyFrame Cue="100%">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+				</Animation>
+			</Style.Animations>
+		</Style>
+
+		<Style Selector="Ellipse.phase2">
+			<Style.Animations>
+				<Animation Duration="0:0:1.2" Delay="0:0:0.8" IterationCount="INFINITE">
+					<KeyFrame Cue="0%">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+					<KeyFrame Cue="20.83%" KeySpline="0.4,0,0.6,1">
+						<Setter Property="Opacity" Value="1"/>
+					</KeyFrame>
+					<KeyFrame Cue="41.67%" KeySpline="0.4,0,0.6,1">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+					<KeyFrame Cue="100%">
+						<Setter Property="Opacity" Value="0.25"/>
+					</KeyFrame>
+				</Animation>
+			</Style.Animations>
+		</Style>
+
+	</UserControl.Styles>
+
+	<Viewbox x:Name="Scaler" Stretch="Uniform">
+
+		<Canvas Width="16" Height="4">
+
+			<Ellipse Classes="phase0" Width="4" Height="4" Canvas.Left="0"
+							 Fill="{Binding Foreground, ElementName=Root}" Opacity="0.25"/>
+
+			<Ellipse Classes="phase1" Width="4" Height="4" Canvas.Left="6"
+							 Fill="{Binding Foreground, ElementName=Root}" Opacity="0.25"/>
+
+			<Ellipse Classes="phase2" Width="4" Height="4" Canvas.Left="12"
+							 Fill="{Binding Foreground, ElementName=Root}" Opacity="0.25"/>
+
+		</Canvas>
+
+	</Viewbox>
+
+</UserControl>
