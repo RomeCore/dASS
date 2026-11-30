@@ -152,15 +152,23 @@ namespace LLMDesktopAssistant.Controls.Text
 			return span;
 		}
 
+		/// <summary>
+		/// Creates the span of a `<name:...>` fragment: a literal colour when the name parses as one, and
+		/// otherwise a span wearing the name as a style class.
+		/// </summary>
+		/// <remarks>
+		/// The class fallback is what lets theme roles be written in the same syntax: `<success:text>` turns
+		/// into `Span.success`, which a style in `Styles/Custom/Text.axaml` colours by role. A name that matches
+		/// nothing stays an unstyled span instead of failing the whole fragment.
+		/// </remarks>
 		private static Span CreateColor(string color, InlineCollection inlines)
 		{
 			var span = new Span();
-			bool isParsed = false;
-			isParsed = _knownColors.TryGetValue(color, out var parsedColor);
-			if (!isParsed)
-				isParsed = Color.TryParse(color, out parsedColor);
-			if (isParsed)
+			if (_knownColors.TryGetValue(color, out var parsedColor) || Color.TryParse(color, out parsedColor))
 				span.Foreground = new ImmutableSolidColorBrush(parsedColor);
+			else
+				span.Classes.Add(color);
+
 			AppendInlines(span, inlines);
 			return span;
 		}
