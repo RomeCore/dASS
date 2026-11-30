@@ -385,7 +385,7 @@ namespace LLMDesktopAssistant.Addons
 			private readonly Lock _lock = new();
 			private readonly Dictionary<TChange, ChangeTracker> _trackers = new(ReferenceEqualityComparer.Instance);
 			private Dictionary<string, TAddon> _clones = [];
-			private PropertyChangedEventHandler? _configHandler;
+			private ChangeTracker? _configHandler;
 			private NotifyCollectionChangedEventHandler? _changesHandler;
 			private PropertyChangedEventHandler? _categoryHandler;
 			private bool _targetSet;
@@ -500,14 +500,12 @@ namespace LLMDesktopAssistant.Addons
 			{
 				if (Config is { } config)
 				{
-					_configHandler = (_, e) =>
+					_configHandler = new ChangeTracker(config, (s, p) =>
 					{
-						if (e.PropertyName != nameof(AddonSetConfigurationBase<TChange>.Changes))
-							OnDefaultsChanged(e.PropertyName);
-					};
+						OnDefaultsChanged(p?.First);
+					}, ignoredTopLevelProperties: [nameof(config.Changes)]);
 					_changesHandler = (_, e) => OnChangesChanged(e);
 
-					config.PropertyChanged += _configHandler;
 					config.Changes.CollectionChanged += _changesHandler;
 
 					foreach (var pair in config.Changes)
@@ -530,7 +528,8 @@ namespace LLMDesktopAssistant.Addons
 			{
 				if (Config is { } config)
 				{
-					config.PropertyChanged -= _configHandler;
+					_configHandler?.Dispose();
+					_configHandler = null;
 					config.Changes.CollectionChanged -= _changesHandler;
 				}
 
