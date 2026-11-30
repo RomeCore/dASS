@@ -57,5 +57,16 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 			get;
 			set => SetProperty(ref field, value);
 		} = false;
+
+		/// <summary>
+		/// Locks the data after it was restored from the database.
+		/// </summary>
+		/// <remarks>
+		/// No live channel survives a reload: the task that awaited a widget's answer is gone, so an interactive
+		/// surface must stop pretending it can be answered. Decorative data needs no override.
+		/// </remarks>
+		public virtual void Seal()
+		{
+		}
 	}
 }

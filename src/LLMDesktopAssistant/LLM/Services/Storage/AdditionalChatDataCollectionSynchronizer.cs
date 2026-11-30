@@ -55,6 +55,10 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 				loaded.Add(sync.Target);
 			}
 
+			// Nothing can answer a restored widget any more, so every interactive one locks itself.
+			foreach (var data in loaded)
+				data.Seal();
+
 			var synchronizer = new AdditionalChatDataCollectionSynchronizer(database, owner, parentKind, parentId, syncs, services);
 			owner.AdditionalData.Reset(loaded);
 			return synchronizer;
