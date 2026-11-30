@@ -37,6 +37,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 			Services = chat.Services;
 			Source = parameters.Source;
 			RunningInUi = parameters.RunningInUi;
+			SkipSynchronization = parameters.SkipSynchronization;
 			EffectiveBehaviours = parameters.EffectiveBehaviours;
 			ArgumentStream = parameters.ArgumentStream;
 			Arguments = new ToolArgumentsAccessor(Call, () => ArgumentsOverride);

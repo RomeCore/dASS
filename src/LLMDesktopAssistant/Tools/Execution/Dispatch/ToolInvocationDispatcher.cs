@@ -38,7 +38,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Dispatch
 				RunningInUi = request.RunningInUi,
 				Confirmation = request.Confirmation,
 				EffectiveBehaviours = request.EffectiveBehaviours,
-				ArgumentStream = request.ArgumentStream
+				ArgumentStream = request.ArgumentStream,
+				SkipSynchronization = request.SkipSynchronization
 			});
 
 			LuaExecutionContext.Tool = ctx;

@@ -49,6 +49,13 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 		/// <inheritdoc/>
 		public async Task RunAsync(IToolExecutionContext ctx, Func<Task> inner, CancellationToken ct)
 		{
+			// A caller that opted out - the advisor's own reads - never queues behind anything.
+			if (ctx.SkipSynchronization)
+			{
+				await inner();
+				return;
+			}
+
 			var keys = Collect(ctx);
 			if (keys.Count == 0)
 			{

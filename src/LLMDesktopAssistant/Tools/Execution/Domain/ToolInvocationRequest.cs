@@ -67,5 +67,14 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// <see langword="false"/>.
 		/// </summary>
 		public bool RunningInUi { get; init; }
+
+		/// <summary>
+		/// Whether the invocation ignores the synchronization keys.
+		/// </summary>
+		/// <remarks>
+		/// The advisor's own reads must never queue behind the call they analyse - that is a guaranteed
+		/// deadlock - so its task opts out of the keyed scope entirely.
+		/// </remarks>
+		public bool SkipSynchronization { get; init; }
 	}
 }

@@ -52,5 +52,10 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		/// The model's argument stream, when the invocation has one.
 		/// </summary>
 		public IToolArgumentStream? ArgumentStream { get; init; }
+
+		/// <summary>
+		/// Whether the invocation ignores the synchronization keys.
+		/// </summary>
+		public bool SkipSynchronization { get; init; }
 	}
 }

@@ -75,6 +75,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		bool RunningInUi { get; }
 
 		/// <summary>
+		/// Whether the invocation ignores the synchronization keys. The advisor's own reads set this, because
+		/// waiting behind the call they analyse would never end.
+		/// </summary>
+		bool SkipSynchronization { get; }
+
+		/// <summary>
 		/// The pipeline's decision. Written by the policy stage, read by confirmation and by a tool that
 		/// handles the decision itself.
 		/// </summary>
