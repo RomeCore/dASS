@@ -4,6 +4,7 @@
 						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 						 xmlns:local="clr-namespace:LLMDesktopAssistant.LLM.MVVM"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
 						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="32"
 						 x:Class="LLMDesktopAssistant.LLM.MVVM.ChatStatusView"
 						 x:DataType="local:ChatStatusViewModel"
@@ -47,10 +48,9 @@
 							 Foreground="{DynamicResource TextSecondary}"
 							 Margin="4,0,0,0" />
 
-		<TextBlock Text="{Binding AnimatedDots}"
-							 VerticalAlignment="Center"
-							 FontSize="{DynamicResource FontSizeM}"
-							 Foreground="{DynamicResource TextSecondary}" />
+		<ctrl:ThinkingDots FontSize="{DynamicResource FontSizeM}"
+											 Margin="6,0,0,0"
+											 VerticalAlignment="Center" />
 
 	</StackPanel>
 
