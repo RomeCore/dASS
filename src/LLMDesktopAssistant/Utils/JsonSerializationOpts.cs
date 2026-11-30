@@ -13,5 +13,12 @@ namespace LLMDesktopAssistant.Utils
 			Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
 			TypeInfoResolver = new DefaultJsonTypeInfoResolver()
 		};
+
+		public static JsonSerializerOptions UnsafeEscapingIntended { get; } = new JsonSerializerOptions
+		{
+			Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+			TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+			WriteIndented = true
+		};
 	}
 }
