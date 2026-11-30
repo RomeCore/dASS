@@ -1,14 +1,14 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-			 xmlns:local="clr-namespace:LLMDesktopAssistant.LLM.MVVM.Messages"
-			 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-			 x:Class="LLMDesktopAssistant.LLM.MVVM.Messages.AssistantMessageReasoningPartView"
-			 x:DataType="local:AssistantMessageReasoningPartViewModel">
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+						 xmlns:local="clr-namespace:LLMDesktopAssistant.LLM.MVVM.Messages"
+						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Messages.AssistantMessageReasoningPartView"
+						 x:DataType="local:AssistantMessageReasoningPartViewModel">
 
 	<UserControl.Resources>
 
@@ -110,47 +110,23 @@
 						IsExpanded="{Binding !Completed, Mode=OneWay}">
 
 		<Expander.Header>
-			<StackPanel Orientation="Horizontal" VerticalAlignment="Center" Height="16">
+			<StackPanel Orientation="Horizontal" VerticalAlignment="Center" Height="16" Spacing="2">
 				
 				<!-- Reasoning icon -->
 				<ico:VisualIcon Kind="Bulb"
-													Width="16" Height="16"
-													Margin="0,0,2,0"
-													HorizontalAlignment="Center"
-													VerticalAlignment="Center"/>
+												Width="16" Height="16"
+												HorizontalAlignment="Center"
+												VerticalAlignment="Center"/>
 
 				<TextBlock Text="{loc:Loc message.reasoning}"
 									 VerticalAlignment="Center"
 									 FontSize="16"
 									 FontWeight="SemiBold"/>
-				
-				<!-- Animated dots while streaming -->
-				<TextBlock VerticalAlignment="Center"
-									 FontSize="16"
-									 FontWeight="Bold"
-									 IsVisible="{Binding !Completed}">
-					<TextBlock.Styles>
-						<Style Selector="TextBlock">
-							<Style.Animations>
-								<Animation Duration="0:0:1.2" IterationCount="Infinite">
-									<KeyFrame Cue="0%">
-										<Setter Property="Text" Value=""/>
-									</KeyFrame>
-									<KeyFrame Cue="33%">
-										<Setter Property="Text" Value="."/>
-									</KeyFrame>
-									<KeyFrame Cue="67%">
-										<Setter Property="Text" Value=".."/>
-									</KeyFrame>
-									<KeyFrame Cue="100%">
-										<Setter Property="Text" Value="..."/>
-									</KeyFrame>
-								</Animation>
-							</Style.Animations>
-						</Style>
-					</TextBlock.Styles>
-				</TextBlock>
 
+				<ctrl:ThinkingDots FontSize="{DynamicResource FontSizeM}"
+													 VerticalAlignment="Center"
+													 IsVisible="{Binding !Completed}"/>
+				
 			</StackPanel>
 		</Expander.Header>
 
