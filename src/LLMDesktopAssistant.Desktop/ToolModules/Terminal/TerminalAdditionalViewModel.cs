@@ -171,21 +171,6 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 		private bool _isLeaveAllowed;
 
 		/// <summary>
-		/// Whether the card is folded to its bottom bar. A finished card starts folded: a chat with a
-		/// handful of terminals is a wall of output otherwise.
-		/// </summary>
-		public bool IsCollapsed
-		{
-			get => _isCollapsed;
-			set
-			{
-				if (SetProperty(ref _isCollapsed, value))
-					CardHeight = value ? double.NaN : _expandedHeight;
-			}
-		}
-		private bool _isCollapsed;
-
-		/// <summary>
 		/// The height of the card in pixels, or <see cref="double.NaN"/> (auto) while collapsed.
 		/// </summary>
 		public double CardHeight
@@ -197,7 +182,7 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 				if (!SetProperty(ref _cardHeight, height))
 					return;
 
-				if (!double.IsNaN(height) && !IsCollapsed)
+				if (!double.IsNaN(height))
 					_expandedHeight = height;
 			}
 		}
@@ -253,16 +238,10 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 		/// </summary>
 		public IRelayCommand LeaveCommand { get; }
 
-		/// <summary>
-		/// Folds or unfolds a finished card.
-		/// </summary>
-		public IRelayCommand ToggleCollapsedCommand { get; }
-
 		public TerminalAdditionalViewModel()
 		{
 			KillCommand = new RelayCommand(Kill);
 			LeaveCommand = new RelayCommand(Leave);
-			ToggleCollapsedCommand = new RelayCommand(ToggleCollapsed);
 			IsTemporary = true; // Don't persist terminal sessions in DB
 		}
 
@@ -315,27 +294,15 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 		}
 
 		/// <summary>
-		/// Folds or unfolds the card. Only a finished card can be folded.
-		/// </summary>
-		public void ToggleCollapsed()
-		{
-			if (!CanCollapse)
-				return;
-
-			IsCollapsed = !IsCollapsed;
-		}
-
-		/// <summary>
 		/// Marks the process as completed with the given exit code.
 		/// </summary>
 		public void Complete(int exitCode)
 		{
-			OnUiThread(() =>
+			InvokeUI(() =>
 			{
 				ExitCode = exitCode;
 				RebuildProcessStatusKeys();
 				State = TerminalState.Completed;
-				IsCollapsed = true;
 			});
 		}
 
@@ -345,11 +312,10 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 		/// </summary>
 		public void MarkKilled()
 		{
-			OnUiThread(() =>
+			InvokeUI(() =>
 			{
 				ExitCode = -1;
 				State = TerminalState.Killed;
-				IsCollapsed = true;
 			});
 		}
 
@@ -358,11 +324,10 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 		/// </summary>
 		public void Fail(string error)
 		{
-			OnUiThread(() =>
+			InvokeUI(() =>
 			{
 				ErrorMessage = error;
 				State = TerminalState.Failed;
-				IsCollapsed = true;
 			});
 		}
 
@@ -378,14 +343,6 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 			_leftStatusKey = Locale.GetFormattedKey("message.terminal.status.left", pid, name);
 			_completedStatusKey = Locale.GetFormattedKey("message.terminal.status.exited", ExitCode.ToString(), name);
 			_killedStatusKey = Locale.GetFormattedKey("message.terminal.status.killed", name);
-		}
-
-		private static void OnUiThread(Action action)
-		{
-			if (UIDispatcher.IsUIThread)
-				action();
-			else
-				UIDispatcher.Post(action);
 		}
 
 		protected override void Dispose(bool disposing)

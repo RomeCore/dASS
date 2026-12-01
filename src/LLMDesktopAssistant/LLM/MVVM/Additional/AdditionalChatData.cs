@@ -8,7 +8,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 	/// The base class for additional chat data.
 	/// This class is required to be BSON-serializable if not temporary.
 	/// </summary>
-	public class AdditionalChatData : NotifyPropertyChanged, IChatAttachment
+	public class AdditionalChatData : ViewModelBase, IChatAttachment
 	{
 		/// <summary>
 		/// Gets the order of this additional chat data. Used for sorting in the UI. Lower values appear first.

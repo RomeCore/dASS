@@ -142,7 +142,7 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 		/// </summary>
 		private void OnResizeGripPressed(object? sender, PointerPressedEventArgs e)
 		{
-			if (_viewModel == null || _viewModel.IsCollapsed || double.IsNaN(_viewModel.CardHeight))
+			if (_viewModel == null || double.IsNaN(_viewModel.CardHeight))
 				return;
 
 			if (!e.GetCurrentPoint(ResizeGrip).Properties.IsLeftButtonPressed)

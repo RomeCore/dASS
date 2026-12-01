@@ -21,8 +21,7 @@
 			<Setter Property="Background" Value="{DynamicResource TerminalBackground}" />
 			<Setter Property="BorderBrush" Value="{DynamicResource TerminalCardBorderBrush}" />
 			<Setter Property="BorderThickness" Value="1" />
-			<Setter Property="CornerRadius" Value="6" />
-			<Setter Property="Margin" Value="4" />
+			<Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
 			<Setter Property="ClipToBounds" Value="True" />
 		</Style>
 
@@ -36,7 +35,7 @@
 			<Setter Property="Background" Value="{DynamicResource TerminalBarBackground}" />
 			<Setter Property="BorderBrush" Value="{DynamicResource TerminalBarBorderBrush}" />
 			<Setter Property="BorderThickness" Value="0,1,0,0" />
-			<Setter Property="CornerRadius" Value="0,0,6,6" />
+			<Setter Property="CornerRadius" Value="{DynamicResource RadiusBottomM}" />
 			<Setter Property="Padding" Value="6,3" />
 		</Style>
 
@@ -74,7 +73,7 @@
 			<Setter Property="FontSize" Value="11" />
 			<Setter Property="Padding" Value="8,2" />
 			<Setter Property="MinHeight" Value="0" />
-			<Setter Property="CornerRadius" Value="4" />
+			<Setter Property="CornerRadius" Value="{DynamicResource RadiusS}" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
 
@@ -88,7 +87,6 @@
 
 			<!-- Terminal control -->
 			<Grid Grid.Row="0"
-						IsVisible="{Binding !IsCollapsed}"
 						ColumnDefinitions="*,Auto">
 
 				<term:TerminalView x:Name="TerminalHost"
@@ -113,7 +111,6 @@
 							Classes="resizeGrip"
 							Height="5"
 							Cursor="SizeNorthSouth"
-							IsVisible="{Binding !IsCollapsed}"
 							ToolTip.Tip="{loc:Loc message.terminal.tooltip.resize}" />
 
 			<!-- Bar: actions on the left, process status on the right -->
@@ -126,27 +123,6 @@
 											Orientation="Horizontal"
 											Spacing="6"
 											VerticalAlignment="Center">
-
-						<!-- Fold/unfold, offered only once the process is over -->
-						<StackPanel Orientation="Horizontal"
-												Spacing="2"
-												IsVisible="{Binding CanCollapse}">
-
-							<Button Classes="icon"
-											Command="{Binding ToggleCollapsedCommand}"
-											IsVisible="{Binding IsCollapsed}"
-											ToolTip.Tip="{loc:Loc message.terminal.tooltip.expand}">
-								<ico:VisualIcon Kind="ChevronDown" />
-							</Button>
-
-							<Button Classes="icon"
-											Command="{Binding ToggleCollapsedCommand}"
-											IsVisible="{Binding !IsCollapsed}"
-											ToolTip.Tip="{loc:Loc message.terminal.tooltip.collapse}">
-								<ico:VisualIcon Kind="ChevronUp" />
-							</Button>
-
-						</StackPanel>
 
 						<Button Classes="terminalAction danger"
 										Content="{loc:Loc message.terminal.action.kill}"
