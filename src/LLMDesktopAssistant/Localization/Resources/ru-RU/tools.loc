@@ -376,6 +376,9 @@ source.script: Скриптовый
 source.ad-hoc: Одноразовый
 status.attach-describe_image.status: Описываем... *{0} токенов*
 status.fs-apply_diff.changes_none: без изменений
+status.fs-delete_file.deleted: {0} <success:удалён>
+status.fs-delete_file.failed: {0} <error:не удалось удалить>
+status.fs-delete_file.missing: {0} <error:не существует>
 status.fs-diff.accepted: Принято
 status.fs-diff.confirm: Применить
 status.fs-diff.decline: Отклонить

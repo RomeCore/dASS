@@ -7,6 +7,7 @@ using LLMDesktopAssistant.Utils.Files;
 using Material.Icons;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
 using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Tools.Specifiers;
 using LLMDesktopAssistant.Addons.Loading;
@@ -103,14 +104,17 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = DeleteFile,
-				PreviewExecutor = PreviewDeleteFile,
+				StreamingAnalyzer = AnalyzeDeleteFile,
+				Recomputer = AnalyzeDeleteFile,
 				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite,
+				Icon = MaterialIconKind.Delete,
 				Name = "fs-delete_file",
 				Description = "Deletes a file inside working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-delete_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-delete_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
-				DefaultExpectedBehaviour = ToolBehaviour.FileDelete | ToolBehaviour.AccessOutsideWorkdir |
+				DefaultExpectedBehaviour = ToolBehaviour.FileDelete,
+				PossibleBehaviour = ToolBehaviour.FileDelete | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
 
@@ -687,39 +691,51 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			public required AddonKind AddonKind { get; init; }
 		}
 
-		private PreviewToolExecutionResult PreviewDeleteFile(IToolExecutionContext context, string path,
-			[SharedContext] out DeleteFileContext? ctx)
+		private object? AnalyzeDeleteFile(ToolMethodCapability capability, IToolExecutionContext context,
+			string? path)
 		{
-			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
-			var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Delete);
-			ctx = new DeleteFileContext { FullPath = fullPath, AddonKind = addonKind };
+			var title = $"**{(path ?? "?").MarkupEscape()}**";
 
-			if (!File.Exists(fullPath))
+			if (capability == ToolMethodCapability.Streaming)
 			{
-				context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{path.MarkdownEscape()}**");
-				context.Call.SetResult($"File not found: {path}");
-
-				return new PreviewToolExecutionResult
-				{
-					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false
-				};
+				context.Call.SetStatusTitle(title);
+				return StreamingToolAnalysisResult.Continue;
 			}
 
-			context.Call.SetStatus(MaterialIconKind.Delete, $"**{path.MarkdownEscape()}**");
+			if (path is null)
+				return null;
 
-			return new PreviewToolExecutionResult
+			try
 			{
-				ExpectedBehaviour = ToolBehaviour.FileDelete |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-					AddonKindToolBehaviourConverter.Convert(addonKind)
-			};
+				var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
+				var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Delete);
+				context.SharedContext = new DeleteFileContext { FullPath = fullPath, AddonKind = addonKind };
+
+				context.Call.ExpectedBehaviour = context.DeclaredBehaviour
+					.With(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
+					.With(AddonKindToolBehaviourConverter.Convert(addonKind));
+
+				if (File.Exists(fullPath))
+					context.Call.SetStatusTitle(title);
+				else
+					context.Call.SetStatus(MaterialIconKind.FileQuestion,
+						LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.missing", title));
+
+				return null;
+			}
+			catch (Exception)
+			{
+				context.Call.SetStatusTitle(title);
+				return null;
+			}
 		}
 
 		private ToolExecutionResult DeleteFile(IToolExecutionContext context,
 			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
 			[SharedContext] DeleteFileContext? ctx = null)
 		{
+			var title = $"**{path.MarkupEscape()}**";
+
 			try
 			{
 				var fullPath = ctx?.FullPath ?? _fileAccess.AccessPath(path, DirectoryAccessMode.Write);
@@ -727,21 +743,24 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!File.Exists(fullPath))
 				{
-					context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{path.MarkdownEscape()}**");
+					context.Call.SetStatus(MaterialIconKind.FileQuestion,
+						LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.missing", title));
 					context.Call.SetResult($"File not found: {path}");
-					return ToolExecutionResult.Succeeded;
+					return ToolExecutionResult.Failed;
 				}
 
 				File.Delete(fullPath);
 				_addonInvalidator.Invalidate(addonKind);
 
-				context.Call.SetStatus(MaterialIconKind.Delete, $"**{path.MarkdownEscape()}**");
+				context.Call.SetStatus(MaterialIconKind.Delete,
+					LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.deleted", title));
 				context.Call.SetResult($"File '{path}' deleted successfully.");
 				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				context.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{path.MarkdownEscape()}**");
+				context.Call.SetStatus(MaterialIconKind.FileDocumentError,
+					LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.failed", title));
 				context.Call.SetResult($"Error deleting file: {ex.Message}");
 				return ToolExecutionResult.Failed;
 			}

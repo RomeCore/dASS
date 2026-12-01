@@ -338,6 +338,9 @@ source.script: Scriptable
 source.ad-hoc: Ad-hoc
 status.attach-describe_image.status: Describing... *{0} tokens*
 status.fs-apply_diff.changes_none: no changes
+status.fs-delete_file.deleted: {0} <success:deleted>
+status.fs-delete_file.failed: {0} <error:delete failed>
+status.fs-delete_file.missing: {0} <error:not found>
 status.fs-diff.accepted: Accepted
 status.fs-diff.confirm: Confirm
 status.fs-diff.decline: Decline

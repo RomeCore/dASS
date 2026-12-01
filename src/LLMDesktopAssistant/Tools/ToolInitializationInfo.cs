@@ -26,9 +26,13 @@ namespace LLMDesktopAssistant.Tools
 
 		/// <summary>
 		/// The preview executor delegate, invoked before the main executor and the specifier analyzer.
-		/// Used to determine the tool's behaviour and to short-circuit when the arguments are not valid
-		/// semantically (for example, a file to delete does not exist).
 		/// </summary>
+		/// <remarks>
+		/// Deprecated: a preview decides before the confirmation stage, and the confirmation can change
+		/// the arguments afterwards, so its verdict is stale by the time the tool runs. A preview can also
+		/// short-circuit the policy stage and report a failure the policy would have refused. Write the
+		/// prediction into the recomputer and report errors from the main executor.
+		/// </remarks>
 		public Delegate? PreviewExecutor { get; init; }
 
 		/// <summary>
