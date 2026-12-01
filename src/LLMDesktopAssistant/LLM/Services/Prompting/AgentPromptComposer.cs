@@ -339,7 +339,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 		/// the call's result content. Compacted calls are replaced by their marker and contribute no text.
 		/// </summary>
 		private static string AppendContentParts(Domain.ToolCall toolCall) =>
-			ToolCallContentBuilder.Build(toolCall.ResultContent, toolCall.AdditionalData);
+			ToolCallContentBuilder.Build(toolCall.ResultContent, toolCall.AdditionalData, toolCall.ModelFacingNotes);
 
 		private static ToolResultStatus ConvertToolStatus(ToolStatus status) => status switch
 		{

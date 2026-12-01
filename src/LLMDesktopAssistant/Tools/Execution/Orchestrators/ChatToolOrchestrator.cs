@@ -21,6 +21,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Orchestrators
 		IToolValidationService validation,
 		IToolSynchronizationService synchronization,
 		IToolPreviewService preview,
+		IToolRecomputeService recompute,
 		IToolPolicyService policy,
 		IToolConfirmationService confirmation,
 		IToolExecutionService execution,
@@ -44,14 +45,18 @@ namespace LLMDesktopAssistant.Tools.Execution.Orchestrators
 
 					await synchronization.RunAsync(ctx, async () =>
 					{
+						await recompute.RunAsync(ctx, ct);
 						if (!await preview.RunAsync(ctx, ct))
 							return;
 
+						await recompute.RunAsync(ctx, ct);
 						await policy.EvaluateAsync(ctx, ct);
 
+						await recompute.RunAsync(ctx, ct);
 						if (!await confirmation.ConfirmAsync(ctx, ct))
 							return;
 
+						await recompute.RunAsync(ctx, ct);
 						await execution.RunAsync(ctx, ct);
 					}, ct);
 				}

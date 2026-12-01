@@ -123,15 +123,25 @@ namespace LLMDesktopAssistant.Tools
 			set => SetProperty(ref _syncAnalyzer, value);
 		}
 
-		private IToolApprovalProvider? _approval;
+		private IToolApprovalInitializer? _approval;
 		/// <summary>
-		/// The tool's own approval interface, or <see langword="null"/> when the generic consent panel
-		/// handles the decision.
+		/// The tool's approval initializer, or <see langword="null"/> when the tool contributes nothing to
+		/// the confirmation.
 		/// </summary>
-		public IToolApprovalProvider? Approval
+		public IToolApprovalInitializer? Approval
 		{
 			get => _approval;
 			set => SetProperty(ref _approval, value);
+		}
+
+		private IToolArgumentsRecomputer? _recomputer;
+		/// <summary>
+		/// Rebuilds the argument-derived presentation on every argument change, or <see langword="null"/>.
+		/// </summary>
+		public IToolArgumentsRecomputer? Recomputer
+		{
+			get => _recomputer;
+			set => SetProperty(ref _recomputer, value);
 		}
 
 		private IToolExecutionContextFactory? _contextFactory;
@@ -155,9 +165,9 @@ namespace LLMDesktopAssistant.Tools
 		}
 
 		/// <summary>
-		/// Which policy decisions the tool handles itself instead of the confirmation service.
+		/// Which decisions the tool's approval initializer runs for.
 		/// </summary>
-		public ToolPolicyDecision HandledDecisions
+		public ToolPolicyDecision InitializedDecisions
 		{
 			get => field;
 			set => SetProperty(ref field, value);
@@ -199,15 +209,20 @@ namespace LLMDesktopAssistant.Tools
 			set => SetProperty(ref _staticSyncKeys, value);
 		}
 
-		private ApprovalHelperConfig? _approvalHelper;
+		private ToolAdvisorConfig? _advisor;
 		/// <summary>
-		/// The approval-helper configuration, or <see langword="null"/> when the helper is not configured.
+		/// The effective advisor configuration of this clone. The toolset collector stamps the per-tool
+		/// override first and merges the toolset defaults into it, so the descriptor carries one resolved
+		/// configuration and never a settings object.
 		/// </summary>
-		public ApprovalHelperConfig? ApprovalHelper
+		public ToolAdvisorConfig? Advisor
 		{
-			get => _approvalHelper;
-			set => SetProperty(ref _approvalHelper, value);
+			get => _advisor;
+			set => SetProperty(ref _advisor, value);
 		}
+
+		/// <inheritdoc/>
+		ToolAdvisorConfig? IToolDescriptor.Advisor => Advisor;
 
 		private SpecifierBehaviourUnionMode? _specifierUnionMode;
 		/// <summary>
@@ -283,8 +298,10 @@ namespace LLMDesktopAssistant.Tools
 				? ToolMethodBinder.BindSyncAnalyzer(syncDelegate.Target, syncDelegate.Method, arguments)
 				: null;
 			var approval = info.Approval is { } approvalDelegate
-				? ToolMethodBinder.BindApproval(approvalDelegate.Target, approvalDelegate.Method,
-					info.ApprovalRequestedDataSchema, arguments)
+				? ToolMethodBinder.BindApproval(approvalDelegate.Target, approvalDelegate.Method, arguments)
+				: null;
+			var recomputer = info.Recomputer is { } recomputeDelegate
+				? ToolMethodBinder.BindRecomputer(recomputeDelegate.Target, recomputeDelegate.Method, arguments)
 				: null;
 
 			var tool = info.Clone();
@@ -296,14 +313,14 @@ namespace LLMDesktopAssistant.Tools
 			tool.Specifier = specifier;
 			tool.SyncAnalyzer = syncAnalyzer;
 			tool.Approval = approval;
+			tool.Recomputer = recomputer;
 
 			// A tool that claims to decide Ask/Disallow itself without providing the surface is an authoring
 			// error. Preview may widen the mask later, so the confirmation service keeps its runtime check.
-			if ((tool.HandledDecisions & (ToolPolicyDecision.Ask | ToolPolicyDecision.Disallow)) != 0 &&
-				tool.Approval is null)
+			if ((tool.InitializedDecisions & ToolPolicyDecision.All) != 0 && tool.Approval is null)
 			{
 				throw new InvalidOperationException(
-					$"Tool '{tool.Name}' declares HandledDecisions = {tool.HandledDecisions} " +
+					$"Tool '{tool.Name}' declares InitializedDecisions = {tool.InitializedDecisions} " +
 					$"but provides no approval provider.");
 			}
 

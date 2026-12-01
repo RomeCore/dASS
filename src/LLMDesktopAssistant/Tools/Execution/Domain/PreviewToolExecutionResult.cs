@@ -22,7 +22,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// Overrides which decisions the tool handles itself for this invocation, or <see langword="null"/>
 		/// to keep the descriptor mask. <see cref="ToolPolicyDecision.None"/> explicitly clears every bit.
 		/// </summary>
-		public ToolPolicyDecision? HandledDecisions { get; init; }
+		public ToolPolicyDecision? InitializedDecisions { get; init; }
 
 		/// <summary>
 		/// A result that does not interrupt: the pipeline continues with policy and execution.

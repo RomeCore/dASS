@@ -51,6 +51,27 @@ namespace LLMDesktopAssistant.Tools.Execution.Calls
 		public string? StatusTitle { get; set; }
 
 		/// <inheritdoc/>
+		public ToolPolicyReason? PolicyReason { get; set; }
+
+		/// <inheritdoc/>
+		public ToolAdvisorVerdict? AdvisorVerdict { get; set; }
+
+		/// <inheritdoc/>
+		public ToolBehaviour? PolicyTriggerBehaviour { get; set; }
+
+		/// <inheritdoc/>
+		public ToolAdvisorStateInfo Advisor { get; } = new();
+
+		/// <inheritdoc/>
+		public IToolExecutionContext? ExecutionContext { get; set; }
+
+		/// <inheritdoc/>
+		public string? AdvisorError { get; set; }
+
+		/// <inheritdoc/>
+		public string? ModelFacingNotes { get; set; }
+
+		/// <inheritdoc/>
 		public CancellationTokenSource? CancellationTokenSource { get; set; }
 
 		/// <inheritdoc/>

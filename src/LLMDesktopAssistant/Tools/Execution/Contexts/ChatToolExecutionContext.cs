@@ -34,7 +34,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 
 			Call = parameters.Call;
 			Descriptor = parameters.Descriptor;
-			HandledDecisions = parameters.Descriptor.HandledDecisions;
+			InitializedDecisions = parameters.Descriptor.InitializedDecisions;
 			Host = parameters.Host;
 			Confirmation = parameters.Confirmation;
 			Services = chat.Services;
@@ -105,25 +105,25 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		public bool RunningInUi { get; }
 
 		/// <summary>
+		/// Whether the invocation ignores the synchronization keys.
+		/// </summary>
+		public bool SkipSynchronization { get; }
+
+		/// <summary>
 		/// The pipeline's decision.
 		/// </summary>
 		public ToolPolicyDecision PolicyDecision { get; set; } = ToolPolicyDecision.None;
 
 		/// <summary>
-		/// Which decisions the tool handles itself for this invocation; initialized from the descriptor
-		/// and overridable by preview.
+		/// Whether the argument-derived state is stale. Runtime-only.
 		/// </summary>
-		public ToolPolicyDecision HandledDecisions { get; set; }
+		public bool ArgumentsChanged { get; set; } = true;
 
 		/// <summary>
-		/// The decision's source and explanation.
+		/// Which decisions the tool's approval initializer runs for; initialized from the descriptor and
+		/// overridable by preview.
 		/// </summary>
-		public ToolPolicyReason? PolicyReason { get; set; }
-
-		/// <summary>
-		/// The data the approval surface collected, or <see langword="null"/>.
-		/// </summary>
-		public JsonNode? ApprovalData { get; set; }
+		public ToolPolicyDecision InitializedDecisions { get; set; }
 
 		/// <summary>
 		/// The effective behaviours of the invocation.
@@ -139,6 +139,11 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		/// An ephemeral argument substitution - the hook channel.
 		/// </summary>
 		public JsonNode? ArgumentsOverride { get; set; }
+
+		/// <summary>
+		/// The advisor session of the pending confirmation, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		public IToolAdvisorSession? AdvisorSession { get; set; }
 
 		/// <summary>
 		/// The effective-arguments accessor shared by every stage.

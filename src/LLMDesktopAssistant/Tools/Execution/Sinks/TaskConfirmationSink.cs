@@ -21,8 +21,14 @@ namespace LLMDesktopAssistant.Tools.Execution.Sinks
 		IExecutionInfoStatusService? statusService,
 		IToolMemorizationService memorization) : IConfirmationSink
 	{
+		/// <summary>
+		/// The request the task card is showing, or <see langword="null"/>. The sink lives for one invocation,
+		/// so a single field is enough.
+		/// </summary>
+		private AgentToolCallConfirmationRequest? _pending;
 		/// <inheritdoc/>
-		public async Task<ToolApprovalResult> RequestAsync(IToolExecutionContext ctx, CancellationToken ct)
+		public async Task<ToolApprovalResult> RequestAsync(
+			IToolExecutionContext ctx, ToolApprovalContext? approval, CancellationToken ct)
 		{
 			if (ctx.Call is not AgentToolCall call)
 				return ToolApprovalResult.DeniedOnce(
@@ -34,23 +40,34 @@ namespace LLMDesktopAssistant.Tools.Execution.Sinks
 			{
 				ToolCall = call,
 				UserConfirmationSource = new TaskCompletionSource<ToolApprovalResult>(
-					TaskCreationOptions.RunContinuationsAsynchronously)
+					TaskCreationOptions.RunContinuationsAsynchronously),
+				ValidateDecision = approval?.ValidateDecision
 			};
 
 			task.ToolCallConfirmationRequests.Add(request);
+			_pending = request;
 			try
 			{
 				call.Status = ToolStatus.WaitingForApproval;
-				var approval = await request.UserConfirmationSource.Task.WaitAsync(ct);
-				Memorize(call.ToolName, approval);
+				var decision = await request.UserConfirmationSource.Task.WaitAsync(ct);
+				Memorize(call.ToolName, decision);
 
-				return approval;
+				return decision;
 			}
 			finally
 			{
+				_pending = null;
 				task.ToolCallConfirmationRequests.Remove(request);
 			}
 		}
+
+		/// <inheritdoc/>
+		public bool IsPending(IToolExecutionContext ctx) =>
+			_pending is { UserConfirmationSource: { Task.IsCompleted: false } };
+
+		/// <inheritdoc/>
+		public bool TryResolve(IToolExecutionContext ctx, ToolApprovalResult result) =>
+			_pending is { UserConfirmationSource: { } source } && source.TrySetResult(result);
 
 		private void Memorize(string toolName, ToolApprovalResult approval)
 		{

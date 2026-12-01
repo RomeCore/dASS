@@ -15,6 +15,10 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 		{
 			var call = ctx.Call;
 
+			// The context belongs to the invocation, not to one stage: the card reads it from the moment the
+			// call appears and settlement drops it. Runtime-only, never persisted.
+			call.ExecutionContext = ctx;
+
 			call.ExpectedBehaviour = null;
 			call.ResultContent = null;
 			call.Status = ToolStatus.None;

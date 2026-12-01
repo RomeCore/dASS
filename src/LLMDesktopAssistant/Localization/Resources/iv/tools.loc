@@ -318,6 +318,14 @@ call.status.pre_executing: Analyzing...
 call.status.success: Success
 call.status.unknown: Unknown
 call.action.skip_sync_wait: Run immediately
+call.action.details: Arguments and result
+call.action.expand: Show or hide the body
+call.action.menu: Call actions
+call.chip.needs_approval: Needs your approval
+call.chip.rejected_by_user: Rejected by you
+call.chip.rejected_by_hook: Rejected by hook
+call.chip.rejected_by_advisor: Rejected by the advisor
+call.chip.denied_by_policy: Denied by policy
 copy_arguments: Copy arguments
 copy_result: Copy result
 fixed: Fixed tool
@@ -363,3 +371,41 @@ status.sync.waiting: Waiting for {0}
 status.time-wait.completed: Completed ({0})
 status.time-wait.status: Waiting... {0} remaining
 status.web-search.results: {0} *({1} results)*
+
+// Agentic advisor
+advisor: Advisor
+advisor.task: Advisor
+advisor.action.ask: Ask the advisor
+advisor.action.decide: Decide for me
+advisor.action.apply: Apply the recommendation
+advisor.action.start_now: Start now
+advisor.action.busy: The advisor is working
+advisor.action.decide.escalated: The advisor could not decide, it is up to you
+advisor.action.cancel: Stop the advisor
+advisor.strip.thinking: The advisor is thinking
+advisor.strip.starts_in: The advisor will start in {0} s
+advisor.strip.settles_in: The advisor will {0} in {1} s
+advisor.strip.failed: Advisor failed: {0}
+advisor.strip.recommends: The advisor recommends {0}
+advisor.decision.approve: approve
+advisor.decision.reject: reject
+advisor.decision.ask: leaving it to you
+advisor.decision.will.approve: approve
+advisor.decision.will.reject: reject
+consent.editor.open: Edit arguments
+consent.editor.persist: Replace the model's intent
+consent.editor.apply: Apply
+consent.editor.cancel: Cancel
+consent.editor.invalid_json: The arguments must be a JSON object.
+advisor.hint: The advisor reviews a pending confirmation. It never decides for you unless its mode allows it.
+advisor.mode: Mode
+advisor.mode.default: Default
+advisor.mode.manual: On demand
+advisor.mode.assistant: Advises
+advisor.mode.worker: Decides
+advisor.lead_delay: Start delay, s
+advisor.settle_delay: Apply delay, s
+advisor.extra_prompt: Extra prompt
+advisor.extra_prompt.placeholder: Instructions appended to the advisor prompt for this tool...
+advisor.override_delays: Override the toolset delays
+advisor.override_prompt: Replace the toolset prompt

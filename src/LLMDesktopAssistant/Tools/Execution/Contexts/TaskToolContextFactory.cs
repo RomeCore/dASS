@@ -11,7 +11,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 	/// The task world has no persisted consent memorization of its own: the task's toolset is updated
 	/// in memory by the task path, so the context carries no consent context here.
 	/// </remarks>
-	public sealed class TaskToolContextFactory(Chat? chat, IServiceProvider services) : IToolExecutionContextFactory
+	public sealed class TaskToolContextFactory(Chat? chat, IServiceProvider services, string? taskSourceId = null)
+		: IToolExecutionContextFactory
 	{
 		/// <summary>
 		/// Builds the task context for one invocation.
@@ -19,6 +20,6 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		/// <param name="parameters">The source-supplied invocation inputs.</param>
 		/// <returns>The task context with the task's provider and triggered chat.</returns>
 		public IToolExecutionContext CreateContext(in ToolContextCreationParams parameters) =>
-			new AgentTaskExecutionContext(parameters, chat, services);
+			new AgentTaskExecutionContext(parameters, chat, services, taskSourceId: taskSourceId);
 	}
 }

@@ -23,8 +23,8 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 
 			Assert.Equal(ToolPolicyDecision.Disallow, decision);
 			Assert.Equal(ToolPolicyDecision.Disallow, session.Context.PolicyDecision);
-			Assert.Equal(ToolDecisionSource.ApprovalLevel, session.Context.PolicyReason?.Source);
-			Assert.False(string.IsNullOrWhiteSpace(session.Context.PolicyReason?.Message));
+			Assert.Equal(ToolDecisionSource.ApprovalLevel, session.Call.PolicyReason?.Source);
+			Assert.False(string.IsNullOrWhiteSpace(session.Call.PolicyReason?.Message));
 		}
 
 		[Fact]
@@ -37,7 +37,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var decision = await Service().EvaluateAsync(session.Context, CancellationToken.None);
 
 			Assert.Equal(ToolPolicyDecision.Approve, decision);
-			Assert.Null(session.Context.PolicyReason?.Message);
+			Assert.Null(session.Call.PolicyReason?.Message);
 		}
 
 		[Fact]
@@ -62,7 +62,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var decision = await Service().EvaluateAsync(session.Context, CancellationToken.None);
 
 			Assert.Equal(ToolPolicyDecision.Disallow, decision);
-			Assert.Equal(ToolDecisionSource.PolicyMask, session.Context.PolicyReason?.Source);
+			Assert.Equal(ToolDecisionSource.PolicyMask, session.Call.PolicyReason?.Source);
 		}
 
 		[Fact]
@@ -89,8 +89,8 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 				.EvaluateAsync(session.Context, CancellationToken.None);
 
 			Assert.Equal(ToolPolicyDecision.Disallow, decision);
-			Assert.Equal(ToolDecisionSource.Memorization, session.Context.PolicyReason?.Source);
-			Assert.Contains("not today", session.Context.PolicyReason?.Message ?? string.Empty);
+			Assert.Equal(ToolDecisionSource.Memorization, session.Call.PolicyReason?.Source);
+			Assert.Contains("not today", session.Call.PolicyReason?.Message ?? string.Empty);
 		}
 
 		[Fact]
@@ -117,7 +117,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 				.EvaluateAsync(session.Context, CancellationToken.None);
 
 			Assert.Equal(ToolPolicyDecision.Approve, decision);
-			Assert.Equal(ToolDecisionSource.Memorization, session.Context.PolicyReason?.Source);
+			Assert.Equal(ToolDecisionSource.Memorization, session.Call.PolicyReason?.Source);
 		}
 
 		private static ToolPolicyService Service() =>

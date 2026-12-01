@@ -67,6 +67,68 @@ namespace LLMDesktopAssistant.Agents.Tasks
 			set => SetProperty(ref _expectedBehaviour, value);
 		}
 
+		/// <summary>
+		/// The final pipeline decision with its explanation, or <see langword="null"/> until the decision
+		/// is made.
+		/// </summary>
+		public ToolPolicyReason? PolicyReason
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The advisor's verdict on the pending confirmation, or <see langword="null"/> when the advisor
+		/// did not run.
+		/// </summary>
+		public ToolAdvisorVerdict? AdvisorVerdict
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The behaviours that made the toolset policy ask or deny the call, or <see langword="null"/> when
+		/// the decision was not policy-caused.
+		/// </summary>
+		public ToolBehaviour? PolicyTriggerBehaviour
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The advisor's live stage with its countdown window.
+		/// </summary>
+		public ToolAdvisorStateInfo Advisor { get; } = new();
+
+		/// <summary>
+		/// The invocation context of the pending confirmation, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		public IToolExecutionContext? ExecutionContext
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The reason the advisor failed, to be shown to the user, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		public string? AdvisorError
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The note the model reads together with the result, or <see langword="null"/>.
+		/// </summary>
+		public string? ModelFacingNotes
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
 		private string? _resultContent;
 		/// <summary>
 		/// The content the tool produced.

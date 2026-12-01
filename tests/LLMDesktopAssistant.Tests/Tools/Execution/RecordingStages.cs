@@ -11,7 +11,8 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 	/// </summary>
 	internal sealed class RecordingStages : IToolInitializationService, IToolPreHookExecutionService,
 		IToolStreamingService, IToolValidationService, IToolSynchronizationService, IToolPreviewService,
-		IToolPolicyService, IToolConfirmationService, IToolExecutionService, IToolSettlementService
+		IToolRecomputeService, IToolPolicyService, IToolConfirmationService, IToolExecutionService,
+		IToolSettlementService
 	{
 		/// <summary>The stages that ran, in order.</summary>
 		public List<string> Calls { get; } = [];
@@ -62,6 +63,13 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			Record("synchronization");
 			await inner();
 		}
+
+		/// <summary>
+		/// Silent on purpose: the real stage short-circuits on the dirty flag, so recording it would show a
+		/// call count the pipeline never has.
+		/// </summary>
+		Task IToolRecomputeService.RunAsync(IToolExecutionContext ctx, CancellationToken ct) =>
+			Task.CompletedTask;
 
 		Task<bool> IToolPreviewService.RunAsync(IToolExecutionContext ctx, CancellationToken ct)
 		{

@@ -19,9 +19,11 @@ namespace LLMDesktopAssistant.Tools.Execution.Sinks
 		/// Surfaces the confirmation and awaits the user's decision.
 		/// </summary>
 		/// <param name="ctx">The invocation being confirmed.</param>
+		/// <param name="approval">The callbacks and inputs the tool contributed, or <see langword="null"/>.</param>
 		/// <param name="ct">Cancellation of the invocation.</param>
 		/// <returns>The decision together with the memorization the user selected.</returns>
-		public async Task<ToolApprovalResult> RequestAsync(IToolExecutionContext ctx, CancellationToken ct)
+		public async Task<ToolApprovalResult> RequestAsync(
+			IToolExecutionContext ctx, ToolApprovalContext? approval, CancellationToken ct)
 		{
 			if (ctx.Call is ToolCall chatToolCall)
 			{
@@ -29,6 +31,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Sinks
 
 				var source = new TaskCompletionSource<ToolApprovalResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 				chatToolCall.UserConfirmationSource = source;
+				chatToolCall.DecisionValidator = approval?.ValidateDecision;
 
 				try
 				{
@@ -41,8 +44,20 @@ namespace LLMDesktopAssistant.Tools.Execution.Sinks
 					chatToolCall.UserConfirmationSource = null;
 					throw;
 				}
+				finally
+				{
+					chatToolCall.DecisionValidator = null;
+				}
 			}
 			return ToolApprovalResult.DeniedOnce("Invalid call type for chat confirmation. Expected a ToolCall.");
 		}
+
+		/// <inheritdoc/>
+		public bool IsPending(IToolExecutionContext ctx) =>
+			ctx.Call is ToolCall { UserConfirmationSource: { Task.IsCompleted: false } };
+
+		/// <inheritdoc/>
+		public bool TryResolve(IToolExecutionContext ctx, ToolApprovalResult result) =>
+			ctx.Call is ToolCall { UserConfirmationSource: { } source } && source.TrySetResult(result);
 	}
 }

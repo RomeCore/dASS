@@ -52,15 +52,15 @@ namespace LLMDesktopAssistant.Tools
 			set => SetProperty(ref _specifierUnionMode, value);
 		}
 
-		private ApprovalHelperConfig? _approvalHelper;
+		private ToolAdvisorConfig? _advisor;
 		/// <summary>
-		/// Gets or sets the approval-helper configuration for the tool.
-		/// Null indicates that the tool uses its declared configuration.
+		/// Gets or sets the advisor override for the tool, or <see langword="null"/> to inherit the
+		/// toolset defaults.
 		/// </summary>
-		public ApprovalHelperConfig? ApprovalHelper
+		public ToolAdvisorConfig? Advisor
 		{
-			get => _approvalHelper;
-			set => SetProperty(ref _approvalHelper, value);
+			get => _advisor;
+			set => SetProperty(ref _advisor, value);
 		}
 
 		private readonly RangeObservableCollection<ToolSpecifierRule> _specifiers = [];

@@ -5,6 +5,7 @@ using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Services.Agents;
 using LLMDesktopAssistant.Tools.Consents;
 using LLMDesktopAssistant.Tools.Execution.Contexts;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 
 namespace LLMDesktopAssistant.Tools
 {
@@ -33,7 +34,7 @@ namespace LLMDesktopAssistant.Tools
 		protected override void ApplyChange(ToolInfo target, ToolChange change, ChatAgentDescriptor? agent)
 		{
 			base.ApplyChange(target, change, agent);
-			target.ApprovalHelper = change.ApprovalHelper ?? target.ApprovalHelper;
+			target.Advisor = change.Advisor ?? target.Advisor;
 			target.ApprovalLevel = change.ApprovalLevel ?? target.ApprovalLevel;
 			target.PolicyMask = change.PolicyMask ?? target.PolicyMask;
 			target.SpecifierUnionMode = change.SpecifierUnionMode ?? target.SpecifierUnionMode;
@@ -52,6 +53,11 @@ namespace LLMDesktopAssistant.Tools
 			target.ApprovalLevel = target.ApprovalLevel ??
 				(config as ToolsetConfiguration)?.DefaultApprovalLevel ??
 				ToolApprovalLevel.PolicyBased;
+
+			// The per-tool override (if any) is already on the clone; the toolset layer is merged into it here,
+			// so the descriptor carries one effective configuration and never a settings object.
+			target.Advisor = ToolAdvisorConfig.Resolve(
+				(config as ToolsetConfiguration)?.Advisor ?? new ToolsetAdvisorConfig(), target.Advisor);
 		}
 
 		protected override bool IsAffectedByDefault(ToolInfo addon, ToolChange? change, string? propertyName)

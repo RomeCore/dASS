@@ -23,12 +23,13 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		/// <param name="chat">The triggered chat, or <see langword="null"/>.</param>
 		/// <param name="services">The task's service provider (triggered chat scope or the root).</param>
 		/// <param name="consent">The consent memorization context, or <see langword="null"/>.</param>
+		/// <param name="taskSourceId">The source id of the task that launched the invocation, or <see langword="null"/>.</param>
 		public AgentTaskExecutionContext(ToolContextCreationParams parameters, Chat? chat, IServiceProvider services,
-			ToolConsentMemorizationContext? consent = null)
+			ToolConsentMemorizationContext? consent = null, string? taskSourceId = null)
 		{
 			Call = parameters.Call;
 			Descriptor = parameters.Descriptor;
-			HandledDecisions = parameters.Descriptor.HandledDecisions;
+			InitializedDecisions = parameters.Descriptor.InitializedDecisions;
 			Host = parameters.Host;
 			Confirmation = parameters.Confirmation;
 			Chat = chat;
@@ -41,7 +42,14 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 			ArgumentStream = parameters.ArgumentStream;
 			Arguments = new ToolArgumentsAccessor(Call, () => ArgumentsOverride);
 			Message = parameters.Host as AgentAssistantMessage;
+			TaskSourceId = taskSourceId;
 		}
+
+		/// <summary>
+		/// The source id of the task that launched the invocation, or <see langword="null"/>. Runtime-only: it
+		/// lets the confirmation stage recognise the advisor's own task and refuse recursion.
+		/// </summary>
+		public string? TaskSourceId { get; }
 
 		/// <summary>
 		/// The task's assistant message, when the host is one.
@@ -99,25 +107,25 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		public bool RunningInUi { get; }
 
 		/// <summary>
+		/// Whether the invocation ignores the synchronization keys.
+		/// </summary>
+		public bool SkipSynchronization { get; }
+
+		/// <summary>
 		/// The pipeline's decision.
 		/// </summary>
 		public ToolPolicyDecision PolicyDecision { get; set; } = ToolPolicyDecision.None;
 
 		/// <summary>
-		/// Which decisions the tool handles itself for this invocation; initialized from the descriptor
-		/// and overridable by preview.
+		/// Whether the argument-derived state is stale. Runtime-only.
 		/// </summary>
-		public ToolPolicyDecision HandledDecisions { get; set; }
+		public bool ArgumentsChanged { get; set; } = true;
 
 		/// <summary>
-		/// The decision's source and explanation.
+		/// Which decisions the tool's approval initializer runs for; initialized from the descriptor and
+		/// overridable by preview.
 		/// </summary>
-		public ToolPolicyReason? PolicyReason { get; set; }
-
-		/// <summary>
-		/// The data the approval surface collected, or <see langword="null"/>.
-		/// </summary>
-		public JsonNode? ApprovalData { get; set; }
+		public ToolPolicyDecision InitializedDecisions { get; set; }
 
 		/// <summary>
 		/// The effective behaviours of the invocation.
@@ -133,6 +141,11 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		/// An ephemeral argument substitution - the hook channel.
 		/// </summary>
 		public JsonNode? ArgumentsOverride { get; set; }
+
+		/// <summary>
+		/// The advisor session of the pending confirmation, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		public IToolAdvisorSession? AdvisorSession { get; set; }
 
 		/// <summary>
 		/// The effective-arguments accessor shared by every stage.

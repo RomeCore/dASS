@@ -28,8 +28,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 					if (result.ExpectedBehaviour is { } expectedBehaviour)
 						ctx.Call.ExpectedBehaviour = expectedBehaviour;
 
-					if (result.HandledDecisions is { } handledDecisions)
-						ctx.HandledDecisions = handledDecisions;
+					if (result.InitializedDecisions is { } initializedDecisions)
+						ctx.InitializedDecisions = initializedDecisions;
 
 					if (result.InterruptingSuccess is not { } success)
 						return true;

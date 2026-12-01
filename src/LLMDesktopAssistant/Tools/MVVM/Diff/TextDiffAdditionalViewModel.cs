@@ -17,26 +17,6 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 	[ViewModelFor(typeof(TextDiffAdditionalView))]
 	public class TextDiffAdditionalViewModel : AdditionalChatData
 	{
-		private string _title = string.Empty;
-		/// <summary>
-		/// Gets or sets the title displayed above the diff (e.g., file path or description).
-		/// </summary>
-		public string Title
-		{
-			get => _title;
-			set => SetProperty(ref _title, value);
-		}
-
-		private string _description = string.Empty;
-		/// <summary>
-		/// Gets or sets the description text shown below the title.
-		/// </summary>
-		public string Description
-		{
-			get => _description;
-			set => SetProperty(ref _description, value);
-		}
-
 		private bool _isReadOnly = true;
 		/// <summary>
 		/// Gets or sets whether this diff is in read-only mode.
@@ -52,6 +32,12 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 					RaisePropertyChanged(nameof(AreCheckboxesInteractive));
 			}
 		}
+
+		/// <summary>
+		/// Locks the diff after it was restored from the database: the confirmation that could have accepted the
+		/// checked hunks is gone, so the hunks must not stay toggleable.
+		/// </summary>
+		public override void Seal() => IsReadOnly = true;
 
 		private readonly RangeObservableCollection<HunkGroupViewModel> _chunkViewModels = [];
 		/// <summary>
@@ -85,13 +71,6 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 			}
 		}
 
-		private string? _notes;
-		public string? Notes
-		{
-			get => _notes;
-			set => SetProperty(ref _notes, value);
-		}
-
 		/// <summary>
 		/// Gets whether the confirmation is still pending.
 		/// </summary>
@@ -117,42 +96,6 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 		/// </summary>
 		[BsonIgnore]
 		public bool IsDeclined => _isConfirmed == false;
-
-		/// <summary>
-		/// Gets the total number of removed lines across all chunks.
-		/// Uses <see cref="ChunkViewModels"/> if available, otherwise falls back to <see cref="Chunks"/>.
-		/// </summary>
-		[BsonIgnore]
-		public int TotalRemoved
-		{
-			get
-			{
-				int count = 0;
-				foreach (var chunk in ChunkViewModels)
-					if (chunk.IsEnabled)
-						foreach (var line in chunk.Group.Lines)
-							if (line.Kind == '-') count++;
-				return count;
-			}
-		}
-
-		/// <summary>
-		/// Gets the total number of added lines across all chunks.
-		/// Uses <see cref="ChunkViewModels"/> if available, otherwise falls back to <see cref="Chunks"/>.
-		/// </summary>
-		[BsonIgnore]
-		public int TotalAdded
-		{
-			get
-			{
-				int count = 0;
-				foreach (var chunk in ChunkViewModels)
-					if (chunk.IsEnabled)
-						foreach (var line in chunk.Group.Lines)
-							if (line.Kind == '+') count++;
-				return count;
-			}
-		}
 
 		/// <summary>
 		/// Gets the total number of chunks that have changes.
@@ -181,39 +124,6 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 			}
 		}
 
-		private TaskCompletionSource<ToolApprovalResult>? _consentTcs;
-		private ToolApprovalResult? _resolvedConsent;
-		/// <summary>
-		/// Gets the consent task that completes when the user accepts or declines the changes. The full
-		/// result travels so the confirmation stage is the single owner of memorization.
-		/// </summary>
-		[BsonIgnore]
-		[ChangeTracker.Untracked]
-		public Task<ToolApprovalResult> ConsentResultTask
-		{
-			get
-			{
-				if (_consentTcs == null)
-				{
-					_consentTcs = new TaskCompletionSource<ToolApprovalResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-					var resolved = _resolvedConsent ??
-						(_isConfirmed is { } confirmed ? CreateApproval(confirmed, _notes) : null);
-					if (resolved is not null)
-						_consentTcs.TrySetResult(resolved);
-				}
-				return _consentTcs.Task;
-			}
-		}
-
-		/// <summary>
-		/// Gets the command that resolves the confirmation with a <see cref="ToolApprovalResult"/>.
-		/// Executed by the <see cref="ToolConsentPanel"/>.
-		/// </summary>
-		[BsonIgnore]
-		[ChangeTracker.Untracked]
-		public IRelayCommand ConsentCommand { get; private set; }
-
-		
 		/// <summary>
 		/// Command to enable all chunks (confirmation mode).
 		/// </summary>
@@ -230,46 +140,9 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 
 		public TextDiffAdditionalViewModel()
 		{
-			ConsentCommand = new RelayCommand<ToolApprovalResult?>(ResolveConsent);
 			EnableAllCommand = new RelayCommand(EnableAll, () => ChunkViewModels.Any(vm => !vm.IsEnabled));
 			DisableAllCommand = new RelayCommand(DisableAll, () => ChunkViewModels.Any(vm => vm.IsEnabled));
 		}
-
-		/// <summary>
-		/// Resolves the confirmation from a <see cref="ToolApprovalResult"/> produced by the
-		/// <see cref="ToolConsentPanel"/>: accepts the changes when approved, declines otherwise.
-		/// The confirmation stage memorizes the decision; the card itself owns no memorization.
-		/// </summary>
-		/// <param name="approval">The approval result, or <see langword="null"/>.</param>
-		public void ResolveConsent(ToolApprovalResult? approval)
-		{
-			if (approval == null)
-				return;
-
-			_resolvedConsent = approval;
-			_consentTcs?.TrySetResult(approval);
-
-			Notes = approval.Notes;
-			IsConfirmed = approval.Approved;
-		}
-
-		/// <summary>
-		/// Accepts all changes and marks the confirmation as complete. Used by programmatic paths
-		/// (cancellation), never by the consent panel, which goes through <see cref="ResolveConsent"/>.
-		/// </summary>
-		public void Confirm(string? notes) => ResolveConsent(CreateApproval(true, notes));
-
-		/// <summary>
-		/// Declines all changes and marks the confirmation as complete.
-		/// </summary>
-		public void Decline(string? notes) => ResolveConsent(CreateApproval(false, notes));
-
-		private static ToolApprovalResult CreateApproval(bool approved, string? notes) => new()
-		{
-			Approved = approved,
-			Memorization = ToolApprovalMemorization.Once,
-			Notes = notes
-		};
 
 		/// <summary>
 		/// Enables all chunks (checks all checkboxes).
@@ -296,8 +169,6 @@ namespace LLMDesktopAssistant.Tools.MVVM.Diff
 		{
 			EnableAllCommand.NotifyCanExecuteChanged();
 			DisableAllCommand.NotifyCanExecuteChanged();
-			RaisePropertyChanged(nameof(TotalAdded));
-			RaisePropertyChanged(nameof(TotalRemoved));
 		}
 
 		/// <summary>

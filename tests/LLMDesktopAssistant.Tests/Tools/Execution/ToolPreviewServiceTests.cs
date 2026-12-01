@@ -16,27 +16,29 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 		{
 			var tool = ToolTestContext.CreateTool("preview-override",
 				previewExecutor: (Func<IToolExecutionContext, PreviewToolExecutionResult>)
-					(_ => new PreviewToolExecutionResult { HandledDecisions = ToolPolicyDecision.Ask }));
+					(_ => new PreviewToolExecutionResult { InitializedDecisions = ToolPolicyDecision.Ask }));
 			var session = ToolTestContext.Create(tool);
-			Assert.Equal(ToolPolicyDecision.None, session.Context.HandledDecisions);
+			Assert.Equal(ToolPolicyDecision.None, session.Context.InitializedDecisions);
 
 			var continued = await new ToolPreviewService().RunAsync(session.Context, CancellationToken.None);
 
 			Assert.True(continued);
-			Assert.Equal(ToolPolicyDecision.Ask, session.Context.HandledDecisions);
+			Assert.Equal(ToolPolicyDecision.Ask, session.Context.InitializedDecisions);
 		}
 
 		[Fact]
 		public async Task ThePreviewWithoutOverride_KeepsTheDescriptorMask()
 		{
 			var tool = ToolTestContext.CreateTool("preview-no-override",
-				info => info.HandledDecisions = ToolPolicyDecision.Approve);
+				info => info.InitializedDecisions = ToolPolicyDecision.Ask,
+				approval: (Func<IToolExecutionContext, CancellationToken, Task<ToolApprovalContext?>>)((_, _) =>
+					Task.FromResult<ToolApprovalContext?>(null)));
 			var session = ToolTestContext.Create(tool);
 
 			var continued = await new ToolPreviewService().RunAsync(session.Context, CancellationToken.None);
 
 			Assert.True(continued);
-			Assert.Equal(ToolPolicyDecision.Approve, session.Context.HandledDecisions);
+			Assert.Equal(ToolPolicyDecision.Ask, session.Context.InitializedDecisions);
 		}
 	}
 }

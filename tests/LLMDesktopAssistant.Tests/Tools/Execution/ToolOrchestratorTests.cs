@@ -60,7 +60,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var stages = new RecordingStages();
 			var ctx = ToolTestContext.Create(ToolTestContext.CreateTool()).Context;
 
-			await new ChatRestartOrchestrator(stages, stages, stages, stages, stages, stages, stages, stages)
+			await new ChatRestartOrchestrator(stages, stages, stages, stages, stages, stages, stages, stages, stages)
 				.RunAsync(ctx, CancellationToken.None);
 
 			Assert.Equal(
@@ -74,7 +74,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var stages = new RecordingStages();
 			var ctx = ToolTestContext.Create(ToolTestContext.CreateTool()).Context;
 
-			await new ToolCommandOrchestrator(stages, stages, stages, stages, stages, stages, stages, stages)
+			await new ToolCommandOrchestrator(stages, stages, stages, stages, stages, stages, stages, stages, stages)
 				.RunAsync(ctx, CancellationToken.None);
 
 			Assert.Equal(
@@ -88,7 +88,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var stages = new RecordingStages();
 			var ctx = ToolTestContext.Create(ToolTestContext.CreateTool()).Context;
 
-			await new ScriptToolOrchestrator(stages, stages, stages, stages, stages, stages)
+			await new ScriptToolOrchestrator(stages, stages, stages, stages, stages, stages, stages)
 				.RunAsync(ctx, CancellationToken.None);
 
 			Assert.Equal(["initialization", "pre-hook", "validation", "preview", "execution", "settlement"],
@@ -101,7 +101,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var stages = new RecordingStages();
 			var ctx = ToolTestContext.Create(ToolTestContext.CreateTool()).Context;
 
-			await new AgentTaskToolOrchestrator(stages, stages, stages, stages, stages, stages, stages, stages, stages)
+			await new AgentTaskToolOrchestrator(stages, stages, stages, stages, stages, stages, stages, stages, stages, stages)
 				.RunAsync(ctx, CancellationToken.None);
 
 			Assert.Equal(
@@ -110,6 +110,6 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 		}
 
 		private static ChatToolOrchestrator CreateChatRun(RecordingStages stages) =>
-			new(stages, stages, stages, stages, stages, stages, stages, stages, stages, stages);
+			new(stages, stages, stages, stages, stages, stages, stages, stages, stages, stages, stages);
 	}
 }

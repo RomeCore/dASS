@@ -2,10 +2,18 @@ using LLMDesktopAssistant.Services;
 
 namespace LLMDesktopAssistant.Tools.Consents
 {
+	/// <summary>
+	/// Evaluates the approval level of a tool from the expected behaviours and the toolset policy.
+	/// </summary>
+	/// <remarks>
+	/// Only a policy-based level reports a trigger: a fixed <c>Always*</c> level asks or denies without any
+	/// behaviour, so there is nothing for a confirmation card to point at.
+	/// </remarks>
 	[Service(typeof(IToolApprovalService))]
 	public class ToolApprovalService : IToolApprovalService
 	{
-		public (ToolPolicyDecision Decision, string Message) ApproveTool(
+		/// <inheritdoc/>
+		public (ToolPolicyDecision Decision, string Message, ToolBehaviour Trigger) ApproveTool(
 			ToolApprovalLevel toolApprovalLevel,
 			ToolBehaviour toolExpectedBehaviour,
 			ToolBehaviour autoApproveBehaviours,
@@ -14,13 +22,14 @@ namespace LLMDesktopAssistant.Tools.Consents
 			switch (toolApprovalLevel)
 			{
 				case ToolApprovalLevel.AlwaysApprove:
-					return (ToolPolicyDecision.Approve, string.Empty);
+					return (ToolPolicyDecision.Approve, string.Empty, ToolBehaviour.None);
 
 				case ToolApprovalLevel.AlwaysAsk:
-					return (ToolPolicyDecision.Ask, string.Empty);
+					return (ToolPolicyDecision.Ask, string.Empty, ToolBehaviour.None);
 
 				case ToolApprovalLevel.AlwaysDisallow:
-					return (ToolPolicyDecision.Disallow, "The tool execution is disallowed by the agent's settings policy.");
+					return (ToolPolicyDecision.Disallow,
+						"The tool execution is disallowed by the agent's settings policy.", ToolBehaviour.None);
 
 				case ToolApprovalLevel.PolicyBased:
 				case ToolApprovalLevel.PolicyApproveOrAsk:
@@ -28,8 +37,13 @@ namespace LLMDesktopAssistant.Tools.Consents
 				case ToolApprovalLevel.PolicyAutoDisallowUnlessApproved:
 				case ToolApprovalLevel.PolicyAskOrDisallow:
 
-					bool autoApprove = (autoApproveBehaviours & toolExpectedBehaviour) == toolExpectedBehaviour;
-					bool disallow = (disallowedBehaviours & toolExpectedBehaviour) != 0;
+					// The policy approves only when every expected behaviour is auto-approved and denies when the
+					// mask forbids one, so the difference is exactly the set the card can blame.
+					var askTrigger = toolExpectedBehaviour & ~autoApproveBehaviours;
+					var disallowTrigger = toolExpectedBehaviour & disallowedBehaviours;
+
+					bool autoApprove = askTrigger == ToolBehaviour.None;
+					bool disallow = disallowTrigger != ToolBehaviour.None;
 
 					switch (toolApprovalLevel)
 					{
@@ -43,6 +57,7 @@ namespace LLMDesktopAssistant.Tools.Consents
 
 						case ToolApprovalLevel.PolicyAutoDisallowUnlessApproved:
 							disallow = !autoApprove;
+							disallowTrigger = askTrigger;
 							break;
 
 						case ToolApprovalLevel.PolicyAskOrDisallow:
@@ -52,11 +67,13 @@ namespace LLMDesktopAssistant.Tools.Consents
 
 					if (disallow)
 						return (ToolPolicyDecision.Disallow, $"The tool execution is disallowed by the agent's settings policy. " +
-							$"Policy disallows: {disallowedBehaviours}; the tool expected behaviour: {toolExpectedBehaviour}.");
+							$"Policy disallows: {disallowedBehaviours}; the tool expected behaviour: {toolExpectedBehaviour}.",
+							disallowTrigger);
 
 					if (autoApprove)
-						return (ToolPolicyDecision.Approve, string.Empty);
-					return (ToolPolicyDecision.Ask, string.Empty);
+						return (ToolPolicyDecision.Approve, string.Empty, ToolBehaviour.None);
+
+					return (ToolPolicyDecision.Ask, string.Empty, askTrigger);
 
 				default:
 					throw new InvalidOperationException($"Invalid approval level for a tool: {toolApprovalLevel}");

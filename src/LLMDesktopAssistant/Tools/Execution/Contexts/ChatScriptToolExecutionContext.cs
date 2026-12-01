@@ -31,7 +31,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 
 			Call = parameters.Call;
 			Descriptor = parameters.Descriptor;
-			HandledDecisions = parameters.Descriptor.HandledDecisions;
+			InitializedDecisions = parameters.Descriptor.InitializedDecisions;
 			Host = parameters.Host;
 			Confirmation = parameters.Confirmation;
 			Services = chat.Services;
@@ -82,16 +82,16 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 		public bool RunningInUi { get; }
 
 		/// <inheritdoc/>
+		public bool SkipSynchronization { get; }
+
+		/// <inheritdoc/>
 		public ToolPolicyDecision PolicyDecision { get; set; } = ToolPolicyDecision.None;
 
 		/// <inheritdoc/>
-		public ToolPolicyDecision HandledDecisions { get; set; }
+		public bool ArgumentsChanged { get; set; } = true;
 
 		/// <inheritdoc/>
-		public ToolPolicyReason? PolicyReason { get; set; }
-
-		/// <inheritdoc/>
-		public JsonNode? ApprovalData { get; set; }
+		public ToolPolicyDecision InitializedDecisions { get; set; }
 
 		/// <inheritdoc/>
 		public ToolPolicyMask EffectiveBehaviours { get; }
@@ -101,6 +101,9 @@ namespace LLMDesktopAssistant.Tools.Execution.Contexts
 
 		/// <inheritdoc/>
 		public JsonNode? ArgumentsOverride { get; set; }
+
+		/// <inheritdoc/>
+		public IToolAdvisorSession? AdvisorSession { get; set; }
 
 		/// <inheritdoc/>
 		public IToolArgumentsAccessor Arguments { get; }

@@ -49,10 +49,10 @@ namespace LLMDesktopAssistant.Tools
 		public new Delegate? Approval { get; init; }
 
 		/// <summary>
-		/// The schema of the data the approval surface may request from the user, when
-		/// <see cref="Approval"/> is set; otherwise <see langword="null"/>.
+		/// The argument recomputation delegate, or <see langword="null"/> when the tool has nothing to
+		/// rebuild. It returns <see cref="Task"/> or nothing.
 		/// </summary>
-		public JsonObject? ApprovalRequestedDataSchema { get; init; }
+		public new Delegate? Recomputer { get; init; }
 
 		/// <summary>
 		/// The hook that adjusts the schema of one argument after it was generated, for the cases

@@ -60,6 +60,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 				}
 				catch { }
 				call.CancellationTokenSource = null;
+
+				// The invocation is over: the card must not keep a way back into its context or its advisor.
+				ctx.AdvisorSession = null;
+				call.Advisor.Transition(ToolAdvisorState.Unavailable);
+				call.ExecutionContext = null;
+				ctx.Call.SetProgress(null);
 			}
 		}
 

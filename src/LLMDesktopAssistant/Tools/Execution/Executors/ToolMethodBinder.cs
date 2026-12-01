@@ -183,27 +183,26 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		}
 
 		/// <summary>
-		/// Binds the approval provider.
+		/// Binds the approval initializer.
 		/// </summary>
 		/// <param name="target">The instance the method is invoked on, or <see langword="null"/> for a static method.</param>
 		/// <param name="method">The approval method.</param>
-		/// <param name="requestedDataSchema">The schema of the data the approval surface may request, or <see langword="null"/>.</param>
 		/// <param name="mainArguments">The main method's arguments, when available, so names and defaults stay shared.</param>
-		/// <returns>The approval provider.</returns>
-		public static IToolApprovalProvider BindApproval(object? target, MethodInfo method,
-			JsonObject? requestedDataSchema = null,
+		/// <returns>The approval initializer.</returns>
+		public static IToolApprovalInitializer BindApproval(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
 			var binder = new Binder(target, method, Capability.Approval, mainArguments);
-			return new ApprovalAdapter(requestedDataSchema, async (args, ctx, ct) =>
+			return new ApprovalAdapter(async (args, ctx, ct) =>
 			{
 				var value = binder.Invoke(args, ctx, ct, null);
 				return value switch
 				{
-					Task<ToolApprovalResult> task => await task,
-					ToolApprovalResult result => result,
+					Task<ToolApprovalContext> task => await task,
+					ToolApprovalContext context => context,
+					null => null,
 					_ => throw new ArgumentException(
-						$"Approval provider returned an unsupported type: {value?.GetType().ToString() ?? "null"}.")
+						$"Approval initializer returned an unsupported type: {value.GetType()}.")
 				};
 			});
 		}
@@ -311,7 +310,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 			Streaming = 1 << 2,
 			Specifier = 1 << 3,
 			Sync = 1 << 4,
-			Approval = 1 << 5
+			Approval = 1 << 5,
+			Recomputer = 1 << 6
 		}
 
 		private sealed class PreviewAdapter(
@@ -320,6 +320,32 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		{
 			public Task<PreviewToolExecutionResult> PreviewAsync(JsonNode? args, IToolExecutionContext ctx,
 				CancellationToken ct) => preview(args, ctx, ct);
+		}
+
+		/// <summary>
+		/// Binds the argument recomputer.
+		/// </summary>
+		/// <param name="target">The instance the method is invoked on, or <see langword="null"/> for a static method.</param>
+		/// <param name="method">The recomputation method.</param>
+		/// <param name="mainArguments">The main method's arguments, when available, so names and defaults stay shared.</param>
+		/// <returns>The recomputer.</returns>
+		public static IToolArgumentsRecomputer BindRecomputer(object? target, MethodInfo method,
+			ToolArgumentsDescriptor? mainArguments = null)
+		{
+			var binder = new Binder(target, method, Capability.Recomputer, mainArguments);
+			return new RecomputerAdapter(async (args, ctx, ct) =>
+			{
+				if (binder.Invoke(args, ctx, ct, null) is Task task)
+					await task;
+			});
+		}
+
+		private sealed class RecomputerAdapter(
+			Func<JsonNode?, IToolExecutionContext, CancellationToken, Task> recompute)
+			: IToolArgumentsRecomputer
+		{
+			public Task RecomputeAsync(IToolExecutionContext ctx, CancellationToken ct) =>
+				recompute(ctx.Arguments.Effective, ctx, ct);
 		}
 
 		private sealed class StreamingAdapter(
@@ -344,14 +370,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		}
 
 		private sealed class ApprovalAdapter(
-			JsonObject? requestedDataSchema,
-			Func<JsonNode?, IToolExecutionContext, CancellationToken, Task<ToolApprovalResult>> awaitDecision)
-			: IToolApprovalProvider
+			Func<JsonNode?, IToolExecutionContext, CancellationToken, Task<ToolApprovalContext?>> initialize)
+			: IToolApprovalInitializer
 		{
-			public JsonObject? RequestedDataSchema => requestedDataSchema;
-
-			public Task<ToolApprovalResult> AwaitDecisionAsync(IToolExecutionContext ctx, CancellationToken ct) =>
-				awaitDecision(ctx.Arguments.Effective, ctx, ct);
+			public Task<ToolApprovalContext?> InitializeApprovalAsync(
+				IToolExecutionContext ctx, CancellationToken ct) =>
+				initialize(ctx.Arguments.Effective, ctx, ct);
 		}
 
 		/// <summary>
@@ -593,8 +617,10 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 						returnType == typeof(ImmutableList<ToolSyncKey>) ||
 						returnType == typeof(void),
 
-					Capability.Approval => returnType == typeof(ToolApprovalResult) ||
-						returnType == typeof(Task<ToolApprovalResult>),
+					Capability.Approval => returnType == typeof(ToolApprovalContext) ||
+						returnType == typeof(Task<ToolApprovalContext>),
+
+					Capability.Recomputer => returnType == typeof(void) || returnType == typeof(Task),
 
 					_ => false
 				};

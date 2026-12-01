@@ -32,7 +32,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				Executor = ApplyDiff,
 				StreamingAnalyzer = ApplyDiffStreaming,
 				PreviewExecutor = ApplyDiffPreview,
-				Approval = ApproveApplyDiff,
+				Approval = InitializeApplyDiffApproval,
+				Recomputer = ApplyDiffRecompute,
 				Name = "fs-apply_diff",
 				Description = """
 					Applies diff operations to a file.
@@ -53,7 +54,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
-				HandledDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
+				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
 				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite
 			});
 		}
@@ -71,60 +72,60 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			return StreamingToolAnalysisResult.Continue;
 		}
 
-		private PreviewToolExecutionResult ApplyDiffPreview(
+		/// <summary>
+		/// Recomputes the change from the current arguments: the file as preview reads it, the edited content,
+		/// the diff and the card. Runs before preview and after every argument substitution.
+		/// </summary>
+		/// <param name="ctx">The invocation whose arguments changed.</param>
+		/// <param name="path">The file to edit.</param>
+		/// <param name="deleteLines">The range of lines to delete.</param>
+		/// <param name="insertBeforeLine">The line to insert before.</param>
+		/// <param name="insertText">The text to insert.</param>
+		private void ApplyDiffRecompute(
 			IToolExecutionContext ctx,
-			[SharedContext] ref FSApplyDiffSharedContext? sharedCtx,
-			string path, string? deleteLines = null, string? insertBeforeLine = null, string? insertText = null)
+			string path, string? deleteLines, string? insertBeforeLine, string? insertText)
 		{
 			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.ReadWrite, out var isAccessed);
 			var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Edit);
 
+			var accessBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
+				AddonKindToolBehaviourConverter.Convert(addonKind);
+			ctx.Call.ExpectedBehaviour = accessBehaviour;
+
 			if (!File.Exists(fullPath))
 			{
+				ctx.SharedContext = new FSApplyDiffSharedContext { Interrupt = false };
 				ctx.Call.SetStatus(MaterialIconKind.FileDocumentEdit, $"**{path.MarkdownEscape()}**");
 				ctx.Call.SetResult($"File or directory not found: {path}");
-
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = false,
-					ExpectedBehaviour = ToolBehaviour.None |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind)
-				};
+				return;
 			}
-			
+
 			var source = TextFileContent.Read(fullPath);
 			var originalContent = source.Text;
 			var (newContent, errorMessage) = Edit(originalContent, deleteLines, insertBeforeLine, insertText);
 
 			if (newContent == null || newContent == originalContent)
 			{
-				sharedCtx = new FSApplyDiffSharedContext
+				ctx.SharedContext = new FSApplyDiffSharedContext
 				{
 					Path = fullPath,
 					AddonKind = addonKind,
 					Source = source,
 					OriginalContent = originalContent,
 					PreviewedContent = originalContent,
-					FullDiff = EmptyDiff()
+					FullDiff = EmptyDiff(),
+					Interrupt = true
 				};
 
 				ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
 					LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
 				ctx.Call.SetResult(errorMessage ??
 					"No changes were made to the file. The specified match was not found.");
-
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = true,
-					ExpectedBehaviour = ToolBehaviour.None |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind),
-				};
+				return;
 			}
 
 			var (diffView, fullDiff) = PrepareDiff(ctx, path, originalContent, newContent);
-			sharedCtx = new FSApplyDiffSharedContext
+			ctx.SharedContext = new FSApplyDiffSharedContext
 			{
 				Path = fullPath!,
 				AddonKind = addonKind,
@@ -135,22 +136,28 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				DiffView = diffView
 			};
 
+			ctx.Call.ExpectedBehaviour = ToolBehaviour.FileEdit | accessBehaviour;
 			ctx.Call.SetStatus(MaterialIconKind.FileDocumentEdit, $"**{path.MarkdownEscape()}**");
+		}
+
+		private PreviewToolExecutionResult ApplyDiffPreview(
+			IToolExecutionContext ctx,
+			[SharedContext] FSApplyDiffSharedContext sharedCtx)
+		{
+			if (sharedCtx.Interrupt is { } interrupt)
+				return new PreviewToolExecutionResult { InterruptingSuccess = interrupt };
 
 			return new PreviewToolExecutionResult
 			{
-				ExpectedBehaviour = ToolBehaviour.FileEdit |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-					AddonKindToolBehaviourConverter.Convert(addonKind),
-				HandledDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
+				InitializedDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
 			};
 		}
 
-		private static Task<ToolApprovalResult> ApproveApplyDiff(
+		private static Task<ToolApprovalContext?> InitializeApplyDiffApproval(
 			IToolExecutionContext ctx,
 			[SharedContext] FSApplyDiffSharedContext? sharedCtx,
 			CancellationToken cancellationToken) =>
-			AwaitDiffConsentAsync(ctx, sharedCtx, cancellationToken);
+			InitializeDiffApprovalAsync(ctx, sharedCtx, cancellationToken);
 
 		private async Task<ToolExecutionResult> ApplyDiff(
 			[SharedContext] FSApplyDiffSharedContext? sharedCtx,

@@ -19,6 +19,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Orchestrators
 		IToolPreHookExecutionService preHook,
 		IToolValidationService validation,
 		IToolPreviewService preview,
+		IToolRecomputeService recompute,
 		IToolExecutionService execution,
 		IToolSettlementService settlement)
 	{
@@ -37,8 +38,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Orchestrators
 				{
 					validation.Validate(ctx);
 
+					await recompute.RunAsync(ctx, ct);
 					if (await preview.RunAsync(ctx, ct))
+					{
+						await recompute.RunAsync(ctx, ct);
 						await execution.RunAsync(ctx, ct);
+					}
 				}
 
 				await settlement.FinalizeAsync(ctx, null, ct);

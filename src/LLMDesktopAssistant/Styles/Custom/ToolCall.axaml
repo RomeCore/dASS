@@ -1,0 +1,171 @@
+<Styles xmlns="https://github.com/avaloniaui"
+				xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+				xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+				xmlns:txt="using:LLMDesktopAssistant.Controls.Text">
+
+	<!--
+		The visual vocabulary of a tool call. The state lives in the badge and in the tones below, the hero keeps
+		the tool's own icon, and every colour is a role so both theme variants read the same.
+	-->
+
+	<!-- The hero glyph: identity from the tool, tone from what the call is doing. -->
+	<Style Selector="ico|VisualIcon.toolHero">
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.toolHero.primary">
+		<Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.toolHero.tertiary">
+		<Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
+	</Style>
+
+	<!-- The state badge. One class per state; the glyph vocabulary is its own, so it never repeats the hero. -->
+	<Style Selector="Border.toolBadge">
+		<Setter Property="BorderThickness" Value="0"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.dot">
+		<Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.hourglass">
+		<Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.question">
+		<Setter Property="Background" Value="{DynamicResource StatusWarningBase}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.check">
+		<Setter Property="Background" Value="{DynamicResource StatusSuccessBase}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.alert">
+		<Setter Property="Background" Value="{DynamicResource StatusErrorBase}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.close">
+		<Setter Property="Background" Value="{DynamicResource StatusDangerBase}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.cancel">
+		<Setter Property="Background" Value="{DynamicResource TextTertiary}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.interrupted">
+		<Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.dot ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource PrimaryBase}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.hourglass ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.question ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource TextOnWarning}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.check ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource TextOnSuccess}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.alert ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource TextOnError}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.close ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource TextOnDanger}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.cancel ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource WindowBackground}"/>
+	</Style>
+
+	<Style Selector="Border.toolBadge.interrupted ico|VisualIcon">
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<!-- The chip next to the title that words why the user is being asked, or how the call was refused. -->
+	<Style Selector="Border.stateChip">
+		<Setter Property="Padding" Value="6,1"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}"/>
+		<Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+	</Style>
+
+	<Style Selector="Border.stateChip TextBlock">
+		<Setter Property="FontSize" Value="10"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<Style Selector="Border.stateChip.warning">
+		<Setter Property="Background" Value="{DynamicResource StatusWarningSubtle}"/>
+	</Style>
+
+	<Style Selector="Border.stateChip.warning TextBlock">
+		<Setter Property="Foreground" Value="{DynamicResource StatusWarningBase}"/>
+	</Style>
+
+	<Style Selector="Border.stateChip.danger">
+		<Setter Property="Background" Value="{DynamicResource StatusDangerSubtle}"/>
+	</Style>
+
+	<Style Selector="Border.stateChip.danger TextBlock">
+		<Setter Property="Foreground" Value="{DynamicResource StatusDangerBase}"/>
+	</Style>
+
+	<!-- The summary line: the call's own words, tinted by the state only where the state matters. -->
+	<Style Selector="txt|InlineMarkupTextBlock.toolSummary">
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<Style Selector="txt|InlineMarkupTextBlock.toolSummary.error">
+		<Setter Property="Foreground" Value="{DynamicResource StatusErrorBase}"/>
+	</Style>
+
+	<Style Selector="txt|InlineMarkupTextBlock.toolSummary.tertiary">
+		<Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
+	</Style>
+
+	<!-- Behaviour severity: one class per tier of how much the flag should worry the reader. -->
+	<Style Selector="ico|VisualIcon.behaviour.safe">
+		<Setter Property="Foreground" Value="{DynamicResource StatusSuccessBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.info">
+		<Setter Property="Foreground" Value="{DynamicResource StatusInfoBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.warning">
+		<Setter Property="Foreground" Value="{DynamicResource StatusWarningBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.error">
+		<Setter Property="Foreground" Value="{DynamicResource StatusErrorBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.danger">
+		<Setter Property="Foreground" Value="{DynamicResource StatusDangerBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.external">
+		<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+	</Style>
+
+	<!-- An accent or danger icon button keeps its ink on hover: the plain icon button flips to the primary text. -->
+	<Style Selector="Button.icon.accent:pointerover">
+		<Setter Property="Foreground" Value="{DynamicResource TextOnPrimary}"/>
+	</Style>
+
+	<Style Selector="Button.icon.danger:pointerover">
+		<Setter Property="Foreground" Value="{DynamicResource StatusDangerBase}"/>
+	</Style>
+
+</Styles>

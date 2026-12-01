@@ -26,29 +26,14 @@ public class ToolBehaviourMaskItem : NotifyPropertyChanged
 	public ToolBehaviour Flag { get; }
 
 	/// <summary>
-	/// Gets the icon associated with this behaviour flag.
+	/// The flag this item toggles: its glyph, its localized text and its severity all live there.
 	/// </summary>
-	public VisualIconKind Icon { get; }
-
-	/// <summary>
-	/// Localized display name of the behaviour.
-	/// </summary>
-	public LocaleKeyBase DisplayName { get; }
-
-	/// <summary>
-	/// Localized description of the behaviour.
-	/// </summary>
-	public LocaleKeyBase Description { get; }
+	public ToolBehaviourFlagInfo FlagInfo { get; }
 
 	/// <summary>
 	/// Gets the localized name of the current override state.
 	/// </summary>
 	public LocaleKeyBase StateName { get; private set; } = null!;
-
-	/// <summary>
-	/// Gets the color of the current behaviour flag.
-	/// </summary>
-	public IBrush Color { get; }
 
 	/// <summary>
 	/// Gets the color of the current override state: gray for default, green for auto-approve, red for disallowed.
@@ -82,10 +67,7 @@ public class ToolBehaviourMaskItem : NotifyPropertyChanged
 		_isChecked = IsNone ? null : isChecked;
 		_isDefaultAsk = isDefaultAsk;
 
-		Icon = flagInfo.Icon;
-		DisplayName = flagInfo.DisplayName;
-		Description = flagInfo.Description;
-		Color = flagInfo.Color;
+		FlagInfo = flagInfo;
 		UpdateVisuals();
 	}
 

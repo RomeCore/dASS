@@ -69,6 +69,52 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		string? StatusTitle { get; set; }
 
 		/// <summary>
+		/// The final pipeline decision with its explanation, or <see langword="null"/> until the decision
+		/// is made. Persisted with the call, so a reloaded card still explains itself.
+		/// </summary>
+		ToolPolicyReason? PolicyReason { get; set; }
+
+		/// <summary>
+		/// The advisor's verdict on the pending confirmation, or <see langword="null"/> when the advisor
+		/// did not run. Persisted even when the user decided first.
+		/// </summary>
+		ToolAdvisorVerdict? AdvisorVerdict { get; set; }
+
+		/// <summary>
+		/// The behaviours that made the toolset policy ask or deny the call, or <see langword="null"/> when
+		/// the decision was not policy-caused. Persisted with the call, so a reloaded card still shows why it
+		/// asked.
+		/// </summary>
+		ToolBehaviour? PolicyTriggerBehaviour { get; set; }
+
+		/// <summary>
+		/// The advisor's live stage with its countdown window. Not persisted: an interrupted advisor reads as
+		/// "did not run".
+		/// </summary>
+		ToolAdvisorStateInfo Advisor { get; }
+
+		/// <summary>
+		/// The invocation context of the pending confirmation, or <see langword="null"/>. Runtime-only: the
+		/// panel reads the effective arguments and resolves the decision through it.
+		/// </summary>
+		/// <remarks>
+		/// Set by the confirmation stage right before the surface appears and cleared when the decision is made,
+		/// so the reference never outlives the confirmation and never reaches the database.
+		/// </remarks>
+		IToolExecutionContext? ExecutionContext { get; set; }
+
+		/// <summary>
+		/// The reason the advisor failed, to be shown to the user, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		string? AdvisorError { get; set; }
+
+		/// <summary>
+		/// The note the model reads together with the result, or <see langword="null"/>. Written by the
+		/// confirmation panel and by the advisor, and projected by the prompt system.
+		/// </summary>
+		string? ModelFacingNotes { get; set; }
+
+		/// <summary>
 		/// The per-invocation cancellation source. Runtime-only; it is linked with the run token when the
 		/// invocation starts and replaced before a restart, so the UI can cancel one call without
 		/// touching its siblings.

@@ -66,6 +66,8 @@ namespace LLMDesktopAssistant.Tools.MVVM
 
 			elements.Add(new AddonCardToolPolicyMaskBlock(context) { Order = BlockOrder + 10 });
 
+			elements.Add(new AddonCardToolAdvisorBlock(context) { Order = BlockOrder + 12 });
+
 			elements.Add(new AddonCardBlock
 			{
 				Order = BlockOrder + 15,

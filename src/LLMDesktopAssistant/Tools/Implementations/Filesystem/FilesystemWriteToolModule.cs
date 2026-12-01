@@ -37,7 +37,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				Executor = WriteFile,
 				StreamingAnalyzer = WriteFileStream,
 				PreviewExecutor = WriteFilePreview,
-				Approval = ApproveWriteFile,
+				Approval = InitializeWriteFileApproval,
+				Recomputer = WriteFileRecompute,
 				Name = "fs-write_file",
 				Description = "Writes text content to a file inside working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-write_file"),
@@ -45,7 +46,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.FileDirectoryCreate | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
-				HandledDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
+				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
 				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite
 			});
 		}
@@ -74,9 +75,16 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 		{
 		}
 
-		private PreviewToolExecutionResult? WriteFilePreview(
+		/// <summary>
+		/// Recomputes what the call would write from the current arguments: the old content, the new
+		/// content, the diff and the card. Runs before preview and after every argument substitution.
+		/// </summary>
+		/// <param name="ctx">The invocation whose arguments changed.</param>
+		/// <param name="path">The file to write.</param>
+		/// <param name="content">The content to write.</param>
+		/// <param name="append">Whether the content is appended to the existing file.</param>
+		private void WriteFileRecompute(
 			IToolExecutionContext ctx,
-			[SharedContext] out WriteFileContext? sharedCtx,
 			string path,
 			string content,
 			bool append = false)
@@ -98,52 +106,58 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				}
 				catch
 				{
-					sharedCtx = null;
-					return null;
+					ctx.SharedContext = new WriteFileContext { Interrupt = false };
+					return;
 				}
 
 				var newContent = append && fileExisted ? oldContent + content : content;
 				if (source != null)
 					newContent = TextFileContent.Normalize(newContent);
 
-				if (fileExisted && oldContent == newContent)
+				var unchanged = fileExisted && oldContent == newContent;
+
+				ctx.Call.ExpectedBehaviour =
+					(unchanged ? ToolBehaviour.None :
+						fileExisted ? ToolBehaviour.FileEdit : ToolBehaviour.FileDirectoryCreate) |
+					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
+					AddonKindToolBehaviourConverter.Convert(addonKind);
+
+				if (unchanged)
 				{
-					sharedCtx = CreateShared(fullPath, addonKind, source, oldContent, oldContent, EmptyDiff(), null);
+					var unchangedShared = CreateShared(fullPath, addonKind, source, oldContent, oldContent, EmptyDiff(), null);
+					unchangedShared.Interrupt = true;
+					ctx.SharedContext = unchangedShared;
 					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.FileQuestion,
 						LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
-					ctx.Call.SetResult($"File {path} already contains the same content.");
-
-					return new PreviewToolExecutionResult
-					{
-						ExpectedBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-							AddonKindToolBehaviourConverter.Convert(addonKind),
-						InterruptingSuccess = true
-					};
+					return;
 				}
 
 				var (diffView, fullDiff) = PrepareDiff(ctx, path, oldContent, newContent);
-				sharedCtx = CreateShared(fullPath, addonKind, source, oldContent, newContent, fullDiff, diffView);
+				ctx.SharedContext = CreateShared(fullPath, addonKind, source, oldContent, newContent, fullDiff, diffView);
 
 				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.FilePlus, $"**{path.MarkdownEscape()}**");
-
-				return new PreviewToolExecutionResult
-				{
-					ExpectedBehaviour = (fileExisted ? ToolBehaviour.FileEdit : ToolBehaviour.FileDirectoryCreate) |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind),
-					HandledDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
-				};
 			}
 			catch (Exception ex)
 			{
-				sharedCtx = null;
+				ctx.SharedContext = new WriteFileContext { Interrupt = false };
 				ctx.Call.SetResult($"Error writing file: {ex.Message}");
-
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = false
-				};
 			}
+		}
+
+		private PreviewToolExecutionResult? WriteFilePreview(
+			IToolExecutionContext ctx,
+			[SharedContext] WriteFileContext sharedCtx,
+			string path,
+			string content,
+			bool append = false)
+		{
+			if (sharedCtx.Interrupt is { } interrupt)
+				return new PreviewToolExecutionResult { InterruptingSuccess = interrupt };
+
+			return new PreviewToolExecutionResult
+			{
+				InitializedDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
+			};
 		}
 
 		private static WriteFileContext CreateShared(string path, AddonKind addonKind, TextFileContent? source,
@@ -158,11 +172,11 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			DiffView = diffView
 		};
 
-		private static Task<ToolApprovalResult> ApproveWriteFile(
+		private static Task<ToolApprovalContext?> InitializeWriteFileApproval(
 			IToolExecutionContext ctx,
 			[SharedContext] WriteFileContext? sharedCtx,
 			CancellationToken cancellationToken) =>
-			AwaitDiffConsentAsync(ctx, sharedCtx, cancellationToken);
+			InitializeDiffApprovalAsync(ctx, sharedCtx, cancellationToken);
 
 		private async Task<ToolExecutionResult> WriteFile(
 			[SharedContext] WriteFileContext? sharedCtx,

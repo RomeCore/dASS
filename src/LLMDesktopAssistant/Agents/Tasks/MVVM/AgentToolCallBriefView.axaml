@@ -60,9 +60,7 @@
 										<TextBlock Text="{loc:Loc {Binding Description}}"/>
 									</StackPanel>
 								</ToolTip.Tip>
-								<ico:VisualIcon Kind="{Binding Icon}"
-								                  Foreground="{Binding Color}"
-								                  Width="12" Height="12"/>
+								<settings:ToolBehaviourIcon Flag="{Binding}"/>
 							</Panel>
 						</DataTemplate>
 					</ItemsControl.ItemTemplate>

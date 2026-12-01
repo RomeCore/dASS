@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools;
 using Material.Icons;
@@ -6,12 +5,49 @@ using Material.Icons;
 namespace LLMDesktopAssistant.LLM.MVVM.Settings;
 
 /// <summary>
+/// How much a tool behaviour should worry the reader. A closed set of tiers, so a view maps a tier to a theme
+/// role instead of a view model handing out a captured brush.
+/// </summary>
+public enum ToolBehaviourSeverity
+{
+	/// <summary>
+	/// Harmless.
+	/// </summary>
+	Safe,
+
+	/// <summary>
+	/// Reads or otherwise observes.
+	/// </summary>
+	Info,
+
+	/// <summary>
+	/// Changes something.
+	/// </summary>
+	Warning,
+
+	/// <summary>
+	/// Removes or runs something the user may regret.
+	/// </summary>
+	Error,
+
+	/// <summary>
+	/// Destructive or secret-reading.
+	/// </summary>
+	Danger,
+
+	/// <summary>
+	/// Reaches a system outside the application.
+	/// </summary>
+	External
+}
+
+/// <summary>
 /// Represents a single ToolBehaviour flag for display in the UI.
-/// Contains icon, color, and localized tooltip.
+/// Contains icon, severity, and localized tooltip.
 /// </summary>
 public class ToolBehaviourFlagInfo(ToolBehaviour flag,
 	LocaleKeyBase displayName, LocaleKeyBase description,
-	VisualIconKind icon, IBrush color)
+	VisualIconKind icon, ToolBehaviourSeverity severity)
 {
 	/// <summary>
 	/// The ToolBehaviour flag.
@@ -34,9 +70,9 @@ public class ToolBehaviourFlagInfo(ToolBehaviour flag,
 	public VisualIconKind Icon { get; } = icon;
 
 	/// <summary>
-	/// Color associated with this flag's severity/category.
+	/// How much this flag should worry the reader.
 	/// </summary>
-	public IBrush Color { get; } = color;
+	public ToolBehaviourSeverity Severity { get; } = severity;
 
 	/// <summary>
 	/// Creates a <see cref="ToolBehaviourFlagInfo"/> for a given ToolBehaviour flag.
@@ -47,9 +83,13 @@ public class ToolBehaviourFlagInfo(ToolBehaviour flag,
 		var displayName = Locale.GetKey(key);
 		var description = Locale.GetKey($"{key}.hint");
 
-		return new ToolBehaviourFlagInfo(flag, displayName, description, GetIcon(flag), GetColor(flag));
+		return new ToolBehaviourFlagInfo(flag, displayName, description, GetIcon(flag), GetSeverity(flag));
 	}
 
+	/// <summary>
+	/// Creates one entry per flag the mask carries, or the single neutral entry of an empty mask.
+	/// </summary>
+	/// <param name="flags">The behaviours to describe.</param>
 	public static ImmutableList<ToolBehaviourFlagInfo> CreateForFlags(ToolBehaviour flags)
 	{
 		var result = ImmutableList.CreateBuilder<ToolBehaviourFlagInfo>();
@@ -110,55 +150,56 @@ public class ToolBehaviourFlagInfo(ToolBehaviour flag,
 	};
 
 	/// <summary>
-	/// Determines the color for a behaviour flag based on its severity.
+	/// Determines how much a behaviour flag should worry the reader.
 	/// </summary>
-	private static IBrush GetColor(ToolBehaviour flag) => flag switch
+	private static ToolBehaviourSeverity GetSeverity(ToolBehaviour flag) => flag switch
 	{
-		// Highly dangerous (dark red)
-		ToolBehaviour.DirectoryDelete => Brushes.DarkRed,
-		ToolBehaviour.ReadSecrets => Brushes.DarkRed,
-		ToolBehaviour.ExecuteExternalProcess => Brushes.DarkRed,
-		ToolBehaviour.SemanticMemoryClear => Brushes.DarkRed,
-		ToolBehaviour.AddonPackEdit => Brushes.DarkRed,
-		ToolBehaviour.ScriptEdit => Brushes.DarkRed,
+		// Destructive or secret-reading.
+		ToolBehaviour.DirectoryDelete => ToolBehaviourSeverity.Danger,
+		ToolBehaviour.ReadSecrets => ToolBehaviourSeverity.Danger,
+		ToolBehaviour.ExecuteExternalProcess => ToolBehaviourSeverity.Danger,
+		ToolBehaviour.SemanticMemoryClear => ToolBehaviourSeverity.Danger,
+		ToolBehaviour.AddonPackEdit => ToolBehaviourSeverity.Danger,
+		ToolBehaviour.ScriptEdit => ToolBehaviourSeverity.Danger,
+		ToolBehaviour.PromptEdit => ToolBehaviourSeverity.Danger,
 
-		// Dangerous (red)
-		ToolBehaviour.FileDelete => Brushes.Red,
-		ToolBehaviour.PossiblyUnexpected => Brushes.Red,
-		ToolBehaviour.DatabaseCustomConnect => Brushes.Red,
-		ToolBehaviour.SemanticMemoryDelete => Brushes.Red,
-		ToolBehaviour.AgentExecution => Brushes.Red,
-		ToolBehaviour.PromptEdit => Brushes.DarkRed,
+		// Removing or running something the user may regret.
+		ToolBehaviour.FileDelete => ToolBehaviourSeverity.Error,
+		ToolBehaviour.PossiblyUnexpected => ToolBehaviourSeverity.Error,
+		ToolBehaviour.DatabaseCustomConnect => ToolBehaviourSeverity.Error,
+		ToolBehaviour.SemanticMemoryDelete => ToolBehaviourSeverity.Error,
+		ToolBehaviour.AgentExecution => ToolBehaviourSeverity.Error,
 
-		// Warning (yellow/orange)
-		ToolBehaviour.FileEdit => Brushes.Orange,
-		ToolBehaviour.DirectoryEdit => Brushes.Orange,
-		ToolBehaviour.DatabaseChange => Brushes.Orange,
-		ToolBehaviour.InternetAccess => Brushes.Orange,
-		ToolBehaviour.RunTerminal => Brushes.Orange,
-		ToolBehaviour.WorkdirChange => Brushes.Orange,
-		ToolBehaviour.AccessOutsideWorkdir => Brushes.Orange,
+		// Changing something.
+		ToolBehaviour.FileEdit => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.DirectoryEdit => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.DatabaseChange => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.InternetAccess => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.RunTerminal => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.WorkdirChange => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.AccessOutsideWorkdir => ToolBehaviourSeverity.Warning,
 
-		// Info (blue/cyan)
-		ToolBehaviour.FileRead => Brushes.DodgerBlue,
-		ToolBehaviour.DirectoryRead => Brushes.DodgerBlue,
-		ToolBehaviour.FileDirectoryCreate => Brushes.DodgerBlue,
-		ToolBehaviour.DatabaseRead => Brushes.DodgerBlue,
-		ToolBehaviour.SemanticMemoryRead => Brushes.DodgerBlue,
-		ToolBehaviour.SemanticMemoryWrite => Brushes.DodgerBlue,
-		ToolBehaviour.ClipboardRead => Brushes.DodgerBlue,
-		ToolBehaviour.ClipboardWrite => Brushes.DodgerBlue,
-		ToolBehaviour.LongRunningTask => Brushes.DodgerBlue,
-		ToolBehaviour.UserInteraction => Brushes.DodgerBlue,
+		// Observing.
+		ToolBehaviour.FileRead => ToolBehaviourSeverity.Info,
+		ToolBehaviour.DirectoryRead => ToolBehaviourSeverity.Info,
+		ToolBehaviour.FileDirectoryCreate => ToolBehaviourSeverity.Warning,
+		ToolBehaviour.DatabaseRead => ToolBehaviourSeverity.Info,
+		ToolBehaviour.SemanticMemoryRead => ToolBehaviourSeverity.Info,
+		ToolBehaviour.SemanticMemoryWrite => ToolBehaviourSeverity.Info,
+		ToolBehaviour.ClipboardRead => ToolBehaviourSeverity.Info,
+		ToolBehaviour.ClipboardWrite => ToolBehaviourSeverity.Info,
+		ToolBehaviour.LongRunningTask => ToolBehaviourSeverity.Info,
+		ToolBehaviour.UserInteraction => ToolBehaviourSeverity.Info,
 
-		// External (purple)
-		ToolBehaviour.MCP => Brushes.MediumPurple,
-		ToolBehaviour.Scriptable => Brushes.MediumPurple,
-		ToolBehaviour.AdHoc => Brushes.MediumPurple,
+		// Reaching outside the application.
+		ToolBehaviour.MCP => ToolBehaviourSeverity.External,
+		ToolBehaviour.Scriptable => ToolBehaviourSeverity.External,
+		ToolBehaviour.AdHoc => ToolBehaviourSeverity.External,
 
-		// Safe (green)
-		ToolBehaviour.None => Brushes.LimeGreen,
+		// Harmless.
+		ToolBehaviour.None => ToolBehaviourSeverity.Safe,
 
-		_ => Brushes.Gray
+		_ => ToolBehaviourSeverity.Warning
 	};
+
 }

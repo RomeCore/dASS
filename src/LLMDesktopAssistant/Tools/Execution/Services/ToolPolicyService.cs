@@ -39,7 +39,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			}
 
 			var approvalLevel = descriptor.ApprovalLevel;
-			var (decision, decisionMessage) = approvalService.ApproveTool(
+			var (decision, decisionMessage, trigger) = approvalService.ApproveTool(
 				approvalLevel, ctx.Call.ExpectedBehaviour ?? descriptor.DefaultExpectedBehaviour, autoApprove, disallowed);
 
 			if (approvalLevel.IsPolicyBased() &&
@@ -55,7 +55,10 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 					descriptor.SpecifierUnionMode ?? SpecifierBehaviourUnionMode.CombineSoft);
 
 				if (combined != decision || specifier.Verdict == SpecifierVerdict.Deny)
+				{
 					source = ToolDecisionSource.Specifier;
+					trigger = ToolBehaviour.None;
+				}
 
 				decision = combined;
 
@@ -70,13 +73,15 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			{
 				decision = memorized;
 				source = ToolDecisionSource.Memorization;
+				trigger = ToolBehaviour.None;
 
 				if (memorized == ToolPolicyDecision.Disallow)
 					decisionMessage = memorizedMessage ?? "The tool execution was denied by the user.";
 			}
 
 			ctx.PolicyDecision = decision;
-			ctx.PolicyReason = new ToolPolicyReason(source,
+			ctx.Call.PolicyTriggerBehaviour = trigger == ToolBehaviour.None ? null : trigger;
+			ctx.Call.PolicyReason = new ToolPolicyReason(source,
 				string.IsNullOrWhiteSpace(decisionMessage) ? null : decisionMessage);
 
 			return Task.FromResult(decision);

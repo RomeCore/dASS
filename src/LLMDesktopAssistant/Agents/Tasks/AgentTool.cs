@@ -84,14 +84,14 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public ImmutableList<ToolSyncKey> StaticSyncKeys => [];
 
 		/// <summary>
-		/// The task tool does not handle policy decisions itself in this phase.
+		/// The task tool initializes no approval surfaces in this phase.
 		/// </summary>
-		public ToolPolicyDecision HandledDecisions => ToolPolicyDecision.None;
+		public ToolPolicyDecision InitializedDecisions => ToolPolicyDecision.None;
 
 		/// <summary>
-		/// No approval-helper configuration on the task side yet.
+		/// No advisor configuration on the task side yet.
 		/// </summary>
-		public ApprovalHelperConfig? ApprovalHelper => null;
+		public ToolAdvisorConfig? Advisor => null;
 
 		/// <summary>
 		/// The task tool has no chat-scoped context factory: the task orchestrator supplies the provider.
@@ -109,9 +109,14 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public IToolStreamingAnalyzer? Streaming => null;
 
 		/// <summary>
-		/// No tool-owned approval interface on the task side yet.
+		/// No tool-owned approval initializer on the task side yet.
 		/// </summary>
-		public IToolApprovalProvider? Approval => null;
+		public IToolApprovalInitializer? Approval => null;
+
+		/// <summary>
+		/// The task tool rebuilds nothing in this phase.
+		/// </summary>
+		public IToolArgumentsRecomputer? Recomputer => null;
 
 		private IToolMainExecutor? _main;
 		/// <summary>

@@ -23,10 +23,24 @@ namespace LLMDesktopAssistant.Tools.Execution.Support
 		/// <param name="resultContent">The content the tool produced, or <see langword="null"/>.</param>
 		/// <param name="payloads">Everything the call carries; only the content branch contributes text.</param>
 		/// <returns>The result content with the content parts appended.</returns>
-		public static string Build(string? resultContent, IEnumerable<IChatAttachment> payloads)
+		public static string Build(string? resultContent, IEnumerable<IChatAttachment> payloads) =>
+			Build(resultContent, payloads, null);
+
+		/// <summary>
+		/// Builds the model-facing content of a call, including the note the decision carried.
+		/// </summary>
+		/// <param name="resultContent">The content the tool produced, or <see langword="null"/>.</param>
+		/// <param name="payloads">Everything the call carries; only the content branch contributes text.</param>
+		/// <param name="notes">The note the model should read with the result, or <see langword="null"/>.</param>
+		/// <returns>The result content, the content parts and the note.</returns>
+		public static string Build(
+			string? resultContent, IEnumerable<IChatAttachment> payloads, string? notes)
 		{
 			var segments = new List<string?> { resultContent };
 			segments.AddRange(payloads.OfType<IContentChatAttachment>().Select(part => part.Content));
+
+			if (!string.IsNullOrWhiteSpace(notes))
+				segments.Add($"Additional notes: {notes.Trim()}");
 
 			return string.Join(Separator, segments.Where(segment => !string.IsNullOrEmpty(segment)));
 		}

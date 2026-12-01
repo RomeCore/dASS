@@ -87,22 +87,18 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		ToolPolicyDecision PolicyDecision { get; set; }
 
 		/// <summary>
-		/// Which decisions the tool handles itself for this invocation. Initialized from
-		/// <see cref="IToolDescriptor.HandledDecisions"/> and overridden by the preview stage when it
-		/// returns <see cref="PreviewToolExecutionResult.HandledDecisions"/>.
+		/// Which decisions the tool's approval initializer runs for in this invocation. Initialized from
+		/// <see cref="IToolDescriptor.InitializedDecisions"/> and overridden by the preview stage when it
+		/// returns <see cref="PreviewToolExecutionResult.InitializedDecisions"/>.
 		/// </summary>
-		ToolPolicyDecision HandledDecisions { get; set; }
+		ToolPolicyDecision InitializedDecisions { get; set; }
 
 		/// <summary>
-		/// The decision's source and explanation, or <see langword="null"/> when no decision was made.
+		/// Whether the argument-derived state is stale. True at creation and whenever a stage substitutes the
+		/// arguments; cleared by the recomputation stage. Runtime-only, and the only thing that decides whether
+		/// the recomputation has anything to do.
 		/// </summary>
-		ToolPolicyReason? PolicyReason { get; set; }
-
-		/// <summary>
-		/// The data the approval surface collected for this invocation, or <see langword="null"/>. Written
-		/// by the confirmation stage from <see cref="ToolApprovalResult.ApprovalData"/> and read by the tool.
-		/// </summary>
-		JsonNode? ApprovalData { get; set; }
+		bool ArgumentsChanged { get; set; }
 
 		/// <summary>
 		/// The effective behaviours of this invocation, set at creation from the source.
@@ -119,6 +115,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// persisted.
 		/// </summary>
 		JsonNode? ArgumentsOverride { get; set; }
+
+		/// <summary>
+		/// The advisor session of the pending confirmation, or <see langword="null"/> when there is none. The
+		/// panel starts the advisor by hand through it. Runtime-only: it lives as long as the confirmation.
+		/// </summary>
+		IToolAdvisorSession? AdvisorSession { get; set; }
 
 		/// <summary>
 		/// The single accessor every stage reads the effective arguments through.

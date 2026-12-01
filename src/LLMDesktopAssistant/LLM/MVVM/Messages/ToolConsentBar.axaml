@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="120"
+						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Messages"
+						 xmlns:consents="using:LLMDesktopAssistant.Tools.Consents"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Messages.ToolConsentBar"
+						 x:DataType="local:ToolConsentViewModel">
+
+	<StackPanel Orientation="Vertical" Spacing="0">
+
+		<!-- Decisions -->
+		<Border Background="{DynamicResource StatusWarningSubtle}"
+						BorderBrush="{DynamicResource StatusWarningBorder}"
+						BorderThickness="0,1,0,0"
+						Padding="12,8">
+
+			<StackPanel Orientation="Vertical" Spacing="6">
+
+				<Grid ColumnDefinitions="Auto,*,Auto">
+
+					<!-- Six buttons of one size read as a row; the words live in the tooltips. -->
+					<StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+
+						<Button Classes="icon small accent"
+										Command="{Binding ApproveCommand}"
+										ToolTip.Tip="{loc:Loc tool.call.action.approve}">
+							<ico:VisualIcon Kind="Check"/>
+						</Button>
+
+						<Button Classes="icon small danger"
+										Command="{Binding RejectCommand}"
+										ToolTip.Tip="{loc:Loc tool.call.action.reject}">
+							<ico:VisualIcon Kind="Close"/>
+						</Button>
+
+						<Separator Classes="vertical" Height="24" Margin="4,0"/>
+
+						<!-- Ask, and skip: the lead-delay bar runs along its own top edge. -->
+						<Button Classes="icon small"
+										Command="{Binding AskAdvisorCommand}"
+										IsEnabled="{Binding CanAsk}"
+										ToolTip.Tip="{loc:Loc {Binding AskTooltip}}"
+										Width="24" Height="24" Padding="0"
+										HorizontalContentAlignment="Stretch"
+										VerticalContentAlignment="Stretch">
+							<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+								<ProgressBar IsVisible="{Binding ShowAskProgress}"
+														 Minimum="0" Maximum="1"
+														 Value="{Binding Countdown.Progress}"
+														 Height="2" VerticalAlignment="Top"
+														 Background="Transparent"
+														 Foreground="{DynamicResource PrimaryBase}"/>
+								<ico:VisualIcon Kind="{Binding AskIcon}"
+																HorizontalAlignment="Center"
+																VerticalAlignment="Center"/>
+							</Grid>
+						</Button>
+
+						<!-- Apply the verdict, or let the advisor decide: the settle bar runs along its own top edge. -->
+						<Button Classes="icon small"
+										Classes.accent="{Binding IsGavelAccent}"
+										Command="{Binding DecideForMeCommand}"
+										IsEnabled="{Binding CanDecide}"
+										ToolTip.Tip="{loc:Loc {Binding DecideTooltip}}"
+										Width="24" Height="24" Padding="0"
+										HorizontalContentAlignment="Stretch"
+										VerticalContentAlignment="Stretch">
+							<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+								<ProgressBar IsVisible="{Binding ShowGavelProgress}"
+														 Minimum="0" Maximum="1"
+														 Value="{Binding Countdown.Progress}"
+														 Height="2" VerticalAlignment="Top"
+														 Background="{DynamicResource PrimaryHover}"
+														 Foreground="{DynamicResource TextOnPrimary}"/>
+								<ico:VisualIcon Kind="Gavel"
+																HorizontalAlignment="Center"
+																VerticalAlignment="Center"/>
+							</Grid>
+						</Button>
+
+						<!-- Stop the advisor: the delay, the analysis or the settle before it applies. -->
+						<Button Classes="icon small danger"
+										Command="{Binding CancelAdvisorCommand}"
+										IsVisible="{Binding CanCancelAdvisor}"
+										ToolTip.Tip="{loc:Loc tool.advisor.action.cancel}">
+							<ico:VisualIcon Kind="Stop"/>
+						</Button>
+
+						<Button Classes="icon small"
+										Command="{Binding ToggleEditorCommand}"
+										ToolTip.Tip="{loc:Loc tool.consent.editor.open}">
+							<ico:VisualIcon Kind="CodeBraces"/>
+						</Button>
+					</StackPanel>
+
+					<ComboBox Grid.Column="1"
+										IsEditable="True"
+										ItemsSource="{Binding NoteOptions}"
+										Text="{Binding Call.ModelFacingNotes}"
+										PlaceholderText="{loc:Loc tool.call.note.placeholder}"
+										MinWidth="130"
+										Margin="8,0"
+										HorizontalAlignment="Right"/>
+
+					<ComboBox Grid.Column="2"
+										ItemsSource="{Binding MemorizationOptions}"
+										SelectedItem="{Binding SelectedMemorization}"
+										MinWidth="150"
+										ToolTip.Tip="{loc:Loc tool.call.remember.tooltip}">
+						<ComboBox.ItemTemplate>
+							<DataTemplate x:DataType="consents:ToolMemorizationOption">
+								<TextBlock Text="{Binding DisplayName}"/>
+							</DataTemplate>
+						</ComboBox.ItemTemplate>
+					</ComboBox>
+				</Grid>
+
+				<TextBlock Text="{Binding Veto}"
+									 IsVisible="{Binding HasVeto}"
+									 FontSize="{DynamicResource FontSizeS}"
+									 Foreground="{DynamicResource StatusErrorBase}"
+									 TextWrapping="Wrap"/>
+			</StackPanel>
+		</Border>
+
+		<!-- Inline argument editor -->
+		<Border IsVisible="{Binding IsEditorOpen}"
+						Background="{DynamicResource PanelBackground}"
+						BorderBrush="{DynamicResource BorderSubtle}"
+						BorderThickness="0,1,0,0"
+						Padding="12,8">
+
+			<StackPanel Orientation="Vertical" Spacing="6">
+
+				<TextBox Text="{Binding ArgumentsText, Mode=TwoWay}"
+								 AcceptsReturn="True"
+								 TextWrapping="Wrap"
+								 MinHeight="150"
+								 FontFamily="Cascadia Mono,Consolas,monospace"
+								 FontSize="{DynamicResource FontSizeS}"/>
+
+				<CheckBox Content="{loc:Loc tool.consent.editor.persist}"
+									IsChecked="{Binding PersistArguments, Mode=TwoWay}"/>
+
+				<TextBlock Text="{Binding EditorError}"
+									 IsVisible="{Binding HasEditorError}"
+									 FontSize="{DynamicResource FontSizeS}"
+									 Foreground="{DynamicResource StatusErrorBase}"
+									 TextWrapping="Wrap"/>
+
+				<StackPanel Orientation="Horizontal" Spacing="6">
+					<Button Classes="accent" Content="{loc:Loc tool.consent.editor.apply}"
+									Command="{Binding ApplyArgumentsCommand}"/>
+					<Button Classes="ghost" Content="{loc:Loc tool.consent.editor.cancel}"
+									Command="{Binding CancelEditorCommand}"/>
+				</StackPanel>
+			</StackPanel>
+		</Border>
+	</StackPanel>
+</UserControl>

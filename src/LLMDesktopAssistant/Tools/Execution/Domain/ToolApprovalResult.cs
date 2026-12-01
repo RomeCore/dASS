@@ -8,7 +8,9 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 	/// </summary>
 	/// <remarks>
 	/// The result carries its own memorization on purpose: the confirmation step memorizes exactly what
-	/// the user chose, without a second value travelling beside it.
+	/// the user chose, without a second value travelling beside it. The note for the model lives on the
+	/// call (<c>IToolCall.ModelFacingNotes</c>), not here: both the user and the advisor write the same
+	/// field.
 	/// </remarks>
 	public sealed class ToolApprovalResult
 	{
@@ -42,12 +44,6 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// goes to the ephemeral <c>ctx.ArgumentsOverride</c> (the hook channel).
 		/// </summary>
 		public bool OverrideModelIntent { get; init; }
-
-		/// <summary>
-		/// The data the approval surface collected according to the provider's requested schema, or
-		/// <see langword="null"/>. Delivered on <c>ctx.ApprovalData</c>.
-		/// </summary>
-		public JsonNode? ApprovalData { get; init; }
 
 		/// <summary>
 		/// Creates an approval that is not remembered.

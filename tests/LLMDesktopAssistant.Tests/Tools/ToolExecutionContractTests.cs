@@ -134,6 +134,20 @@ namespace LLMDesktopAssistant.Tests.Tools
 
 			public string? StatusTitle { get; set; }
 
+			public ToolPolicyReason? PolicyReason { get; set; }
+
+			public ToolAdvisorVerdict? AdvisorVerdict { get; set; }
+
+			public ToolBehaviour? PolicyTriggerBehaviour { get; set; }
+
+			public ToolAdvisorStateInfo Advisor { get; } = new();
+
+			public IToolExecutionContext? ExecutionContext { get; set; }
+
+			public string? AdvisorError { get; set; }
+
+			public string? ModelFacingNotes { get; set; }
+
 			public CancellationTokenSource? SynchronizationWait { get; set; }
 
 			public CancellationTokenSource? CancellationTokenSource { get; set; }

@@ -40,6 +40,9 @@ namespace LLMDesktopAssistant.Tools.Execution
 		}
 
 		/// <inheritdoc/>
+		public VisualIconKind? GetToolIcon(IToolCall call) => FindTool(call.ToolName)?.Icon;
+
+		/// <inheritdoc/>
 		public bool CanRestart(IToolCall call) => call.Status switch
 		{
 			ToolStatus.None or ToolStatus.Pending or ToolStatus.Queued or ToolStatus.PreExecuting

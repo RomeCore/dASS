@@ -1,6 +1,7 @@
 ﻿using LiteDB;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Data.ChatModels
@@ -60,6 +61,27 @@ namespace LLMDesktopAssistant.Data.ChatModels
 		/// Gets or sets the expected behaviour of the tool.
 		/// </summary>
 		public ToolBehaviour? ExpectedBehaviour { get; set; }
+
+		/// <summary>
+		/// Gets or sets the behaviours that made the toolset policy ask or deny the call, or
+		/// <see langword="null"/> when the decision was not policy-caused.
+		/// </summary>
+		public ToolBehaviour? PolicyTriggerBehaviour { get; set; }
+
+		/// <summary>
+		/// Gets or sets the final pipeline decision with its explanation, or <see langword="null"/>.
+		/// </summary>
+		public ToolPolicyReason? PolicyReason { get; set; }
+
+		/// <summary>
+		/// Gets or sets the advisor's verdict, or <see langword="null"/> when the advisor did not run.
+		/// </summary>
+		public ToolAdvisorVerdict? AdvisorVerdict { get; set; }
+
+		/// <summary>
+		/// Gets or sets the note the model reads together with the result, or <see langword="null"/>.
+		/// </summary>
+		public string? ModelFacingNotes { get; set; }
 
 		/// <summary>
 		/// Gets or sets the title of the status that will be shown next to the main title (that contains tool name).

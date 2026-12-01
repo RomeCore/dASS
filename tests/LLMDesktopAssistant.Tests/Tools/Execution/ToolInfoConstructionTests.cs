@@ -10,14 +10,14 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 	public class ToolInfoConstructionTests
 	{
 		[Fact]
-		public void HandledDecisionsWithoutProvider_Throws()
+		public void InitializedDecisionsWithoutProvider_Throws()
 		{
 			var info = new ToolInitializationInfo
 			{
 				Name = "broken-handler",
 				Description = "Declares a handled decision without a provider.",
 				Executor = (Action)(() => { }),
-				HandledDecisions = ToolPolicyDecision.Ask
+				InitializedDecisions = ToolPolicyDecision.Ask
 			};
 
 			Assert.Throws<InvalidOperationException>(() => ToolInfo.Create(info));
@@ -31,7 +31,7 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 				Name = "broken-all-handler",
 				Description = "Declares every handled decision without a provider.",
 				Executor = (Action)(() => { }),
-				HandledDecisions = ToolPolicyDecision.All
+				InitializedDecisions = ToolPolicyDecision.All
 			};
 
 			Assert.Throws<InvalidOperationException>(() => ToolInfo.Create(info));
@@ -43,15 +43,12 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 			var info = new ToolInitializationInfo
 			{
 				Name = "inert-approve",
-				Description = "Approve is not a confirmation decision.",
+				Description = "Approve needs an initializer, because the surface must exist for the allow.",
 				Executor = (Action)(() => { }),
-				HandledDecisions = ToolPolicyDecision.Approve
+				InitializedDecisions = ToolPolicyDecision.Approve
 			};
 
-			var tool = ToolInfo.Create(info);
-
-			Assert.Equal(ToolPolicyDecision.Approve, tool.HandledDecisions);
-			Assert.Null(tool.Approval);
+			Assert.Throws<InvalidOperationException>(() => ToolInfo.Create(info));
 		}
 
 		[Fact]
@@ -62,14 +59,14 @@ namespace LLMDesktopAssistant.Tests.Tools.Execution
 				Name = "self-confirming",
 				Description = "A tool with its own approval surface.",
 				Executor = (Action)(() => { }),
-				HandledDecisions = ToolPolicyDecision.Ask,
-				Approval = (Func<IToolExecutionContext, CancellationToken, Task<ToolApprovalResult>>)
-					((_, _) => Task.FromResult(ToolApprovalResult.ApprovedOnce()))
+				InitializedDecisions = ToolPolicyDecision.Ask,
+				Approval = (Func<IToolExecutionContext, CancellationToken, Task<ToolApprovalContext?>>)
+					((_, _) => Task.FromResult<ToolApprovalContext?>(null))
 			};
 
 			var tool = ToolInfo.Create(info);
 
-			Assert.Equal(ToolPolicyDecision.Ask, tool.HandledDecisions);
+			Assert.Equal(ToolPolicyDecision.Ask, tool.InitializedDecisions);
 			Assert.NotNull(tool.Approval);
 		}
 	}

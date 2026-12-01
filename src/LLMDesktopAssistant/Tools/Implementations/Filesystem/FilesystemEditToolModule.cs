@@ -39,7 +39,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				Executor = Edit,
 				StreamingAnalyzer = EditStreaming,
 				PreviewExecutor = EditPreview,
-				Approval = ApproveEdit,
+				Approval = InitializeEditApproval,
+				Recomputer = EditRecompute,
 				Name = "fs-edit",
 				Description = """
 					Edits a text file by applying a list of replacement patches.
@@ -102,7 +103,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
-				HandledDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
+				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
 				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite
 			});
 		}
@@ -206,30 +207,36 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			return StreamingToolAnalysisResult.Continue;
 		}
 
-		private PreviewToolExecutionResult EditPreview(
+		/// <summary>
+		/// Recomputes the edit from the current arguments: the file as preview reads it, the patched content,
+		/// the diff and the card. Runs before preview and after every argument substitution.
+		/// </summary>
+		/// <param name="ctx">The invocation whose arguments changed.</param>
+		/// <param name="path">The file to edit.</param>
+		/// <param name="patches">The patches to apply.</param>
+		/// <param name="tabSize">The number of columns a tab occupies.</param>
+		/// <param name="cancellationToken">Cancellation of the invocation.</param>
+		private void EditRecompute(
 			IToolExecutionContext ctx,
-			[SharedContext] ref FSWriteSharedContext? sharedCtx,
 			string path,
 			List<EditPatch> patches,
-			[Description("The number of columns a tab character occupies when measuring indentation (default: 4).")]
-			int tabSize = 4,
-			CancellationToken cancellationToken = default)
+			int tabSize,
+			CancellationToken cancellationToken)
 		{
 			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.ReadWrite, out var isAccessed);
 			var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Edit);
+
+			var accessBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
+				AddonKindToolBehaviourConverter.Convert(addonKind);
+			ctx.Call.ExpectedBehaviour = accessBehaviour;
+
 			var error = CheckArgs(path, fullPath, patches);
 			if (error != null)
 			{
+				ctx.SharedContext = new FSWriteSharedContext { Interrupt = false };
 				ctx.Call.SetStatus(MaterialIconKind.FileAlert, $"**{path.MarkdownEscape()}**");
 				ctx.Call.SetResult(error);
-
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = false,
-					ExpectedBehaviour = ToolBehaviour.None |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind)
-				};
+				return;
 			}
 
 			var source = TextFileContent.Read(fullPath!);
@@ -238,7 +245,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (run.Content == originalContent)
 			{
-				sharedCtx = new FSWriteSharedContext
+				ctx.SharedContext = new FSWriteSharedContext
 				{
 					Path = fullPath!,
 					AddonKind = addonKind,
@@ -247,24 +254,18 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					PreviewedContent = originalContent,
 					FullDiff = EmptyDiff(),
 					PatchErrors = run.Errors,
-					AppliedPatches = run.Applied
+					AppliedPatches = run.Applied,
+					Interrupt = true
 				};
 
 				ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
 					LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
 				ctx.Call.SetResult(DescribeNoChange(run));
-
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = true,
-					ExpectedBehaviour = ToolBehaviour.None |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind)
-				};
+				return;
 			}
 
 			var (diffView, fullDiff) = PrepareDiff(ctx, path, originalContent, run.Content);
-			sharedCtx = new FSWriteSharedContext
+			ctx.SharedContext = new FSWriteSharedContext
 			{
 				Path = fullPath!,
 				AddonKind = addonKind,
@@ -277,22 +278,28 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				AppliedPatches = run.Applied
 			};
 
+			ctx.Call.ExpectedBehaviour = ToolBehaviour.FileEdit | accessBehaviour;
 			ctx.Call.SetStatus(MaterialIconKind.FileDocumentEdit, $"**{path.MarkdownEscape()}**");
+		}
+
+		private PreviewToolExecutionResult EditPreview(
+			IToolExecutionContext ctx,
+			[SharedContext] FSWriteSharedContext sharedCtx)
+		{
+			if (sharedCtx.Interrupt is { } interrupt)
+				return new PreviewToolExecutionResult { InterruptingSuccess = interrupt };
 
 			return new PreviewToolExecutionResult
 			{
-				ExpectedBehaviour = ToolBehaviour.FileEdit |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-					AddonKindToolBehaviourConverter.Convert(addonKind),
-				HandledDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
+				InitializedDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
 			};
 		}
 
-		private static Task<ToolApprovalResult> ApproveEdit(
+		private static Task<ToolApprovalContext?> InitializeEditApproval(
 			IToolExecutionContext ctx,
 			[SharedContext] FSWriteSharedContext? sharedCtx,
 			CancellationToken cancellationToken) =>
-			AwaitDiffConsentAsync(ctx, sharedCtx, cancellationToken);
+			InitializeDiffApprovalAsync(ctx, sharedCtx, cancellationToken);
 
 		private async Task<ToolExecutionResult> Edit(
 			[SharedContext] FSWriteSharedContext? sharedCtx,

@@ -28,6 +28,13 @@ namespace LLMDesktopAssistant.Tools.Execution
 		void Cancel(IToolCall call);
 
 		/// <summary>
+		/// The icon the tool behind the call declares for itself, or <see langword="null"/> when the tool is no
+		/// longer in the chat.
+		/// </summary>
+		/// <param name="call">The call whose tool is looked up.</param>
+		VisualIconKind? GetToolIcon(IToolCall call);
+
+		/// <summary>
 		/// Whether the call can be restarted: it is finished and its tool still exists in the chat.
 		/// </summary>
 		/// <param name="call">The call to inspect.</param>

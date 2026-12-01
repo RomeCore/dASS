@@ -291,6 +291,52 @@ call.action.reject: Отклонить
 call.action.cancel: Отменить этот вызов
 call.action.restart: Выполнить вызов заново
 call.action.skip_sync_wait: Выполнить немедленно
+call.action.details: Аргументы и результат
+call.action.expand: Показать или скрыть тело
+call.action.menu: Действия вызова
+call.chip.needs_approval: Нужно ваше решение
+call.chip.rejected_by_user: Отклонено вами
+call.chip.rejected_by_hook: Отклонено хуком
+call.chip.rejected_by_advisor: Отклонено советником
+call.chip.denied_by_policy: Запрещено политикой
+
+// Agentic advisor
+advisor: Советник
+advisor.task: Советник
+advisor.hint: Советник анализирует ожидающее подтверждение. Он не решает за вас, если его режим это не разрешает.
+advisor.mode: Режим
+advisor.mode.default: По умолчанию
+advisor.mode.manual: По запросу
+advisor.mode.assistant: Советует
+advisor.mode.worker: Решает
+advisor.lead_delay: Задержка запуска, с
+advisor.settle_delay: Задержка применения, с
+advisor.extra_prompt: Дополнительный промпт
+advisor.extra_prompt.placeholder: Инструкции, добавляемые к промпту советника для этого инструмента...
+advisor.override_delays: Переопределить задержки тулсета
+advisor.override_prompt: Заменить промпт тулсета
+advisor.action.ask: Спросить советника
+advisor.action.decide: Реши за меня
+advisor.action.apply: Применить рекомендацию
+advisor.action.start_now: Начать сейчас
+advisor.action.busy: Советник работает
+advisor.action.decide.escalated: Советник не решил, решать вам
+advisor.action.cancel: Остановить советника
+advisor.strip.thinking: Советник думает
+advisor.strip.starts_in: Советник начнёт через {0} с
+advisor.strip.settles_in: Советник {0} через {1} с
+advisor.strip.failed: Советник не смог: {0}
+advisor.strip.recommends: Советник рекомендует {0}
+advisor.decision.approve: подтвердить
+advisor.decision.reject: отклонить
+advisor.decision.ask: решить вам
+advisor.decision.will.approve: подтвердит
+advisor.decision.will.reject: отклонит
+consent.editor.open: Редактировать аргументы
+consent.editor.persist: Заменить намерение модели
+consent.editor.apply: Применить
+consent.editor.cancel: Отмена
+consent.editor.invalid_json: Аргументы должны быть JSON-объектом.
 call.note.placeholder: Пояснение или вариант...
 call.note.wait: Подожди
 call.note.try_another_tool: Попробуй другой инструмент

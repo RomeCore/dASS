@@ -62,9 +62,13 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 				{
 					ctx.ArgumentsOverride = null;
 					ctx.Call.Arguments = arguments.ToJsonString(JsonSerializationOpts.UnsafeEscaping);
+					ctx.ArgumentsChanged = true;
 				}
 				else
+				{
 					ctx.ArgumentsOverride = arguments;
+					ctx.ArgumentsChanged = true;
+				}
 			}
 			else if (verdict.Arguments is not null)
 				Log.Warning("Hook {HookType} on tool {ToolName} returned an argument set that is not an object " +

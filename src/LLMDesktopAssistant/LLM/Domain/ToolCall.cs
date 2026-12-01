@@ -36,80 +36,146 @@ namespace LLMDesktopAssistant.LLM.Domain
 			set => SetProperty(ref field, value);
 		} = "{}";
 
-		private ToolStatus _status;
 		/// <summary>
 		/// Gets or sets the status of the tool call.
 		/// </summary>
 		public ToolStatus Status
 		{
-			get => _status;
+			get;
 			set
 			{
-				if (SetProperty(ref _status, value))
+				if (SetProperty(ref field, value))
 					RaisePropertyChanged(nameof(IsCompleted));
 			}
 		}
 
-		private VisualIconKind? _statusIcon;
 		/// <summary>
 		/// The status icon to be displayed. This will be shown next to the main title (that contains tool name).
 		/// </summary>
 		public VisualIconKind? StatusIcon
 		{
-			get => _statusIcon;
-			set => SetProperty(ref _statusIcon, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private string? _statusTitle;
 		/// <summary>
 		/// The title of the status that will be shown next to the main title (that contains tool name).
 		/// </summary>
 		public string? StatusTitle
 		{
-			get => _statusTitle;
-			set => SetProperty(ref _statusTitle, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private string? _resultContent = string.Empty;
+		/// <summary>
+		/// The final pipeline decision with its explanation, or <see langword="null"/> until the decision
+		/// is made. Persisted with the call, so a reloaded card still explains itself.
+		/// </summary>
+		public ToolPolicyReason? PolicyReason
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The advisor's verdict on the pending confirmation, or <see langword="null"/> when the advisor
+		/// did not run. Persisted even when the user decided first.
+		/// </summary>
+		public ToolAdvisorVerdict? AdvisorVerdict
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The behaviours that made the toolset policy ask or deny the call, or <see langword="null"/> when
+		/// the decision was not policy-caused. Persisted with the call.
+		/// </summary>
+		public ToolBehaviour? PolicyTriggerBehaviour
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The advisor's live stage with its countdown window. Not persisted.
+		/// </summary>
+		public ToolAdvisorStateInfo Advisor { get; } = new();
+
+		/// <summary>
+		/// The invocation context of the pending confirmation, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		public IToolExecutionContext? ExecutionContext
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The reason the advisor failed, to be shown to the user, or <see langword="null"/>. Runtime-only.
+		/// </summary>
+		public string? AdvisorError
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// The note the model reads together with the result, or <see langword="null"/>. Written by the
+		/// confirmation panel and by the advisor, and projected by the prompt system.
+		/// </summary>
+		public string? ModelFacingNotes
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
 		/// <summary>
 		/// Gets or sets the content of the result returned by the tool.
 		/// </summary>
 		public string? ResultContent
 		{
-			get => _resultContent;
-			set => SetProperty(ref _resultContent, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = string.Empty;
 
 		/// <summary>
 		/// Gets or sets a value indicating whether the tool call result can be compacted.
 		/// </summary>
 		public bool CanBeCompacted
 		{
-			get => field;
+			get;
 			set => SetProperty(ref field, value);
 		}
 
-		private bool _useMarkdown = false;
 		/// <summary>
 		/// Gets or sets a value indicating whether the result content should be displayed using Markdown formatting.
 		/// </summary>
 		public bool UseMarkdown
 		{
-			get => _useMarkdown;
-			set => SetProperty(ref _useMarkdown, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = false;
 
-		private JsonNode? _structuredResult = null;
 		/// <summary>
 		/// Gets or sets the optional structured result. Usable for external APIs that calls tools, like MCP, Lua API, dASS RPC API (that used by external processes like Python).
 		/// </summary>
 		public JsonNode? StructuredResult
 		{
-			get => _structuredResult;
-			set => SetProperty(ref _structuredResult, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private TaskCompletionSource<ToolApprovalResult>? _userConfirmationSource;
+		/// <summary>
+		/// The veto the tool's approval initializer installed for this invocation, or <see langword="null"/>.
+		/// Runtime-only: the consent panel consults it before resolving an approval.
+		/// </summary>
+		public Func<string?>? DecisionValidator
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
 		/// <summary>
 		/// Gets or sets the pending confirmation the UI resolves: the approval decision with the
 		/// memorization the user selected, the optional notes and the optional argument edit.
@@ -117,32 +183,29 @@ namespace LLMDesktopAssistant.LLM.Domain
 		/// </summary>
 		public TaskCompletionSource<ToolApprovalResult>? UserConfirmationSource
 		{
-			get => _userConfirmationSource;
-			set => SetProperty(ref _userConfirmationSource, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private ToolBehaviour? _expectedBehaviour;
 		/// <summary>
 		/// Gets or sets the expected behaviour of the tool call.
 		/// </summary>
 		public ToolBehaviour? ExpectedBehaviour
 		{
-			get => _expectedBehaviour;
-			set => SetProperty(ref _expectedBehaviour, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private CancellationTokenSource? _cancellationTokenSource;
 		/// <summary>
 		/// The per-invocation cancellation source. Runtime-only: it is never persisted and is replaced
 		/// before a restart.
 		/// </summary>
 		public CancellationTokenSource? CancellationTokenSource
 		{
-			get => _cancellationTokenSource;
-			set => SetProperty(ref _cancellationTokenSource, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private CancellationTokenSource? _synchronizationWait;
 		/// <summary>
 		/// The pending wait for synchronization keys, or <see langword="null"/> when the invocation is
 		/// not queued. Runtime-only: the synchronizer installs it while the call is queued and cancelling
@@ -150,39 +213,36 @@ namespace LLMDesktopAssistant.LLM.Domain
 		/// </summary>
 		public CancellationTokenSource? SynchronizationWait
 		{
-			get => _synchronizationWait;
-			set => SetProperty(ref _synchronizationWait, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private double? _progress;
 		/// <summary>
 		/// The progress of the tool execution. <see langword="null"/> means indeterminate.
 		/// </summary>
 		public double? Progress
 		{
-			get => _progress;
-			private set => SetProperty(ref _progress, value);
+			get;
+			set => SetProperty(ref field, value);
 		}
 
-		private double _minProgress;
 		/// <summary>
 		/// The minimum of the progress range.
 		/// </summary>
 		public double MinProgress
 		{
-			get => _minProgress;
-			private set => SetProperty(ref _minProgress, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = 0.0;
 
-		private double _maxProgress = 1.0;
 		/// <summary>
 		/// The maximum of the progress range.
 		/// </summary>
 		public double MaxProgress
 		{
-			get => _maxProgress;
-			private set => SetProperty(ref _maxProgress, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = 1.0;
 
 		/// <summary>
 		/// Reports progress together with the range it belongs to.
@@ -210,17 +270,17 @@ namespace LLMDesktopAssistant.LLM.Domain
 			{
 				try
 				{
-					_cancellationTokenSource?.Cancel();
+					CancellationTokenSource?.Cancel();
 				}
 				catch { }
-				_cancellationTokenSource?.Dispose();
+				CancellationTokenSource?.Dispose();
 
 				try
 				{
-					_synchronizationWait?.Cancel();
+					SynchronizationWait?.Cancel();
 				}
 				catch { }
-				_synchronizationWait?.Dispose();
+				SynchronizationWait?.Dispose();
 			}
 
 			base.Dispose(disposing);

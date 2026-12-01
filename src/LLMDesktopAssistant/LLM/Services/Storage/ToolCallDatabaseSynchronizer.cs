@@ -102,7 +102,11 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 				},
 				StatusIcon = model.StatusIcon,
 				StatusTitle = model.StatusTitle,
-				ExpectedBehaviour = model.ExpectedBehaviour
+				ExpectedBehaviour = model.ExpectedBehaviour,
+				PolicyTriggerBehaviour = model.PolicyTriggerBehaviour,
+				PolicyReason = model.PolicyReason,
+				AdvisorVerdict = model.AdvisorVerdict,
+				ModelFacingNotes = model.ModelFacingNotes
 			};
 		}
 
@@ -125,6 +129,10 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 			model.StatusIcon = from.StatusIcon;
 			model.StatusTitle = from.StatusTitle;
 			model.ExpectedBehaviour = from.ExpectedBehaviour;
+			model.PolicyTriggerBehaviour = from.PolicyTriggerBehaviour;
+			model.PolicyReason = from.PolicyReason;
+			model.AdvisorVerdict = from.AdvisorVerdict;
+			model.ModelFacingNotes = from.ModelFacingNotes;
 			model.ResultContent = from.ResultContent;
 			model.CanBeCompacted = from.CanBeCompacted;
 			model.UseMarkdown = from.UseMarkdown;

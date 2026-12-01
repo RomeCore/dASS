@@ -82,17 +82,17 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		ImmutableList<ToolSyncKey> StaticSyncKeys { get; }
 
 		/// <summary>
-		/// Which policy decisions the tool handles itself instead of the confirmation service. A tool may
-		/// handle only <c>Ask</c> and leave <c>Disallow</c> to the service, or declare
-		/// <see cref="ToolPolicyDecision.All"/>. This is the default for an invocation: preview may
-		/// override it through <see cref="IToolExecutionContext.HandledDecisions"/>.
+		/// Which decisions the tool's approval initializer runs for. A tool may initialize only <c>Ask</c>
+		/// and leave <c>Disallow</c> to the service, or declare <see cref="ToolPolicyDecision.All"/>. This
+		/// is the default for an invocation: preview may override it through
+		/// <see cref="IToolExecutionContext.InitializedDecisions"/>.
 		/// </summary>
-		ToolPolicyDecision HandledDecisions { get; }
+		ToolPolicyDecision InitializedDecisions { get; }
 
 		/// <summary>
-		/// The approval-helper configuration, or <see langword="null"/> when the helper is not configured.
+		/// The effective advisor configuration, or <see langword="null"/> when no layer configures one.
 		/// </summary>
-		ApprovalHelperConfig? ApprovalHelper { get; }
+		ToolAdvisorConfig? Advisor { get; }
 
 		/// <summary>
 		/// The main executor. Required. It runs the argument set the pipeline validated.
@@ -121,10 +121,16 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		IToolSynchronizationAnalyzer? SyncAnalyzer { get; }
 
 		/// <summary>
-		/// The tool's own approval interface, or <see langword="null"/> when the generic consent panel
-		/// handles both decisions.
+		/// The tool's approval initializer, or <see langword="null"/> when the tool contributes nothing to
+		/// the confirmation.
 		/// </summary>
-		IToolApprovalProvider? Approval { get; }
+		IToolApprovalInitializer? Approval { get; }
+
+		/// <summary>
+		/// Rebuilds the argument-derived presentation (status, widgets, behaviour) every time the arguments
+		/// change, or <see langword="null"/> when the tool has nothing to rebuild.
+		/// </summary>
+		IToolArgumentsRecomputer? Recomputer { get; }
 
 		/// <summary>
 		/// Creates the execution context for this descriptor's home scope, or <see langword="null"/> when

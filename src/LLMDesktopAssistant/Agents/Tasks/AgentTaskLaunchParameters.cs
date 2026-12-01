@@ -81,6 +81,18 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public int MaxParallelToolCalls { get; init; } = 20;
 
 		/// <summary>
+		/// The total number of tool calls the task may run, or <see langword="null"/> for no limit. The
+		/// budget and <see cref="MaxToolRounds"/> compete: whichever is reached first stops the calls.
+		/// </summary>
+		public int? MaxToolCalls { get; init; }
+
+		/// <summary>
+		/// The number of assistant messages that may carry tool calls, or <see langword="null"/> for no
+		/// limit. The budget and <see cref="MaxToolCalls"/> compete: whichever is reached first stops the calls.
+		/// </summary>
+		public int? MaxToolRounds { get; init; }
+
+		/// <summary>
 		/// The initial set of chat messages to be used for the agent task.
 		/// </summary>
 		public required ImmutableList<AgentChatMessage> InitialMessages { get; init; }
@@ -110,6 +122,14 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		/// The behaviour of tools that are automatically approved.
 		/// </summary>
 		public ToolBehaviour AutoApproveBehaviours { get; init; }
+
+		/// <summary>
+		/// Whether the task's tool calls ignore the synchronization keys.
+		/// </summary>
+		/// <remarks>
+		/// The advisor's own reads set this: queueing behind the call they analyse would never end.
+		/// </remarks>
+		public bool SkipToolSynchronization { get; init; }
 
 		/// <summary>
 		/// The behaviour of tools that are disallowed.

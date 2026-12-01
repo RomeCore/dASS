@@ -75,14 +75,16 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 					{
 						Log.Warning("A confirmation hook on tool '{ToolName}' tried to override a denial from " +
 							"{Source} with {Override}; the decision is kept.",
-							ctx.Call.ToolName, ctx.PolicyReason?.Source, result.Value.Override);
+							ctx.Call.ToolName, ctx.Call.PolicyReason?.Source, result.Value.Override);
 						return true;
 					}
 
 					ctx.PolicyDecision = result.Value.Decision is ToolHookDecision.Allow
 						? ToolPolicyDecision.Approve
 						: ToolPolicyDecision.Ask;
-					ctx.PolicyReason = new ToolPolicyReason(ToolDecisionSource.Hook,
+					// The policy no longer explains the outcome, so the card must not blame its behaviours.
+					ctx.Call.PolicyTriggerBehaviour = null;
+					ctx.Call.PolicyReason = new ToolPolicyReason(ToolDecisionSource.Hook,
 						string.IsNullOrWhiteSpace(result.Value.Reason) ? null : result.Value.Reason);
 					return true;
 
@@ -107,7 +109,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			if (ctx.Descriptor.ApprovalLevel is ToolApprovalLevel.AlwaysDisallow)
 				return overrides is ConfirmOverride.All;
 
-			if (ctx.PolicyReason?.Source is ToolDecisionSource.Memorization)
+			if (ctx.Call.PolicyReason?.Source is ToolDecisionSource.Memorization)
 				return overrides is ConfirmOverride.Memorization or ConfirmOverride.All;
 
 			return true;
@@ -127,7 +129,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 
 			ctx.Call.Status = status;
 			ctx.Call.ResultContent = text;
-			ctx.PolicyReason = new ToolPolicyReason(ToolDecisionSource.Hook, text);
+			ctx.Call.PolicyTriggerBehaviour = null;
+			ctx.Call.PolicyReason = new ToolPolicyReason(ToolDecisionSource.Hook, text);
 
 			if (status is ToolStatus.Rejected)
 				ctx.PolicyDecision = ToolPolicyDecision.Disallow;
@@ -156,10 +159,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			{
 				ctx.ArgumentsOverride = null;
 				ctx.Call.Arguments = arguments.ToJsonString(JsonSerializationOpts.UnsafeEscaping);
+				ctx.ArgumentsChanged = true;
 			}
 			else
 			{
 				ctx.ArgumentsOverride = arguments;
+				ctx.ArgumentsChanged = true;
 			}
 		}
 
@@ -172,8 +177,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			Tool = ctx.Call.ToolName,
 			Source = ToolHookEvents.DescribeSource(ctx.Source),
 			Decision = ToolHookEvents.DescribeDecision(ctx.PolicyDecision),
-			ReasonSource = ToolHookEvents.DescribeReasonSource(ctx.PolicyReason?.Source),
-			Reason = ctx.PolicyReason?.Message,
+			ReasonSource = ToolHookEvents.DescribeReasonSource(ctx.Call.PolicyReason?.Source),
+			Reason = ctx.Call.PolicyReason?.Message,
 			Arguments = ctx.Arguments.Effective,
 			Behaviour = ToolHookEvents.DescribeBehaviour(
 				ctx.Call.ExpectedBehaviour ?? ctx.Descriptor.DefaultExpectedBehaviour),

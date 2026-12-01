@@ -13,5 +13,7 @@
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Markdown.axaml"/>
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/ParameterElements.axaml"/>
 	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Text.axaml"/>
+	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/ToolCall.axaml"/>
+	<StyleInclude Source="avares://LLMDesktopAssistant/Styles/Custom/Behaviour.axaml"/>
 
 </Styles>

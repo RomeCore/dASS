@@ -463,6 +463,10 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		{
 			var semaphore = new SemaphoreSlim(task.LaunchParameters.MaxParallelToolCalls, task.LaunchParameters.MaxParallelToolCalls);
 
+			// The two budgets compete: whichever is reached first refuses the call without failing the task.
+			var toolCallsUsed = 0;
+			var toolRoundsUsed = 0;
+
 			while (true)
 			{
 				Stopwatch messageExecutionTimer = new(), inferenceTimer = new();
@@ -500,16 +504,33 @@ namespace LLMDesktopAssistant.Agents.Tasks
 					agentMessage.Attachments.AddRange(responseMessage.Attachments
 						.Select(a => AgentNativeAttachment.TryFromNative(a)).Where(a => a != null)!);
 
+					var roundCounted = 0;
+
 					async Task<IToolMessage> ProcessToolCall(IToolCall toolCall)
 					{
 						// Do not execute tool if the task is configured to only respond.
 						if (task.LaunchParameters.Behaviour is AgentTaskExecutionBehaviour.OnlyResponse)
 							return new ToolMessage(string.Empty, toolCall.Id, toolCall.ToolName);
 
+						// One assistant message is one round, however many calls it carries.
+						if (Interlocked.Exchange(ref roundCounted, 1) == 0)
+							Interlocked.Increment(ref toolRoundsUsed);
+
+						var calls = Interlocked.Increment(ref toolCallsUsed);
+						if ((task.LaunchParameters.MaxToolCalls is { } maxCalls && calls > maxCalls) ||
+							(task.LaunchParameters.MaxToolRounds is { } maxRounds && toolRoundsUsed > maxRounds))
+						{
+							Interlocked.Decrement(ref toolCallsUsed);
+							return await ExecuteToolAsync(toolCall, agentMessage, task, info.Tools,
+								$"The tool call was not executed: this task exhausted its tool budget. " +
+								"Finish the answer with the information you already have.",
+								cancellationToken);
+						}
+
 						await semaphore.WaitAsync(cancellationToken);
 						try
 						{
-							return await ExecuteToolAsync(toolCall, agentMessage, task, info.Tools, cancellationToken);
+							return await ExecuteToolAsync(toolCall, agentMessage, task, info.Tools, null, cancellationToken);
 						}
 						finally
 						{
@@ -691,8 +712,11 @@ namespace LLMDesktopAssistant.Agents.Tasks
 			}
 		}
 
+		/// <summary>
+		/// Executes a tool call. Providing <paramref name="tools"/> with null will cause emit an error message.
+		/// </summary>
 		private async Task<IToolMessage> ExecuteToolAsync(IToolCall toolCall, AgentAssistantMessage message,
-			AgentTask task, ImmutableDictionary<string, IToolDescriptor> tools, CancellationToken cancellationToken = default)
+			AgentTask task, ImmutableDictionary<string, IToolDescriptor> tools, string? error, CancellationToken cancellationToken = default)
 		{
 			if (toolCall is not IFunctionToolCall functionCall)
 				throw new ArgumentException($"Tool call '{toolCall}' is not a function tool call.");
@@ -725,40 +749,56 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				}
 			}
 
-			// The task sequence has no streaming stage: the drain above is entry-point plumbing.
-			tools.TryGetValue(toolCall.ToolName, out var descriptor);
-
-			var request = new ToolInvocationRequest
+			if (error is not null)
 			{
-				Source = ToolInvocationSource.AgentTask,
-				Call = agentToolCall,
-				Descriptor = descriptor ?? new Tools.Execution.Domain.MissingToolDescriptor(toolCall.ToolName),
-				Confirmation = new TaskConfirmationSink(task, GetExecutionStatusService(task), _toolMemorizationService),
-				ContextFactory = new TaskToolContextFactory(task.LaunchParameters.TriggeredChat,
-					task.LaunchParameters.TriggeredChat?.Services ?? _services),
-				Host = message,
-				RunningInUi = false,
-				EffectiveBehaviours = new ToolPolicyMask
+				agentToolCall.Result = new AgentToolCallResult
 				{
-					AutoApproveBehaviours = task.LaunchParameters.AutoApproveBehaviours,
-					DisallowedBehaviours = task.LaunchParameters.DisallowedBehaviours
-				}
-			};
+					Success = false,
+					Content = error
+				};
+				agentToolCall.Status = ToolStatus.Rejected;
 
-			await _toolDispatcher.RunAsync(request, cancellationToken);
-
-			agentToolCall.Result = new AgentToolCallResult
+				return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
+					toolCall.Id, toolCall.ToolName);
+			}
+			else
 			{
-				Success = agentToolCall.Status == ToolStatus.Success,
-				Content = ToolCallContentBuilder.Build(agentToolCall.ResultContent, agentToolCall.Attachments),
-				Attachments = agentToolCall.Attachments.ToImmutableList()
-			};
+				tools.TryGetValue(toolCall.ToolName, out var descriptor);
 
-			var resultStatus = agentToolCall.Status == ToolStatus.Success
-				? ToolResultStatus.Success
-				: ToolResultStatus.Error;
-			return new ToolMessage(new ToolResult(resultStatus, agentToolCall.Result.Content,
-				ConvertAttachments(agentToolCall.Result.Attachments)), toolCall.Id, toolCall.ToolName);
+				var request = new ToolInvocationRequest
+				{
+					Source = ToolInvocationSource.AgentTask,
+					Call = agentToolCall,
+					Descriptor = descriptor ?? new Tools.Execution.Domain.MissingToolDescriptor(toolCall.ToolName),
+					Confirmation = new TaskConfirmationSink(task, GetExecutionStatusService(task), _toolMemorizationService),
+					ContextFactory = new TaskToolContextFactory(task.LaunchParameters.TriggeredChat,
+						task.LaunchParameters.TriggeredChat?.Services ?? _services, task.LaunchParameters.SourceId),
+					Host = message,
+					RunningInUi = false,
+					SkipSynchronization = task.LaunchParameters.SkipToolSynchronization,
+					EffectiveBehaviours = new ToolPolicyMask
+					{
+						AutoApproveBehaviours = task.LaunchParameters.AutoApproveBehaviours,
+						DisallowedBehaviours = task.LaunchParameters.DisallowedBehaviours
+					}
+				};
+
+				await _toolDispatcher.RunAsync(request, cancellationToken);
+
+				agentToolCall.Result = new AgentToolCallResult
+				{
+					Success = agentToolCall.Status == ToolStatus.Success,
+					Content = ToolCallContentBuilder.Build(
+						agentToolCall.ResultContent, agentToolCall.Attachments, agentToolCall.ModelFacingNotes),
+					Attachments = agentToolCall.Attachments.ToImmutableList()
+				};
+
+				var resultStatus = agentToolCall.Status == ToolStatus.Success
+					? ToolResultStatus.Success
+					: ToolResultStatus.Error;
+				return new ToolMessage(new ToolResult(resultStatus, agentToolCall.Result.Content,
+					ConvertAttachments(agentToolCall.Result.Attachments)), toolCall.Id, toolCall.ToolName);
+			}
 		}
 
 		private static IEnumerable<IMessage> ConvertMessageFromAgent(AgentChatMessage agentMessage)

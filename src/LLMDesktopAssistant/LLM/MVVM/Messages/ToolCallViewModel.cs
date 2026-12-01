@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using Avalonia.Media;
+using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Controls.Markdown;
 using LLMDesktopAssistant.Controls.Markdown.CodeBlocks;
@@ -9,10 +9,8 @@ using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.LLM.MVVM.Settings;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools;
-using LLMDesktopAssistant.Tools.Consents;
 using LLMDesktopAssistant.Tools.Execution;
 using LLMDesktopAssistant.Tools.Execution.Domain;
-using LLMDesktopAssistant.Utils;
 using Material.Icons;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,10 +22,50 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		private readonly ChatMessage _message;
 		private readonly Chat _chat;
 
+		/// <summary>
+		/// Every property the card reads. A change of the call re-raises the whole set instead of matching names
+		/// one by one, so a property added to the call cannot silently stop reaching the view.
+		/// </summary>
+		private static readonly string[] _projectedProperties =
+		[
+			nameof(Status),
+			nameof(Progress),
+			nameof(MinProgress),
+			nameof(MaxProgress),
+			nameof(HasDeterminateProgress),
+			nameof(StatusTitle),
+			nameof(ExpectedBehaviour),
+			nameof(BehaviourFlags),
+			nameof(Visual),
+			nameof(HeroIcon),
+			nameof(IsWaiting),
+			nameof(IsErrorState),
+			nameof(IsNormalCard),
+			nameof(IsChipWarning),
+			nameof(IsChipDanger),
+			nameof(IsSummaryError),
+			nameof(IsSummaryTertiary),
+			nameof(InProgress),
+			nameof(CanCancel),
+			nameof(CanSkipSynchronizationWait),
+			nameof(HasArguments),
+			nameof(HasResult),
+			nameof(HasStatusTitle),
+			nameof(HasTransientActions)
+		];
+
 		private IChatToolCallService? _toolCallService;
+
+		private VisualIconKind? _toolIcon;
+		private bool _toolIconResolved;
+
 		private IChatToolCallService ToolCallService =>
 			_toolCallService ??= _chat.Services.GetRequiredService<IChatToolCallService>();
 
+		/// <summary>
+		/// The call this card presents. The card reads it directly: the view model projects it, it does not
+		/// copy it.
+		/// </summary>
 		public ToolCall ToolCall { get; }
 
 		public string ToolName { get; }
@@ -86,165 +124,164 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			_codeBlockActionProviders ??= MarkdownExtensionProviders.Resolve<IMarkdownCodeBlockActionProvider>(
 				_chat.Services, MarkdownExtensionScope.ToolCall);
 
-		private ToolStatus _status = ToolStatus.None;
-		public ToolStatus Status
+		/// <summary>
+		/// Gets the status of the call.
+		/// </summary>
+		public ToolStatus Status => ToolCall.Status;
+
+		/// <summary>
+		/// Gets the progress of the call, or <see langword="null"/> for an indeterminate one.
+		/// </summary>
+		public double? Progress => ToolCall.Progress;
+
+		/// <summary>
+		/// Gets the minimum of the progress range.
+		/// </summary>
+		public double MinProgress => ToolCall.MinProgress;
+
+		/// <summary>
+		/// Gets the maximum of the progress range.
+		/// </summary>
+		public double MaxProgress => ToolCall.MaxProgress;
+
+		/// <summary>
+		/// Gets whether the call reports a progress value, so the card draws the determinate line.
+		/// </summary>
+		public bool HasDeterminateProgress => ToolCall.Progress is not null;
+
+		/// <summary>
+		/// Gets the author's summary line of the call, or <see langword="null"/>.
+		/// </summary>
+		public string? StatusTitle => ToolCall.StatusTitle;
+
+		/// <summary>
+		/// Gets the behaviours the tool declares, or <see langword="null"/>.
+		/// </summary>
+		public ToolBehaviour? ExpectedBehaviour => ToolCall.ExpectedBehaviour;
+
+		/// <summary>
+		/// Gets the list of behaviour flags with icons for display.
+		/// </summary>
+		public ImmutableList<ToolBehaviourFlagInfo> BehaviourFlags =>
+			ExpectedBehaviour is { } behaviour ? ToolBehaviourFlagInfo.CreateForFlags(behaviour) : [];
+
+		/// <summary>
+		/// Gets the look of the current state: the badge glyph, the tones and the state chip.
+		/// </summary>
+		public ToolStatusVisual Visual => ToolStatusVisual.For(Status, ToolCall.PolicyReason?.Source);
+
+		/// <summary>
+		/// Gets the glyph the card shows: what the tool reports about itself, then the tool's own addon icon,
+		/// then a plain tool.
+		/// </summary>
+		public VisualIconKind HeroIcon =>
+			ToolCall.StatusIcon ?? ResolveToolIcon() ?? (VisualIconKind)MaterialIconKind.Wrench;
+
+		/// <summary>
+		/// Gets whether the call is executing.
+		/// </summary>
+		public bool InProgress => Status is ToolStatus.PreExecuting or ToolStatus.Executing;
+
+		/// <summary>
+		/// Gets whether the call is waiting for a decision.
+		/// </summary>
+		public bool IsWaiting => Status is ToolStatus.WaitingForApproval;
+
+		/// <summary>
+		/// Gets whether the call ended with an error.
+		/// </summary>
+		public bool IsErrorState => Status is ToolStatus.Error;
+
+		/// <summary>
+		/// Gets whether the card shows the neutral frame instead of the waiting or error one.
+		/// </summary>
+		public bool IsNormalCard => !IsWaiting && !IsErrorState;
+
+		/// <summary>
+		/// Gets whether the state chip asks for a decision.
+		/// </summary>
+		public bool IsChipWarning => Visual.Chip is ToolStateChipTone.Warning;
+
+		/// <summary>
+		/// Gets whether the state chip reports a refusal the user made.
+		/// </summary>
+		public bool IsChipDanger => Visual.Chip is ToolStateChipTone.Danger;
+
+		/// <summary>
+		/// Gets whether the summary line is a failure the reader has to notice.
+		/// </summary>
+		public bool IsSummaryError => Visual.Summary is ToolTextTone.Error;
+
+		/// <summary>
+		/// Gets whether the summary line belongs to a finished call whose state no longer matters.
+		/// </summary>
+		public bool IsSummaryTertiary => Visual.Summary is ToolTextTone.Tertiary;
+
+		/// <summary>
+		/// Gets whether the header has a status line under the title.
+		/// </summary>
+		public bool HasStatusTitle => !string.IsNullOrWhiteSpace(StatusTitle);
+
+		/// <summary>
+		/// Gets whether any action of the transient cluster is available: without one the hairline before the
+		/// stable cluster would divide nothing.
+		/// </summary>
+		public bool HasTransientActions => CanCancel || CanSkipSynchronizationWait;
+
+		/// <summary>
+		/// Gets whether there are arguments to copy.
+		/// </summary>
+		public bool HasArguments => !string.IsNullOrWhiteSpace(ToolCall.Arguments);
+
+		/// <summary>
+		/// Gets whether there is a result to copy.
+		/// </summary>
+		public bool HasResult => !string.IsNullOrWhiteSpace(ToolCall.ResultContent);
+
+		private bool _isCollapsed = true;
+		/// <summary>
+		/// Gets or sets whether the body is collapsed. Collapsing hides the body only: the header, the status
+		/// and the decisions stay visible.
+		/// </summary>
+		public bool IsCollapsed
 		{
-			get => _status;
-			set
+			get => _isCollapsed;
+			private set => SetProperty(ref _isCollapsed, value);
+		}
+
+		/// <summary>
+		/// Gets the command that shows or hides the body.
+		/// </summary>
+		public IRelayCommand ToggleCollapseCommand { get; }
+
+		private ToolConsentViewModel? _consent;
+		/// <summary>
+		/// Gets the consent footer of the pending confirmation, or <see langword="null"/>.
+		/// </summary>
+		public ToolConsentViewModel? Consent
+		{
+			get => _consent;
+			private set
 			{
-				if (SetProperty(ref _status, value))
-				{
-					RaisePropertyChanged(nameof(ToolIcon));
-					RaisePropertyChanged(nameof(ToolIconBrush));
-					RaisePropertyChanged(nameof(DisplayMiniIcon));
-					RaisePropertyChanged(nameof(IsBlinking));
-					RaisePropertyChanged(nameof(InProgress));
-					RaisePropertyChanged(nameof(ToolIconVisible));
-					RaisePropertyChanged(nameof(UserAsked));
-				}
-			}
-		}
-
-		private double? _progress = null;
-		public double? Progress
-		{
-			get => _progress;
-			set => SetProperty(ref _progress, value);
-		}
-
-		private double _minProgress = 0.0;
-		public double MinProgress
-		{
-			get => _minProgress;
-			set => SetProperty(ref _minProgress, value);
-		}
-
-		private double _maxProgress = 1.0;
-		public double MaxProgress
-		{
-			get => _maxProgress;
-			set => SetProperty(ref _maxProgress, value);
-		}
-
-		private ToolBehaviour? _expectedBehaviour = ToolBehaviour.None;
-		public ToolBehaviour? ExpectedBehaviour
-		{
-			get => _expectedBehaviour;
-			set
-			{
-				if (SetProperty(ref _expectedBehaviour, value))
-				{
-					RaisePropertyChanged(nameof(BehaviourFlags));
-				}
+				if (SetProperty(ref _consent, value))
+					RaisePropertyChanged(nameof(HasConsent));
 			}
 		}
 
 		/// <summary>
-		/// Gets the list of behaviour flags with icons and colors for display.
+		/// Gets whether the consent footer is available.
 		/// </summary>
-		public ImmutableList<ToolBehaviourFlagInfo> BehaviourFlags
-		{
-			get
-			{
-				if (_expectedBehaviour == null)
-					return [];
-
-				return ToolBehaviourFlagInfo.CreateForFlags(_expectedBehaviour.Value);
-			}
-		}
-
-		private VisualIconKind? _statusIcon;
-		public VisualIconKind? StatusIcon
-		{
-			get => _statusIcon;
-			set => SetProperty(ref _statusIcon, value);
-		}
-
-		private string? _statusTitle;
-		public string? StatusTitle
-		{
-			get => _statusTitle;
-			set => SetProperty(ref _statusTitle, value);
-		}
-
-		public VisualIconKind ToolIcon =>
-			Status switch
-			{
-				ToolStatus.Pending => MaterialIconKind.Edit,
-				ToolStatus.Queued => MaterialIconKind.Hourglass,
-				ToolStatus.PreExecuting => MaterialIconKind.Hourglass,
-				ToolStatus.Executing => MaterialIconKind.Hourglass,
-				ToolStatus.WaitingForApproval => MaterialIconKind.QuestionMarkCircle,
-				ToolStatus.ExecutionInterrupted => MaterialIconKind.CancelCircle,
-				ToolStatus.Success => MaterialIconKind.CheckCircle,
-				ToolStatus.Rejected => MaterialIconKind.Cancel,
-				ToolStatus.Cancelled => MaterialIconKind.CancelCircle,
-				ToolStatus.Error => MaterialIconKind.AlertCircle,
-				_ => MaterialIconKind.CancelCircle
-			};
-
-		public IBrush? ToolIconBrush =>
-			Status switch
-			{
-				ToolStatus.Pending => (IBrush?)null,
-				ToolStatus.PreExecuting => (IBrush?)null,
-				ToolStatus.Executing => (IBrush?)null,
-				ToolStatus.WaitingForApproval => (IBrush?)null,
-				ToolStatus.ExecutionInterrupted => (IBrush?)null,
-				ToolStatus.Success => (IBrush?)null,
-				ToolStatus.Rejected => (IBrush?)null,
-				ToolStatus.Cancelled => (IBrush?)null,
-				ToolStatus.Error => (IBrush?)null,
-				_ => (IBrush?)null
-			} ?? Brushes.White;
-
-		public bool DisplayMiniIcon =>
-			Status switch
-			{
-				ToolStatus.Success => false,
-				_ => true
-			};
-
-		public bool IsBlinking =>
-			Status switch
-			{
-				ToolStatus.Pending => true,
-				_ => false
-			};
-
-		public bool InProgress =>
-			Status switch
-			{
-				ToolStatus.PreExecuting => true,
-				ToolStatus.Executing => true,
-				_ => false
-			};
-
-		public bool ToolIconVisible =>
-			Status switch
-			{
-				ToolStatus.PreExecuting => false,
-				ToolStatus.Executing => false,
-				_ => true
-			};
-
-		public bool UserAsked =>
-			Status switch
-			{
-				ToolStatus.WaitingForApproval => ToolCall.UserConfirmationSource is not null,
-				_ => false
-			};
+		public bool HasConsent => _consent is not null;
 
 		/// <summary>
-		/// Gets the command that resolves the tool confirmation with a <see cref="ToolApprovalResult"/>.
-		/// Executed by the <see cref="ToolConsentPanel"/>.
+		/// Gets the countdown of the advisor's timed stages, shared by the band and the consent footer.
 		/// </summary>
-		public ICommand ConsentCommand { get; }
-		public void ResolveConsent(ToolApprovalResult? approval)
-		{
-			if (approval != null)
-				ToolCall.UserConfirmationSource?.TrySetResult(approval);
-		}
+		public AdvisorCountdown AdvisorCountdown { get; }
+
+		/// <summary>
+		/// Gets the advisor band of the call.
+		/// </summary>
+		public ToolAdvisorStripViewModel AdvisorStrip { get; }
 
 		/// <summary>
 		/// Whether the call can be cancelled right now: it is not finished and its own cancellation source is live.
@@ -286,6 +323,16 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		/// </summary>
 		public ICommand SkipSynchronizationWaitCommand { get; }
 
+		/// <summary>
+		/// Gets the command that copies the arguments of the call.
+		/// </summary>
+		public ICommand CopyArgumentsCommand { get; }
+
+		/// <summary>
+		/// Gets the command that copies the result of the call.
+		/// </summary>
+		public ICommand CopyResultCommand { get; }
+
 		public ToolCallViewModel(ToolCall toolCall, ChatMessage message, Chat chat)
 		{
 			ToolCall = toolCall;
@@ -296,50 +343,68 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			ToolTitle = toolCall.Title ?? new ConstLocaleKey(toolCall.ToolName);
 			ToolCallId = toolCall.ToolCallId;
 
-			Status = toolCall.Status;
-			Progress = toolCall.Progress;
-			MinProgress = toolCall.MinProgress;
-			MaxProgress = toolCall.MaxProgress;
-
-			StatusIcon = toolCall.StatusIcon;
-			StatusTitle = toolCall.StatusTitle;
-			ExpectedBehaviour = toolCall.ExpectedBehaviour;
-
 			AdditionalData = new AdditionalChatDataCollectionViewModel(toolCall.AdditionalData);
 
-			ConsentCommand = new RelayCommand<ToolApprovalResult>(ResolveConsent);
+			AdvisorCountdown = new AdvisorCountdown(toolCall);
+			AdvisorStrip = new ToolAdvisorStripViewModel(toolCall, AdvisorCountdown);
+			ToggleCollapseCommand = new RelayCommand(() => IsCollapsed = !IsCollapsed);
 			CancelCommand = new RelayCommand(Cancel);
 			RestartCommand = new AsyncRelayCommand(RestartRunAsync);
 			SkipSynchronizationWaitCommand = new RelayCommand(SkipSynchronizationWait);
+			CopyArgumentsCommand = new RelayCommand(CopyArguments);
+			CopyResultCommand = new RelayCommand(CopyResult);
 
 			ToolCall.PropertyChanged += OnToolCallPropertyChanged;
 
 			RefreshRestartAvailability();
 		}
 
+		/// <summary>
+		/// Re-reads every projected property after one change of the call, and runs the side effects that are
+		/// not property notifications at all: the collapse rule and the consent footer.
+		/// </summary>
+		/// <param name="sender">The call.</param>
+		/// <param name="e">The changed property.</param>
 		private void OnToolCallPropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
 			InvokeUI(() =>
 			{
-				switch (e.PropertyName)
+				if (e.PropertyName is nameof(ToolCall.Status))
 				{
-					case nameof(ToolCall.Status): Status = ToolCall.Status; break;
-					case nameof(ToolCall.StatusIcon): StatusIcon = ToolCall.StatusIcon; break;
-					case nameof(ToolCall.StatusTitle): StatusTitle = ToolCall.StatusTitle; break;
-					case nameof(ToolCall.ExpectedBehaviour): ExpectedBehaviour = ToolCall.ExpectedBehaviour; break;
-					case nameof(ToolCall.Progress): Progress = ToolCall.Progress; break;
-					case nameof(ToolCall.MinProgress): MinProgress = ToolCall.MinProgress; break;
-					case nameof(ToolCall.MaxProgress): MaxProgress = ToolCall.MaxProgress; break;
-					case nameof(ToolCall.UserConfirmationSource): RaisePropertyChanged(nameof(UserAsked)); break;
-					case nameof(ToolCall.SynchronizationWait): RaisePropertyChanged(nameof(CanSkipSynchronizationWait)); break;
-				}
-
-				if (e.PropertyName is nameof(ToolCall.Status) or nameof(ToolCall.CancellationTokenSource))
-				{
-					RaisePropertyChanged(nameof(CanCancel));
+					// Cards start folded; a running or pending decision keeps the body open until the call ends.
+					IsCollapsed = ToolCall.Status is ToolStatus.Pending or ToolStatus.Success
+						or ToolStatus.Cancelled or ToolStatus.ExecutionInterrupted;
+					RefreshConsent();
 					RefreshRestartAvailability();
 				}
+				else if (e.PropertyName is nameof(ToolCall.UserConfirmationSource))
+				{
+					// The bar is built once the channel exists, so it sees the advisor session already.
+					RefreshConsent();
+				}
+				else if (e.PropertyName is nameof(ToolCall.CancellationTokenSource))
+				{
+					RefreshRestartAvailability();
+				}
+
+				foreach (var name in _projectedProperties)
+					RaisePropertyChanged(name);
 			});
+		}
+
+		/// <summary>
+		/// Creates the consent footer when the call starts waiting and drops it when the decision is made.
+		/// </summary>
+		private void RefreshConsent()
+		{
+			if (Status is ToolStatus.WaitingForApproval && ToolCall.ExecutionContext is not null)
+			{
+				Consent ??= new ToolConsentViewModel(ToolCall, AdvisorCountdown);
+				return;
+			}
+
+			Consent?.Dispose();
+			Consent = null;
 		}
 
 		/// <summary>
@@ -347,6 +412,21 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		/// property of the call: a restart needs the tool, and the tool lives in the chat's set.
 		/// </summary>
 		private void RefreshRestartAvailability() => CanRestart = ToolCallService.CanRestart(ToolCall);
+
+		/// <summary>
+		/// Resolves the addon icon of the tool behind the call, once per card: the call itself only carries the
+		/// icon the tool sets for its own current state.
+		/// </summary>
+		private VisualIconKind? ResolveToolIcon()
+		{
+			if (!_toolIconResolved)
+			{
+				_toolIcon = ToolCallService.GetToolIcon(ToolCall);
+				_toolIconResolved = true;
+			}
+
+			return _toolIcon;
+		}
 
 		/// <summary>
 		/// Releases this call from the synchronization queue: it runs at once without claiming any key. The
@@ -366,6 +446,24 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		{
 			ToolCallService.Cancel(ToolCall);
 			RaisePropertyChanged(nameof(CanCancel));
+		}
+
+		/// <summary>
+		/// Copies the arguments of the call as the model wrote them.
+		/// </summary>
+		private void CopyArguments()
+		{
+			if (HasArguments)
+				_ = App.MainTopLevel.Clipboard?.SetTextAsync(ToolCall.Arguments);
+		}
+
+		/// <summary>
+		/// Copies the result of the call.
+		/// </summary>
+		private void CopyResult()
+		{
+			if (HasResult)
+				_ = App.MainTopLevel.Clipboard?.SetTextAsync(ToolCall.ResultContent);
 		}
 
 		/// <summary>
@@ -390,6 +488,10 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 
 				_flyout?.Dispose();
 				_flyout = null;
+				Consent?.Dispose();
+				Consent = null;
+				AdvisorCountdown.Dispose();
+				AdvisorStrip.Dispose();
 				AdditionalData.Dispose();
 			}
 		}

@@ -82,12 +82,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// <summary>
 		/// The tool handles no decision itself.
 		/// </summary>
-		public ToolPolicyDecision HandledDecisions => ToolPolicyDecision.None;
+		public ToolPolicyDecision InitializedDecisions => ToolPolicyDecision.None;
 
 		/// <summary>
 		/// No approval-helper configuration.
 		/// </summary>
-		public ApprovalHelperConfig? ApprovalHelper => null;
+		public ToolAdvisorConfig? Advisor => null;
 
 		/// <summary>
 		/// The executor that writes the "tool not found" error into the call.
@@ -117,7 +117,12 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// <summary>
 		/// No approval provider.
 		/// </summary>
-		public IToolApprovalProvider? Approval => null;
+		public IToolApprovalInitializer? Approval => null;
+
+		/// <summary>
+		/// A missing tool rebuilds nothing.
+		/// </summary>
+		public IToolArgumentsRecomputer? Recomputer => null;
 
 		/// <summary>
 		/// No factory: the dispatcher already built the context with this descriptor.

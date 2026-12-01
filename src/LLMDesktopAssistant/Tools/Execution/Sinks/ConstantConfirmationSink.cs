@@ -21,7 +21,14 @@ namespace LLMDesktopAssistant.Tools.Execution.Sinks
 			new(ToolApprovalResult.DeniedOnce("Confirmation is unavailable for this invocation."));
 
 		/// <inheritdoc/>
-		public Task<ToolApprovalResult> RequestAsync(IToolExecutionContext ctx, CancellationToken ct)
+		public Task<ToolApprovalResult> RequestAsync(
+			IToolExecutionContext ctx, ToolApprovalContext? approval, CancellationToken ct)
 			=> Task.FromResult(result);
+
+		/// <inheritdoc/>
+		public bool IsPending(IToolExecutionContext ctx) => false;
+
+		/// <inheritdoc/>
+		public bool TryResolve(IToolExecutionContext ctx, ToolApprovalResult result) => false;
 	}
 }
