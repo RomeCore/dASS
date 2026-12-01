@@ -711,15 +711,21 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Delete);
 				context.SharedContext = new DeleteFileContext { FullPath = fullPath, AddonKind = addonKind };
 
-				context.Call.ExpectedBehaviour = context.DeclaredBehaviour
-					.With(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
-					.With(AddonKindToolBehaviourConverter.Convert(addonKind));
-
 				if (File.Exists(fullPath))
+				{
+					context.Call.ExpectedBehaviour = context.DeclaredBehaviour
+						.With(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
+						.With(AddonKindToolBehaviourConverter.Convert(addonKind));
 					context.Call.SetStatusTitle(title);
+				}
 				else
+				{
+					// Nothing will be deleted, so the call performs no behaviour at all,
+					// but we still need to mark attempt to go outside workdir.
+					context.Call.ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None;
 					context.Call.SetStatus(MaterialIconKind.FileQuestion,
 						Locale.Format("tool.status.fs-delete_file.missing", title));
+				}
 
 				return null;
 			}
