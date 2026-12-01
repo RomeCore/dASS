@@ -719,7 +719,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					context.Call.SetStatusTitle(title);
 				else
 					context.Call.SetStatus(MaterialIconKind.FileQuestion,
-						LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.missing", title));
+						Locale.Format("tool.status.fs-delete_file.missing", title));
 
 				return null;
 			}
@@ -744,7 +744,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				if (!File.Exists(fullPath))
 				{
 					context.Call.SetStatus(MaterialIconKind.FileQuestion,
-						LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.missing", title));
+						Locale.Format("tool.status.fs-delete_file.missing", title));
 					context.Call.SetResult($"File not found: {path}");
 					return ToolExecutionResult.Failed;
 				}

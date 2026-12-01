@@ -126,7 +126,7 @@ A flag the code does not mention survives. A recomputer built from `ToolBehaviou
 
 The card icon comes from the descriptor, so do not repeat it in every status: set the icon only when the state means something (`FileQuestion` for a missing file), and use `SetStatusTitle` otherwise.
 
-Localized strings follow the existing shape: `tool.name.<tool>`, `tool.description.<tool>`, `tool.category.<category>` and `tool.status.<tool>.<key>` in `src/LLMDesktopAssistant/Localization/Resources/{iv,ru-RU}/tools.loc` (the file's namespace is `tool`, so the key there is `status.<tool>.<key>`). Read them with `Locale.GetKey` for the descriptor and `LocalizationManager.LocalizeStatic` / `LocalizeStaticFormat` for a status.
+Localized strings follow the existing shape: `tool.name.<tool>`, `tool.description.<tool>`, `tool.category.<category>` and `tool.status.<tool>.<key>` in `src/LLMDesktopAssistant/Localization/Resources/{iv,ru-RU}/tools.loc` (the file's namespace is `tool`, so the key there is `status.<tool>.<key>`). Read them with `Locale.GetKey(key) -> LocaleKeyBase` for the descriptor and `Locale.Get(key) -> string` / `Locale.Format(format, args...) -> string` for a status.
 
 ## Status markup
 
