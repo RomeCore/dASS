@@ -62,7 +62,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static ToolArgumentsDescriptor DescribeArguments(object? target, MethodInfo method,
 			Action<string, JsonObject>? modifySchema = null)
 		{
-			var binder = new Binder(target, method, Capability.Main, null);
+			var binder = new Binder(target, method, ToolMethodCapability.Main, null);
 			return binder.DescribeArguments(modifySchema);
 		}
 
@@ -81,7 +81,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		/// <returns>The main executor.</returns>
 		public static IToolMainExecutor BindMain(object? target, MethodInfo method)
 		{
-			var binder = new Binder(target, method, Capability.Main, null);
+			var binder = new Binder(target, method, ToolMethodCapability.Main, null);
 			return new DelegateMainExecutor(async (args, ctx, ct) =>
 			{
 				var value = binder.Invoke(args, ctx, ct, null);
@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static IToolPreviewExecutor BindPreview(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
-			var binder = new Binder(target, method, Capability.Preview, mainArguments);
+			var binder = new Binder(target, method, ToolMethodCapability.Preview, mainArguments);
 			return new PreviewAdapter(async (args, ctx, ct) =>
 			{
 				var value = binder.Invoke(args, ctx, ct, null);
@@ -117,7 +117,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static IToolStreamingAnalyzer BindStreaming(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
-			var binder = new Binder(target, method, Capability.Streaming, mainArguments);
+			var binder = new Binder(target, method, ToolMethodCapability.Streaming, mainArguments);
 			return new StreamingAdapter((args, ctx) =>
 			{
 				try
@@ -144,7 +144,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static IToolSpecifierAnalyzer BindSpecifier(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
-			var binder = new Binder(target, method, Capability.Specifier, mainArguments);
+			var binder = new Binder(target, method, ToolMethodCapability.Specifier, mainArguments);
 			return new SpecifierAdapter((specifier, args, ctx) =>
 			{
 				var value = binder.Invoke(args, ctx, default, specifier);
@@ -168,7 +168,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static IToolSynchronizationAnalyzer BindSyncAnalyzer(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
-			var binder = new Binder(target, method, Capability.Sync, mainArguments);
+			var binder = new Binder(target, method, ToolMethodCapability.Sync, mainArguments);
 			return new SyncAdapter((args, ctx) =>
 			{
 				var value = binder.Invoke(args, ctx, default, null);
@@ -192,7 +192,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static IToolApprovalInitializer BindApproval(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
-			var binder = new Binder(target, method, Capability.Approval, mainArguments);
+			var binder = new Binder(target, method, ToolMethodCapability.Approval, mainArguments);
 			return new ApprovalAdapter(async (args, ctx, ct) =>
 			{
 				var value = binder.Invoke(args, ctx, ct, null);
@@ -222,6 +222,9 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 
 				case ToolResult result:
 					return MapToolResult(result, ctx);
+
+				case Task<object> task:
+					return await MapMain(await task, ctx);
 
 				case Task<string> task:
 					ctx.Call.ResultContent = await task;
@@ -299,21 +302,6 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 			_ => throw new ArgumentException($"Unsupported streaming return type: {value.GetType()}.")
 		};
 
-		/// <summary>
-		/// The capability whose parameter slots and return shape the binder validates.
-		/// </summary>
-		[Flags]
-		private enum Capability
-		{
-			Main = 1 << 0,
-			Preview = 1 << 1,
-			Streaming = 1 << 2,
-			Specifier = 1 << 3,
-			Sync = 1 << 4,
-			Approval = 1 << 5,
-			Recomputer = 1 << 6
-		}
-
 		private sealed class PreviewAdapter(
 			Func<JsonNode?, IToolExecutionContext, CancellationToken, Task<PreviewToolExecutionResult>> preview)
 			: IToolPreviewExecutor
@@ -332,7 +320,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 		public static IToolArgumentsRecomputer BindRecomputer(object? target, MethodInfo method,
 			ToolArgumentsDescriptor? mainArguments = null)
 		{
-			var binder = new Binder(target, method, Capability.Recomputer, mainArguments);
+			var binder = new Binder(target, method, ToolMethodCapability.Recomputer, mainArguments);
 			return new RecomputerAdapter(async (args, ctx, ct) =>
 			{
 				if (binder.Invoke(args, ctx, ct, null) is Task task)
@@ -387,7 +375,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 			private readonly object? _target;
 			private readonly MethodInfo _method;
 			private readonly ParameterInfo[] _parameters;
-			private readonly Capability _capability;
+			private readonly ToolMethodCapability _capability;
 			private readonly bool _requireArguments;
 
 			private int _contextIndex = -1;
@@ -396,10 +384,11 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 			private int _sharedContextIndex = -1;
 			private int _cancellationTokenIndex = -1;
 			private int _specifierIndex = -1;
+			private int _capabilityIndex = -1;
 			private readonly Dictionary<int, Type> _injections = [];
 			private readonly Dictionary<JsonMemberAccessor, int> _arguments = [];
 
-			public Binder(object? target, MethodInfo method, Capability capability,
+			public Binder(object? target, MethodInfo method, ToolMethodCapability capability,
 				ToolArgumentsDescriptor? mainArguments)
 			{
 				ArgumentNullException.ThrowIfNull(method);
@@ -410,7 +399,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 				_method = method;
 				_capability = capability;
 				_parameters = method.GetParameters();
-				_requireArguments = capability != Capability.Streaming;
+				_requireArguments = capability != ToolMethodCapability.Streaming;
 				ValidateReturnType(method.ReturnType);
 
 				for (var index = 0; index < _parameters.Length; index++)
@@ -436,7 +425,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 					}
 					else if (parameter.ParameterType == typeof(CancellationToken))
 					{
-						if (capability is Capability.Streaming or Capability.Specifier or Capability.Sync)
+						if (capability is ToolMethodCapability.Streaming or ToolMethodCapability.Specifier or ToolMethodCapability.Sync)
 							throw new ArgumentException(
 								$"A {capability} capability is synchronous and cannot take a CancellationToken.",
 								nameof(method));
@@ -445,10 +434,17 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 					}
 					else if (parameter.ParameterType == typeof(Specifier))
 					{
-						if (capability != Capability.Specifier)
+						if (capability != ToolMethodCapability.Specifier)
 							throw new ArgumentException(
 								$"{nameof(Specifier)} is only allowed in a specifier analyzer.", nameof(method));
 						RequireOnce(ref _specifierIndex, index, $"{nameof(Specifier)} can only be specified once.");
+					}
+					else if (parameter.ParameterType == typeof(ToolMethodCapability))
+					{
+						// The capability is passed, not validated: a method that declares it can serve several
+						// slots and branch on which one invoked it.
+						RequireOnce(ref _capabilityIndex, index,
+							$"{nameof(ToolMethodCapability)} can only be specified once.");
 					}
 					else if (parameter.IsDefined(typeof(InjectAttribute)))
 					{
@@ -566,6 +562,8 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 						inParams[_cancellationTokenIndex] = ct;
 					if (_specifierIndex != -1)
 						inParams[_specifierIndex] = specifier;
+					if (_capabilityIndex != -1)
+						inParams[_capabilityIndex] = _capability;
 				}
 				catch (Exception ex)
 				{
@@ -589,10 +587,16 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 
 			private void ValidateReturnType(Type returnType)
 			{
+				// A delegate that serves several capabilities cannot declare their different result types:
+				// 'object' is accepted everywhere and unwrapped by the capability's own mapping.
+				if (returnType == typeof(object))
+					return;
+
 				var allowed = _capability switch
 				{
-					Capability.Main => returnType == typeof(ToolExecutionResult) ||
+					ToolMethodCapability.Main => returnType == typeof(ToolExecutionResult) ||
 						returnType == typeof(Task<ToolExecutionResult>) ||
+						returnType == typeof(Task<object>) ||
 						returnType == typeof(ToolResult) ||
 						returnType == typeof(Task<ToolResult>) ||
 						returnType == typeof(string) ||
@@ -600,27 +604,28 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 						returnType == typeof(void) ||
 						returnType == typeof(Task),
 
-					Capability.Preview => returnType == typeof(PreviewToolExecutionResult) ||
+					ToolMethodCapability.Preview => returnType == typeof(PreviewToolExecutionResult) ||
 						returnType == typeof(Task<PreviewToolExecutionResult>) ||
 						returnType == typeof(void) ||
 						returnType == typeof(Task),
 
-					Capability.Streaming => returnType == typeof(StreamingToolAnalysisResult) ||
+					ToolMethodCapability.Streaming => returnType == typeof(StreamingToolAnalysisResult) ||
 						returnType == typeof(void),
 
-					Capability.Specifier => returnType == typeof(SpecifierMatchResult) ||
+					ToolMethodCapability.Specifier => returnType == typeof(SpecifierMatchResult) ||
 						returnType == typeof(void),
 
-					Capability.Sync => returnType == typeof(IReadOnlyList<ToolSyncKey>) ||
+					ToolMethodCapability.Sync => returnType == typeof(IReadOnlyList<ToolSyncKey>) ||
 						returnType == typeof(IEnumerable<ToolSyncKey>) ||
 						returnType == typeof(ToolSyncKey[]) ||
 						returnType == typeof(ImmutableList<ToolSyncKey>) ||
 						returnType == typeof(void),
 
-					Capability.Approval => returnType == typeof(ToolApprovalContext) ||
+					ToolMethodCapability.Approval => returnType == typeof(ToolApprovalContext) ||
 						returnType == typeof(Task<ToolApprovalContext>),
 
-					Capability.Recomputer => returnType == typeof(void) || returnType == typeof(Task),
+					ToolMethodCapability.Recomputer => returnType == typeof(void) || returnType == typeof(Task) ||
+						returnType == typeof(Task<object>),
 
 					_ => false
 				};
