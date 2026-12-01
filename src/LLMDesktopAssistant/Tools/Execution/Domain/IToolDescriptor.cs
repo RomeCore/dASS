@@ -37,6 +37,11 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		ToolSource Source { get; }
 
 		/// <summary>
+		/// The icon of the tool, if any. Used to set the initial status icon of the tool call.
+		/// </summary>
+		VisualIconKind? Icon => null;
+
+		/// <summary>
 		/// The arguments of the tool: the single description of what the tool accepts, which the
 		/// model-facing schema, the slash-command format and the specifier dialect all read.
 		/// </summary>

@@ -22,7 +22,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 			call.ExpectedBehaviour = null;
 			call.ResultContent = null;
 			call.Status = ToolStatus.None;
-			call.StatusIcon = null;
+			call.StatusIcon = ctx.Descriptor.Icon;
 			call.StatusTitle = null;
 			call.StructuredResult = null;
 			call.UseMarkdown = false;
