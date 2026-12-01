@@ -7,6 +7,9 @@ description: Write or amend a dASS scriptable tool - the .lua / .alua / .py / .s
 
 A scriptable tool is a single file in a `tools/` folder of an addon source. Its frontmatter is a **contract with the model**: `description` is what the model reads to decide whether to call it, `argument-schema` is what it may pass, `behaviours` is what the approval policy gates. The body is the implementation.
 
+> [!NOTE]
+> A tool written in C# as a `ToolModule` is not this. That is `native-tool-authoring`.
+
 The contract is the part that breaks silently. A body change that leaves the description alone turns a working tool into a lying one, and nothing raises. Every run of this skill ends with the frontmatter and the body telling the same story.
 
 ## Steps
