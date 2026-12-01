@@ -156,13 +156,36 @@ namespace LLMDesktopAssistant.Tools
 		}
 
 		/// <summary>
-		/// Gets or sets the default expected behaviour of the tool.
+		/// The behaviour used when no capability computed one for an invocation.
 		/// </summary>
 		public ToolBehaviour DefaultExpectedBehaviour
 		{
 			get => field;
-			set => SetProperty(ref field, value);
+			set
+			{
+				if (!SetProperty(ref field, value))
+					return;
+
+				// The envelope is the default until the tool declares its own; a narrower envelope would
+				// leave the card with nothing to toggle for the flags it omits.
+				if (PossibleBehaviour == ToolBehaviour.None)
+					PossibleBehaviour = value;
+			}
 		}
+
+		/// <summary>
+		/// The envelope of behaviours the tool may exhibit at all: the set the addon card offers to
+		/// auto-approve or disallow.
+		/// </summary>
+		/// <remarks>
+		/// This is not the value the gate uses - that is <see cref="DefaultExpectedBehaviour"/> or what a
+		/// recomputer computes. A tool that declares only the default gets it as the envelope.
+		/// </remarks>
+		public ToolBehaviour PossibleBehaviour
+		{
+			get => field;
+			set => SetProperty(ref field, value);
+		} = ToolBehaviour.None;
 
 		/// <summary>
 		/// Which decisions the tool's approval initializer runs for.
