@@ -1,19 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="200"
-			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:script="using:LLMDesktopAssistant.LLM.MVVM.Additional.Script"
-			 x:Class="LLMDesktopAssistant.LLM.MVVM.Additional.Script.ScriptPreviewView"
-			 x:DataType="script:ScriptPreviewAdditionalData">
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="200"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
+						 xmlns:script="using:LLMDesktopAssistant.LLM.MVVM.Additional.Script"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Additional.Script.ScriptPreviewView"
+						 x:DataType="script:ScriptPreviewAdditionalData">
 
 	<Border Background="{DynamicResource PanelBackground}"
-			BorderBrush="{DynamicResource BorderSubtle}"
-			BorderThickness="1"
-			CornerRadius="{DynamicResource RadiusM}"
-			ClipToBounds="True">
+					BorderBrush="{DynamicResource BorderSubtle}"
+					BorderThickness="1"
+					CornerRadius="{DynamicResource RadiusM}"
+					ClipToBounds="True">
 
 		<Grid ColumnDefinitions="3,*,Auto">
 
@@ -26,37 +27,33 @@
 					<Grid ColumnDefinitions="Auto,*">
 
 						<TextBlock Grid.Column="0"
-								   Text="{Binding Prompt}"
-								   IsVisible="{Binding HasPrompt}"
-								   Foreground="{DynamicResource TextTertiary}"
-								   FontFamily="Consolas, 'Courier New', monospace"
-								   FontSize="{DynamicResource FontSizeS}"
-								   Margin="0,0,4,0"/>
-
-						<ScrollViewer Grid.Column="1"
-									  HorizontalScrollBarVisibility="Auto"
-									  VerticalScrollBarVisibility="Disabled">
-							<TextBlock x:Name="CodeTextBlock"
-									   TextWrapping="NoWrap"
-									   FontFamily="Consolas, 'Courier New', monospace"
-									   FontSize="{DynamicResource FontSizeS}"/>
-						</ScrollViewer>
+											 Text="{Binding Prompt}"
+											 IsVisible="{Binding HasPrompt}"
+											 Foreground="{DynamicResource TextTertiary}"
+											 FontFamily="Consolas, 'Courier New', monospace"
+											 FontSize="{DynamicResource FontSizeS}"
+											 Margin="0,0,4,0"/>
+						
+						<TextBlock x:Name="CodeTextBlock"
+											 TextWrapping="Wrap"
+											 FontFamily="Consolas, 'Courier New', monospace"
+											 FontSize="{DynamicResource FontSizeS}"/>
 
 					</Grid>
 
 					<TextBlock Text="{Binding FooterText}"
-							   IsVisible="{Binding HasFooter}"
-							   FontSize="{DynamicResource FontSizeXs}"
-							   Foreground="{DynamicResource TextTertiary}"/>
+										 IsVisible="{Binding HasFooter}"
+										 FontSize="{DynamicResource FontSizeXs}"
+										 Foreground="{DynamicResource TextTertiary}"/>
 
 				</StackPanel>
 			</Border>
 
 			<Button Grid.Column="2" Classes="icon mini"
-					Margin="0,4,4,0"
-					VerticalAlignment="Top"
-					Click="CopyClick"
-					ToolTip.Tip="{loc:Loc common.copy}">
+							Margin="0,4,4,0"
+							VerticalAlignment="Top"
+							Click="CopyClick"
+							ToolTip.Tip="{loc:Loc common.copy}">
 				<ico:VisualIcon Kind="ContentCopy"/>
 			</Button>
 
