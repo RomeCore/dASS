@@ -23,7 +23,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  m - multiline (^ and $ match line boundaries)
 			  s - singleline (. matches newline)
 			  x - ignore pattern whitespace
-			  c - (replace only) replace only the first occurrence
+			  b - disable backtracking
+			  o - sets the one-second timeout
+			  f - (replace only) replace only the first occurrence
 
 			FUNCTIONS:
 
@@ -45,16 +47,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  Result fields:
 			    - value: string - The matched text
 			    - start: number - Start position (1-based)
-			    - end: number - End position (1-based, inclusive)
+			    - stop: number - End position (1-based, inclusive)
 			    - length: number - Match length
 			    - groups: table - Group captures. Numeric keys (1..n) and named keys.
 			      Each group: { value (string or nil), start, end, length }
 				- group_names: array of strings - Named group names
-
-			  NOTE: `end` is a Lua reserved word, so that field MUST be accessed with
-			  brackets: `m["end"]` - writing `m.end` is a syntax error.
-			  Same applies to group tables: `m.groups[1]["end"]`.
-
 
 			--- regex.matches(pattern, text, [flags])
 			  Returns all non-overlapping matches.
@@ -62,7 +59,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    - pattern: string - Regular expression
 			    - text: string - Text to search
 			    - flags: string (optional) - Regex flags
-			  Returns: array of match tables (same as regex.match result) - NOT an array of strings!
+			  Returns: array of match tables (same as regex.match result)
 			Iterate as: for _, m in ipairs(regex.matches(...)) do print(m.value) end
 
 			--- regex.replace(pattern, replacement, text, [flags])
@@ -71,7 +68,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    - pattern: string - Regular expression
 			    - replacement: string - Replacement (supports $1, ${name}, $&, $`, $', $_)
 			    - text: string - Input text
-			    - flags: string (optional) - Regex flags, plus "c" for count=1
+			    - flags: string (optional) - Regex flags, plus "f" for count=1
 			  Returns: string
 
 			--- regex.split(pattern, text, [flags])
@@ -99,9 +96,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  local m = regex.match("(\\w+)@(\\w+)", "user@example.com")
 			  print(m.groups[1].value) -- "user"
 
-			  -- Position info: 'end' is a reserved word -> use brackets!
+			  -- Position info
 			  local m2 = regex.match("\\d+", "abc123def")
-			  print(m2.value, m2.start, m2["end"], m2.length) -- 123  4  6  3
+			  print(m2.value, m2.start, m2.stop, m2.length) -- 123  4  6  3
 
 			  -- All matches
 			  for _, w in ipairs(regex.matches("\\w+", "Hello World")) do
@@ -140,10 +137,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args[1] is not LuaString textVal)
 				throw new LuaRuntimeException("regex.test(): second argument must be a string (text).");
 
-			var flags = ParseFlags(args, 2);
+			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags);
+				var regex = new Regex(patternVal.Value, flags, timeout);
 				return new LuaTuple(LuaBoolean.FromBoolean(regex.IsMatch(textVal.Value)));
 			}
 			catch (ArgumentException ex)
@@ -162,10 +159,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args[1] is not LuaString textVal)
 				throw new LuaRuntimeException("regex.match(): second argument must be a string (text).");
 
-			var flags = ParseFlags(args, 2);
+			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags);
+				var regex = new Regex(patternVal.Value, flags, timeout);
 				var match = regex.Match(textVal.Value);
 				if (!match.Success)
 					return new LuaTuple(LuaNil.Instance);
@@ -188,10 +185,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args[1] is not LuaString textVal)
 				throw new LuaRuntimeException("regex.matches(): second argument must be a string (text).");
 
-			var flags = ParseFlags(args, 2);
+			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags);
+				var regex = new Regex(patternVal.Value, flags, timeout);
 				var matches = regex.Matches(textVal.Value);
 
 				var resultArray = new LuaTable();
@@ -219,11 +216,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args[2] is not LuaString textVal)
 				throw new LuaRuntimeException("regex.replace(): third argument must be a string (text).");
 
-			var (regexOptions, countOne) = ParseReplaceFlags(args, 3);
+			var (regexOptions, timeout, countOne) = ParseFlags(args, 3);
 
 			try
 			{
-				var regex = new Regex(patternVal.Value, regexOptions);
+				var regex = new Regex(patternVal.Value, regexOptions, timeout);
 
 				string result;
 				if (countOne)
@@ -249,10 +246,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args[1] is not LuaString textVal)
 				throw new LuaRuntimeException("regex.split(): second argument must be a string (text).");
 
-			var flags = ParseFlags(args, 2);
+			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags);
+				var regex = new Regex(patternVal.Value, flags, timeout);
 				var parts = regex.Split(textVal.Value);
 
 				var resultArray = new LuaTable();
@@ -286,33 +283,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static RegexOptions ParseFlags(LuaValue[] args, int flagsIndex)
+		private static (RegexOptions Options, TimeSpan Timeout, bool CountOne) ParseFlags(LuaValue[] args, int flagsIndex)
 		{
 			var options = RegexOptions.None;
-
-			if (args.Length > flagsIndex && args[flagsIndex] is LuaString flagsStr)
-			{
-				foreach (char c in flagsStr.Value)
-				{
-					switch (c)
-					{
-						case 'i': options |= RegexOptions.IgnoreCase; break;
-						case 'm': options |= RegexOptions.Multiline; break;
-						case 's': options |= RegexOptions.Singleline; break;
-						case 'x': options |= RegexOptions.IgnorePatternWhitespace; break;
-						case 'c': break;
-						default:
-							throw new LuaRuntimeException($"Unknown regex flag: '{c}'. Supported: i, m, s, x, c");
-					}
-				}
-			}
-
-			return options;
-		}
-
-		private static (RegexOptions Options, bool CountOne) ParseReplaceFlags(LuaValue[] args, int flagsIndex)
-		{
-			var options = RegexOptions.None;
+			var timeout = Regex.InfiniteMatchTimeout;
 			bool countOne = false;
 
 			if (args.Length > flagsIndex && args[flagsIndex] is LuaString flagsStr)
@@ -325,14 +299,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 						case 'm': options |= RegexOptions.Multiline; break;
 						case 's': options |= RegexOptions.Singleline; break;
 						case 'x': options |= RegexOptions.IgnorePatternWhitespace; break;
-						case 'c': countOne = true; break;
+						case 'b': options |= RegexOptions.NonBacktracking; break;
+						case 'o': timeout = TimeSpan.FromSeconds(1); break;
+						case 'f': countOne = true; break;
 						default:
-							throw new LuaRuntimeException($"Unknown regex flag: '{c}'. Supported: i, m, s, x, c");
+							throw new LuaRuntimeException($"Unknown regex flag: '{c}'. Supported: i, m, s, x, b, o, f");
 					}
 				}
 			}
 
-			return (options, countOne);
+			return (options, timeout, countOne);
 		}
 
 		private static LuaTable MatchToTable(Regex regex, Match match)
@@ -341,7 +317,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			t["value"] = new LuaString(match.Value);
 			t["start"] = new LuaNumber(match.Index + 1);
-			t["end"] = new LuaNumber(match.Index + match.Length);
+			t["stop"] = new LuaNumber(match.Index + match.Length);
 			t["length"] = new LuaNumber(match.Length);
 
 			// Group names list
@@ -376,7 +352,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				{
 					groupTable["value"] = LuaNil.Instance;
 					groupTable["start"] = LuaNil.Instance;
-					groupTable["end"] = LuaNil.Instance;
+					groupTable["stop"] = LuaNil.Instance;
 					groupTable["length"] = new LuaNumber(0);
 				}
 
