@@ -150,7 +150,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			var parsed = LuaAttachmentDataOptions.Parse(options, call);
 			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
-			var item = parsed.Apply(payload, isChatHost: false, call);
+			var item = parsed.Apply(payload, LuaAttachmentHostKind.Message, call);
 
 			// Re-appending a payload under its own key would replace and dispose the live object itself.
 			if (LuaAttachmentDataOptions.IsAlreadyAttached(Message.Message, item))

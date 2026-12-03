@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using Material.Icons;
@@ -101,10 +102,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  own place, while the payload itself is shared.
 			  Parameters:
 				- handle: uicontrol or terminal - the attachable handle
-				- options: table (optional) - 'visible' and 'temporary' (booleans) and
+				- options: table (optional) - 'visible' and 'temporary' (booleans),
 				  'replacement_key' (a string; re-appending the same handle under the same key
-				  changes nothing). 'surface' is refused here, because the rail exists on the
-				  chat only
+				  changes nothing), and 'surface = "header"' to place the payload in the tool
+				  card's header strip instead of the body. The rail, tab and overlay surfaces
+				  exist on the chat only
 			  Returns: nil
 			  No-op if not in a tool execution context.
 
@@ -367,7 +369,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var handle = args.Length > 0 ? Unwrap(args[0]) : null;
 			var options = LuaAttachmentDataOptions.Parse(args.Length > 1 ? args[1] : null, call);
 			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
-			var item = options.Apply(payload, isChatHost: false, call);
+			var hostKind = result.Host is ToolCall
+				? LuaAttachmentHostKind.ChatToolCall
+				: LuaAttachmentHostKind.HeadlessToolCall;
+			var item = options.Apply(payload, hostKind, call);
 
 			// Re-appending a payload under its own key would replace and dispose the live object itself.
 			if (!LuaAttachmentDataOptions.IsAlreadyAttached(result.Host, item))

@@ -2,6 +2,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.LLM.MVVM.Additional.Chat;
+using LLMDesktopAssistant.LLM.MVVM.Additional.Tool;
 using LLMDesktopAssistant.Utils.Attachments;
 
 namespace LLMDesktopAssistant.Scripting.Lua
@@ -30,6 +31,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// The surface that puts the payload into a tab of the chat header, shown under it.
 		/// </summary>
 		public const string TabSurface = "tab";
+
+		/// <summary>
+		/// The surface that puts the payload into the tool call's header strip.
+		/// </summary>
+		public const string HeaderSurface = "header";
 
 		private static readonly string[] _allowedKeys =
 		[
@@ -123,11 +129,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			bool isRail = string.Equals(surface, RailSurface, StringComparison.Ordinal);
 			bool isOverlay = string.Equals(surface, OverlaySurface, StringComparison.Ordinal);
 			bool isTab = string.Equals(surface, TabSurface, StringComparison.Ordinal);
+			bool isHeader = string.Equals(surface, HeaderSurface, StringComparison.Ordinal);
 
-			if (surface is not null && !isRail && !isOverlay && !isTab)
+			if (surface is not null && !isRail && !isOverlay && !isTab && !isHeader)
 				throw new LuaRuntimeException(
 					$"{call}: options.surface '{surface}' is unknown. " +
-					$"Supported: \"{RailSurface}\", \"{OverlaySurface}\", \"{TabSurface}\".");
+					$"Supported: \"{RailSurface}\", \"{OverlaySurface}\", \"{TabSurface}\", \"{HeaderSurface}\".");
 
 			var horizontal = table.Get("horizontal");
 			var vertical = table.Get("vertical");
@@ -198,11 +205,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Applies the payload-level flags and, when a surface was asked for, wraps the payload for that surface.
 		/// </summary>
 		/// <param name="payload">The payload the handle resolved to.</param>
-		/// <param name="isChatHost">Whether the host is the chat itself, the only host surfaces exist on.</param>
+		/// <param name="hostKind">The host the payload is being appended to.</param>
 		/// <param name="call">The Lua call being executed, for the error message.</param>
 		/// <returns>The object to hand to the host.</returns>
 		/// <exception cref="LuaRuntimeException">The surface is unavailable on this host, or the payload is already placed.</exception>
-		public AdditionalChatData Apply(AdditionalChatData payload, bool isChatHost, string call)
+		public AdditionalChatData Apply(AdditionalChatData payload, LuaAttachmentHostKind hostKind, string call)
 		{
 			// A placed item would have to be searched for recursively and has no use: one payload, one surface.
 			if (payload is AdditionalChatDataItemBase)
@@ -221,7 +228,23 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (Surface is null)
 				return payload;
 
-			if (!isChatHost)
+			if (string.Equals(Surface, HeaderSurface, StringComparison.Ordinal))
+			{
+				if (hostKind is LuaAttachmentHostKind.HeadlessToolCall)
+					return payload;
+
+				if (hostKind is not LuaAttachmentHostKind.ChatToolCall)
+					throw new LuaRuntimeException(
+						$"{call}: '{HeaderSurface}' is a tool-call surface - append it to dass.tool.result.");
+
+				return new AdditionalChatDataToolHeaderItem
+				{
+					Content = payload,
+					IsTemporary = payload.IsTemporary
+				};
+			}
+
+			if (hostKind is not LuaAttachmentHostKind.Chat)
 				throw new LuaRuntimeException(
 					$"{call}: '{Surface}' is a chat surface - append it to dass.chat.");
 

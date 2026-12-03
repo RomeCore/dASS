@@ -306,7 +306,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var handle = args.Length > 0 ? Unwrap(args[0]) : null;
 			var options = LuaAttachmentDataOptions.Parse(args.Length > 1 ? args[1] : null, call);
 			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
-			var item = options.Apply(payload, isChatHost: true, call);
+			var item = options.Apply(payload, LuaAttachmentHostKind.Chat, call);
 
 			// Re-appending a payload under its own key would replace and dispose the live object itself.
 			if (!LuaAttachmentDataOptions.IsAlreadyAttached(_chat, item))
