@@ -20,15 +20,23 @@ namespace LLMDesktopAssistant.Utils.Patterns
 
 		/// <summary>
 		/// The names a walk skips by default: version control, IDE state, caches and build output.
-		/// '<c>.*</c>' covers every hidden entry, which is why there is no separate "show hidden"
-		/// switch anywhere.
 		/// </summary>
 		/// <remarks>
+		/// <para>
+		/// The list is explicit instead of a single '<c>.*</c>': a hidden directory is skipped only
+		/// when it is known to be noise, so '<c>.agents</c>' or '<c>.github</c>' are still walked.
+		/// </para>
+		/// <para>
 		/// Compiled with <see cref="GlobCase.PlatformDefault"/>, like every other scanning pattern,
-		/// so on Windows 'Bin' is skipped as readily as 'bin'.
+		/// so on Windows 'Bin' is skipped as readily as 'bin'. Build output names a source tree really
+		/// uses ('<c>build</c>', '<c>dist</c>', '<c>target</c>') are deliberately absent.
+		/// </para>
 		/// </remarks>
 		public static GlobTextSet DefaultIgnore { get; } = ParseNames([
-			".*", "node_modules", "__pycache__", "bin", "obj", "TestResults",
+			".git", ".svn", ".hg", ".vs", ".vscode", ".idea", ".fleet",
+			".gradle", ".terraform", ".angular", ".next", ".nuxt", ".turbo", ".parcel-cache", ".svelte-kit",
+			".cache", ".venv", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".ipynb_checkpoints",
+			"node_modules", "bower_components", "__pycache__", "bin", "obj", "TestResults", "coverage",
 		], GlobCase.PlatformDefault);
 
 		/// <summary>
