@@ -16,8 +16,6 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private readonly IChatSettingsService _chatSettings;
 		private readonly AddonManagerInvalidationHook _addonHook;
 
-		public event Action? OnStateChanged;
-
 		public LuaScriptsetStateWatcher(IAddonSetCollector<LuaScriptInfo> scriptSetCollector,
 			IChatSettingsService chatSettings, AddonManagerInvalidationHook addonHook)
 		{
