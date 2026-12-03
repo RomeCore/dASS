@@ -6,6 +6,8 @@
 						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Messages"
 						 xmlns:settings="using:LLMDesktopAssistant.LLM.MVVM.Settings"
 						 xmlns:txt="using:LLMDesktopAssistant.Controls.Text"
+						 xmlns:add="using:LLMDesktopAssistant.LLM.MVVM.Additional"
+						 xmlns:addtool="using:LLMDesktopAssistant.LLM.MVVM.Additional.Tool"
 						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
 						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
@@ -169,7 +171,7 @@
 
 							<!-- Collapse the body: there is a chevron only when the tool attached one -->
 							<Button Classes="icon mini"
-											IsVisible="{Binding ToolCall.AdditionalData.Any}"
+											IsVisible="{Binding AdditionalData.HasBody}"
 											Command="{Binding ToggleCollapseCommand}"
 											ToolTip.Tip="{loc:Loc tool.call.action.expand}">
 								<Panel>
@@ -193,16 +195,50 @@
 						</StackPanel>
 					</Grid>
 
+					<!-- The header strip: payloads the tool placed in the header, always visible, no chrome of its own -->
+					<ItemsControl ItemsSource="{Binding AdditionalData.Header}"
+									  IsVisible="{Binding AdditionalData.HasHeader}"
+									  Margin="12,0,12,8">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Orientation="Vertical" Spacing="{DynamicResource SpacingS}"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="addtool:AdditionalChatDataToolHeaderItem">
+								<ContentControl Content="{Binding Content}"
+												IsVisible="{Binding IsEffectivelyVisible}"/>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+
 					<!-- The body is exactly what the tool attached, separated by a hairline -->
-					<ContentControl Content="{Binding AdditionalData}"
-													IsVisible="{Binding !IsCollapsed}"
-													BorderBrush="{DynamicResource BorderSubtle}"
-													BorderThickness="0,1,0,0"/>
+					<Border IsVisible="{Binding AdditionalData.HasBody}"
+							BorderBrush="{DynamicResource BorderSubtle}"
+							BorderThickness="0,1,0,0">
+						<ItemsControl ItemsSource="{Binding AdditionalData.Body}"
+									  IsVisible="{Binding !IsCollapsed}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Orientation="Vertical"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="add:AdditionalChatData">
+									<ContentControl Content="{Binding}"
+													IsVisible="{Binding IsVisible}"/>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</Border>
 
 					<local:ToolAdvisorStrip DataContext="{Binding AdvisorStrip}"/>
 
 					<!-- The behaviours that caused the question outlive the decision -->
 					<local:ToolCauseChips Trigger="{Binding ToolCall.PolicyTriggerBehaviour}"/>
+
+					<!-- Part chips: a compact summary, always visible, no removal outside the input panel -->
+					<ContentControl Content="{Binding AdditionalData.Parts}"/>
 
 					<Panel IsVisible="{Binding HasConsent}">
 						<local:ToolConsentBar DataContext="{Binding Consent}"/>

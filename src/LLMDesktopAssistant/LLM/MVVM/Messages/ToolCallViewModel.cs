@@ -45,7 +45,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		/// <summary>
 		/// The additional data of the tool call (chips + everything else). Always created.
 		/// </summary>
-		public AdditionalChatDataCollectionViewModel AdditionalData { get; }
+		public ToolCallAdditionalDataViewModel AdditionalData { get; }
 
 		private MessageAlignment _alignment = MessageAlignment.Left;
 		/// <summary>
@@ -311,7 +311,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			ToolTitle = toolCall.Title ?? new ConstLocaleKey(toolCall.ToolName);
 			ToolCallId = toolCall.ToolCallId;
 
-			AdditionalData = new AdditionalChatDataCollectionViewModel(toolCall.AdditionalData);
+			AdditionalData = new ToolCallAdditionalDataViewModel(toolCall.AdditionalData);
 
 			AdvisorCountdown = new AdvisorCountdown(toolCall);
 			AdvisorStrip = new ToolAdvisorStripViewModel(toolCall, AdvisorCountdown);
