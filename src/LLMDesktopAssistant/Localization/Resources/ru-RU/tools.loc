@@ -409,6 +409,10 @@ status.random-coin_flip.tails: Решка
 status.random-dice.rolled: Брошено
 status.random-shuffle_list.shuffled: Перемешан список из {0} элементов
 status.script.lines: {0} строк
+status.script.captioned: {0} ({1} строк)
+status.script.running: Выполняю скрипт
+script.preview.more: … ещё {0} строк
+script.preview.truncated: …
 status.sync.all_files: все файлы
 status.sync.waiting: Ожидание {0}
 status.time-wait.completed: Завершено ({0})

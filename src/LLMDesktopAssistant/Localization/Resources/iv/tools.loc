@@ -371,6 +371,10 @@ status.random-coin_flip.tails: Tails
 status.random-dice.rolled: Rolled
 status.random-shuffle_list.shuffled: Shuffled list of {0} items
 status.script.lines: {0} lines
+status.script.captioned: {0} ({1} lines)
+status.script.running: Running script
+script.preview.more: … {0} more lines
+script.preview.truncated: …
 status.sync.all_files: all files
 status.sync.waiting: Waiting for {0}
 status.time-wait.completed: Completed ({0})

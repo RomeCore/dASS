@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using LLMDesktopAssistant.Addons.Management;
 using LLMDesktopAssistant.Desktop.Execution;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
 using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Tools.Specifiers;
 using LLMDesktopAssistant.Utils;
@@ -32,15 +34,16 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = ExecuteBash,
-				StreamingAnalyzer = ExecuteBashStreaming,
-				PreviewExecutor = ExecuteBashPreview,
+				StreamingAnalyzer = AnalyzeBash,
+				Recomputer = AnalyzeBash,
 				SpecifierAnalyzer = AnalyzeBashSpecifier,
 				// A shell may touch any file, and what it will do is unknowable: it excludes every other
 				// file claim for the duration of the call.
 				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
 				ChatAvailablePredicate = (tool, svc) => GetBashInterpreter(svc).Found,
+				Icon = MaterialIconKind.Console,
 				Name = "shell-bash",
-				Description = $"Executes UNIX BASH command or script from the current working directory. Examples: `git status`, `python script.py`",
+				Description = "Executes UNIX BASH code from the current working directory, or a *.sh file by path. Examples: `git status`, `./build.sh`",
 				NameKey = Locale.GetKey("tool.name.shell-bash"),
 				DescriptionKey = Locale.GetKey("tool.description.shell-bash"),
 				CategoryKey = Locale.GetKey("tool.category.scripting"),
@@ -50,13 +53,14 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = ExecuteBatch,
-				StreamingAnalyzer = ExecuteBatchStreaming,
-				PreviewExecutor = ExecuteBatchPreview,
+				StreamingAnalyzer = AnalyzeBatch,
+				Recomputer = AnalyzeBatch,
 				SpecifierAnalyzer = AnalyzeBatchSpecifier,
 				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
 				ChatAvailablePredicate = (tool, svc) => GetBatchInterpreter(svc).Found,
+				Icon = MaterialIconKind.Console,
 				Name = "shell-batch",
-				Description = $"Executes WINDOWS BATCH command or script from the current working directory. Examples: `git status`, `python script.py`",
+				Description = "Executes WINDOWS BATCH code from the current working directory, or a *.bat or *.cmd file by path.",
 				NameKey = Locale.GetKey("tool.name.shell-batch"),
 				DescriptionKey = Locale.GetKey("tool.description.shell-batch"),
 				CategoryKey = Locale.GetKey("tool.category.scripting"),
@@ -66,27 +70,20 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = ExecutePowerShell,
-				StreamingAnalyzer = ExecutePowerShellStreaming,
-				PreviewExecutor = ExecutePowerShellPreview,
+				StreamingAnalyzer = AnalyzePowerShell,
+				Recomputer = AnalyzePowerShell,
 				SpecifierAnalyzer = AnalyzePowerShellSpecifier,
 				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
 				ChatAvailablePredicate = (tool, svc) => GetPowerShellInterpreter(svc).Found,
+				Icon = MaterialIconKind.Powershell,
 				Name = "shell-powershell",
-				Description = $"Executes WINDOWS POWERSHELL command or script from the current working directory. Examples: `git status`, `python script.py`",
+				Description = "Executes WINDOWS POWERSHELL code from the current working directory, or a *.ps1 file by path.",
 				NameKey = Locale.GetKey("tool.name.shell-powershell"),
 				DescriptionKey = Locale.GetKey("tool.description.shell-powershell"),
 				CategoryKey = Locale.GetKey("tool.category.scripting"),
 				DefaultExpectedBehaviour = ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected | ToolBehaviour.RunTerminal,
 			});
 		}
-
-		// Previously, main arguments were called 'bash', 'batch', 'powershell' instead of 'command'.
-		// If arguments are named corresponding to their languages, the arguments syntax highlighting will work,
-		// but LLM will hallicunate wrong argument names ('command', for example), so it is renamed now
-		// and syntax highlighting will not work.
-
-		// Streaming analyzers leave blocks unclosed, so incremental rendering will work
-		const int TruncationLength = 500;
 
 		private static ExecutableResolution GetBashInterpreter(IServiceProvider services)
 		{
@@ -110,32 +107,51 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			return locator.Resolve(configured);
 		}
 
-		private StreamingToolAnalysisResult ExecuteBashStreaming(IToolExecutionContext ctx, string? command)
-		{
-			ctx.Call.SetStatus(MaterialIconKind.Console, $"""
-				```bash
-				{command.TruncateEnd(TruncationLength)}
-				""");
-			return (command?.Length ?? 0) > TruncationLength ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
-		}
+		private static object? AnalyzeBash(ToolMethodCapability capability, IToolExecutionContext context,
+			string? command = null, string? callTitle = null, bool? runTerminal = null)
+			=> AnalyzeShell(capability, context, command, callTitle, runTerminal, "bash", ".sh");
 
-		private PreviewToolExecutionResult ExecuteBashPreview(bool runTerminal)
+		private static object? AnalyzeBatch(ToolMethodCapability capability, IToolExecutionContext context,
+			string? command = null, string? callTitle = null, bool? runTerminal = null)
+			=> AnalyzeShell(capability, context, command, callTitle, runTerminal, "batch", ".bat", ".cmd");
+
+		private static object? AnalyzePowerShell(ToolMethodCapability capability, IToolExecutionContext context,
+			string? command = null, string? callTitle = null, bool? runTerminal = null)
+			=> AnalyzeShell(capability, context, command, callTitle, runTerminal, "powershell", ".ps1");
+
+		private static object? AnalyzeShell(ToolMethodCapability capability, IToolExecutionContext context,
+			string? command, string? callTitle, bool? runTerminal, string language, params string[] extensions)
 		{
-			return new PreviewToolExecutionResult
-			{
-				ExpectedBehaviour = ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected |
-					(runTerminal ? ToolBehaviour.RunTerminal : 0)
-			};
+			var streaming = capability == ToolMethodCapability.Streaming;
+
+			var truncated = ScriptPreview.Update(context, command,
+				ScriptPreview.LanguageFor(command, language, extensions),
+				ScriptPreview.PromptFor(command, extensions),
+				streaming);
+
+			context.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, command, streaming));
+
+			if (streaming)
+				return truncated ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
+
+			context.Call.ExpectedBehaviour = context.DeclaredBehaviour
+				.Without(ToolBehaviour.RunTerminal)
+				.With(runTerminal is true ? ToolBehaviour.RunTerminal : ToolBehaviour.None);
+
+			return null;
 		}
 
 		private Task<ToolExecutionResult> ExecuteBash(
 			IToolExecutionContext context,
-			[Description("The bash command to run.")]
+			[Description(ToolArgumentDescriptions.CallTitle)] string callTitle,
+			[Description("The bash code to run, or a path to a *.sh file.")]
 			[MainArgument] string command,
 			[Description("Whether to run the output in an embedded terminal emulator. Use `true` for long-running scripts.")] bool runTerminal,
 			[Description("Whether to wait for the script to finish before returning. Use false for fire-and-forget scripts.")] bool wait = true,
 			CancellationToken cancellationToken = default)
 		{
+			context.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, command, streaming: false));
+
 			var interpreter = GetBashInterpreter(context.Services);
 			if (!interpreter.Found)
 			{
@@ -144,6 +160,8 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			}
 
 			var workDir = _wdAccess.GetWorkingDirectory();
+			var isPath = ScriptPreview.IsPath(command, ".sh");
+			var fullPath = isPath ? _wdAccess.AccessPath(command, DirectoryAccessMode.Execute) : null;
 
 			return Run(new TerminalToolRunParameters
 			{
@@ -153,38 +171,23 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 					ProcessName = "Bash",
 					RunInTerminal = runTerminal,
 					FileName = interpreter.Path!,
-					Arguments = ["-c", command],
+					Arguments = isPath ? ImmutableList.Create(fullPath!) : ImmutableList.Create("-c", command),
 					WorkingDirectory = workDir
 				}
 			}, context, cancellationToken);
 		}
 
-		private StreamingToolAnalysisResult ExecuteBatchStreaming(IToolExecutionContext ctx, string? command)
-		{
-			ctx.Call.SetStatus(MaterialIconKind.Console, $"""
-				```batch
-				{command.TruncateEnd(TruncationLength)}
-				""");
-			return (command?.Length ?? 0) > TruncationLength ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
-		}
-
-		private PreviewToolExecutionResult ExecuteBatchPreview(bool runTerminal)
-		{
-			return new PreviewToolExecutionResult
-			{
-				ExpectedBehaviour = ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected |
-					(runTerminal ? ToolBehaviour.RunTerminal : 0)
-			};
-		}
-
 		private Task<ToolExecutionResult> ExecuteBatch(
 			IToolExecutionContext context,
-			[Description("The batch command to run.")]
+			[Description(ToolArgumentDescriptions.CallTitle)] string callTitle,
+			[Description("The batch code to run, or a path to a *.bat or *.cmd file.")]
 			[MainArgument] string command,
 			[Description("Whether to run the output in an embedded terminal emulator. Use `true` for long-running scripts.")] bool runTerminal,
 			[Description("Whether to wait for the script to finish before returning. Use false for fire-and-forget scripts.")] bool wait = true,
 			CancellationToken cancellationToken = default)
 		{
+			context.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, command, streaming: false));
+
 			var interpreter = GetBatchInterpreter(context.Services);
 			if (!interpreter.Found)
 			{
@@ -193,6 +196,9 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			}
 
 			var workDir = _wdAccess.GetWorkingDirectory();
+			var isPath = ScriptPreview.IsPath(command, ".bat", ".cmd");
+			var fullPath = isPath ? _wdAccess.AccessPath(command, DirectoryAccessMode.Execute) : null;
+			var target = isPath ? fullPath! : command;
 
 			return Run(new TerminalToolRunParameters
 			{
@@ -202,41 +208,23 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 					ProcessName = "Batch",
 					RunInTerminal = runTerminal,
 					FileName = interpreter.Path!,
-					Arguments = ["/c", $"\"{command}\""],
+					Arguments = ImmutableList.Create("/c", $"\"{target}\""),
 					VerbatimArguments = true,
 					WorkingDirectory = workDir
 				}
 			}, context, cancellationToken);
 		}
 
-		private StreamingToolAnalysisResult ExecutePowerShellStreaming(IToolExecutionContext ctx, string? command)
-		{
-			ctx.Call.SetStatus(MaterialIconKind.Powershell, $"""
-				```powershell
-				{command.TruncateEnd(TruncationLength)}
-				""");
-			return (command?.Length ?? 0) > TruncationLength ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
-		}
-
-		private PreviewToolExecutionResult ExecutePowerShellPreview(bool runTerminal)
-		{
-			return new PreviewToolExecutionResult
-			{
-				ExpectedBehaviour = ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected |
-					(runTerminal ? ToolBehaviour.RunTerminal : 0)
-			};
-		}
-
 		private Task<ToolExecutionResult> ExecutePowerShell(
 			IToolExecutionContext context,
-			[Description("The powershell command to run.")]
+			[Description(ToolArgumentDescriptions.CallTitle)] string callTitle,
+			[Description("The powershell code to run, or a path to a *.ps1 file.")]
 			[MainArgument] string command,
 			[Description("Whether to run the output in an embedded terminal emulator. Use `true` for long-running scripts.")] bool runTerminal,
 			[Description("Whether to wait for the script to finish before returning. Use false for fire-and-forget scripts.")] bool wait = true,
 			CancellationToken cancellationToken = default)
 		{
-			var configured = context.Services.GetService<IChatSettingsService>()?.Settings.Environment
-				.GetEffectiveAdditionalSettings().OfType<PowerShellEnvironmentConfiguration>().FirstOrDefault()?.ExecutablePath;
+			context.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, command, streaming: false));
 
 			var interpreter = GetPowerShellInterpreter(context.Services);
 			if (!interpreter.Found)
@@ -246,6 +234,8 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			}
 
 			var workDir = _wdAccess.GetWorkingDirectory();
+			var isPath = ScriptPreview.IsPath(command, ".ps1");
+			var fullPath = isPath ? _wdAccess.AccessPath(command, DirectoryAccessMode.Execute) : null;
 
 			return Run(new TerminalToolRunParameters
 			{
@@ -255,7 +245,7 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 					ProcessName = "PowerShell",
 					RunInTerminal = runTerminal,
 					FileName = interpreter.Path!,
-					Arguments = ["-Command", command],
+					Arguments = isPath ? ImmutableList.Create("-File", fullPath!) : ImmutableList.Create("-Command", command),
 					WorkingDirectory = workDir
 				}
 			}, context, cancellationToken);
@@ -264,31 +254,31 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 		private SpecifierMatchResult AnalyzeBashSpecifier(
 			Specifier specifier,
 			string command,
-			bool runTerminal = false,
-			bool wait = true)
+			bool? runTerminal = null,
+			bool? wait = null)
 		{
 			return SpecifierMatcher.Match(specifier,
-				ShellTargets(ShellCommandSplitter.Split(command), runTerminal, wait));
+				ShellTargets(ShellCommandSplitter.Split(command), runTerminal is true, wait is not false));
 		}
 
 		private SpecifierMatchResult AnalyzeBatchSpecifier(
 			Specifier specifier,
 			string command,
-			bool runTerminal = false,
-			bool wait = true)
+			bool? runTerminal = null,
+			bool? wait = null)
 		{
 			return SpecifierMatcher.Match(specifier, ShellTargets(
-				ShellCommandSplitter.Split(command, singleAmpersandIsSeparator: true), runTerminal, wait));
+				ShellCommandSplitter.Split(command, singleAmpersandIsSeparator: true), runTerminal is true, wait is not false));
 		}
 
 		private SpecifierMatchResult AnalyzePowerShellSpecifier(
 			Specifier specifier,
 			string command,
-			bool runTerminal = false,
-			bool wait = true)
+			bool? runTerminal = null,
+			bool? wait = null)
 		{
 			return SpecifierMatcher.Match(specifier,
-				ShellTargets(ShellCommandSplitter.Split(command), runTerminal, wait));
+				ShellTargets(ShellCommandSplitter.Split(command), runTerminal is true, wait is not false));
 		}
 
 		/// <summary>
