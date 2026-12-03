@@ -8,14 +8,19 @@ namespace LLMDesktopAssistant.MVVM
 	/// </summary>
 	public class ViewModelBase : NotifyPropertyChanged
 	{
-		protected static void InvokeUI(Action action, CancellationToken cancellationToken = default)
+		protected static void InvokeUI(Action action, DispatcherPriority? priority = null, CancellationToken cancellationToken = default)
 		{
-			UIDispatcher.Invoke(action, DispatcherPriority.Default, cancellationToken);
+			UIDispatcher.Invoke(action, priority, cancellationToken);
 		}
 
-		protected static UIDispatcherOperation InvokeUIAsync(Action action, CancellationToken cancellationToken = default)
+		protected static void PostUI(Action action, DispatcherPriority? priority = null)
 		{
-			return UIDispatcher.InvokeAsync(action, DispatcherPriority.Default, cancellationToken);
+			UIDispatcher.Post(action, priority);
+		}
+
+		protected static UIDispatcherOperation InvokeUIAsync(Action action, DispatcherPriority? priority = null, CancellationToken cancellationToken = default)
+		{
+			return UIDispatcher.InvokeAsync(action, priority, cancellationToken);
 		}
 	}
 }
