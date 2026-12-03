@@ -117,7 +117,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			[MainArgument] [PathArgument(File = true, Directory = true)] string path,
 			[Description("The .NET regex pattern to search for, or a literal string when 'fixedStrings' is true.")]
 			string pattern,
-			[Description("A glob selecting the files inside 'path', relative to it. Default '**/*' searches every file recursively; '*.cs' stays in one directory.")]
+			[Description("A glob selecting the files inside 'path', relative to it. Default '**/*' searches every file recursively; '*.cs' stays in one directory; '**/*.cs' searches every .cs file recursively.")]
 			string include = defaultInclude,
 			[Description("Path globs, relative to 'path', whose files are skipped, e.g. '**/Generated/**'.")]
 			string[]? exclude = null,
