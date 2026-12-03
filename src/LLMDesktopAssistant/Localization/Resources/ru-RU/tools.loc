@@ -117,7 +117,7 @@ description.fs-delete_file: Удаляет указанный файл из ра
 description.fs-edit: Находит в файле фрагмент текста или регулярное выражение, а затем заменяет, вставляет или удаляет найденное содержимое.
 description.fs-get_file_info: Возвращает сведения о файле: имя, тип, размер, даты создания и изменения, атрибуты.
 description.fs-glob: Ищет файлы и папки, соответствующие заданному шаблону-глобу, в указанном каталоге.
-description.fs-grep: Ищет в файлах строки, соответствующие регулярному выражению.
+description.fs-grep: Ищет в содержимом файлов строки, соответствующие регулярному выражению.
 description.fs-move_directory: Перемещает папку и всё её содержимое в новое место.
 description.fs-open_file: Открывает файл в программе, назначенной для него по умолчанию.
 description.fs-open_in_explorer: Открывает файл или папку в системном проводнике, выделяя файл, если он существует.
@@ -389,11 +389,13 @@ status.fs-diff.toggle_chunk: Включить/выключить этот бло
 status.fs-edit.changes_none: {0} (без изменений)
 status.fs-glob.found_count: Найдено {0}...
 status.fs-glob.results: {0} результат(ов)
-status.fs-grep.collecting_files: Собираем файлы...
-status.fs-grep.collecting_files_count: Собираем файлы... ({0} найдено)
+status.fs-grep.title: **{0}** → `{1}`
+status.fs-grep.title_include: **{0}** [`{1}`] → `{2}`
+status.fs-grep.title_path: **{0}**
+status.fs-grep.scanning: Сканируем... файлов: {0}, совпадений: {1}
 status.fs-grep.completed: Найдено {0} совпадающих файлов, совпадений: {1}
-status.fs-grep.scanning_files: Сканируем файлы...
-status.fs-grep.scanning_progress: Сканируем файлы... {0}/{1}, совпадений: {2}, файлов с совпадениями: {3}
+status.fs-grep.missing: {0} <error:не найдено>
+status.fs-grep.failed: {0} <error:ошибка>
 status.fs-read_entry.secrets: {0} (содержит секреты/ключи)
 status.fs-write_file.streaming_status: {0} ({1} строк...)
 status.math-solve.no_roots: {0} *(без корней)*

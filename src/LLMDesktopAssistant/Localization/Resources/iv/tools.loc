@@ -117,7 +117,7 @@ description.fs-delete_file: Deletes a specified file from the working directory.
 description.fs-edit: Finds a text fragment or a regular expression in a file and replaces, inserts, or deletes the matched content.
 description.fs-get_file_info: Returns file metadata: name, type, size, creation and modification dates, and attributes.
 description.fs-glob: Finds files and directories that match a glob pattern in the specified folder.
-description.fs-grep: Searches files for lines matching a regular expression pattern.
+description.fs-grep: Searches file contents for lines matching a regular expression.
 description.fs-move_directory: Moves a directory and all of its contents to a new location.
 description.fs-open_file: Opens a file with its default application on the system.
 description.fs-open_in_explorer: Opens a file or directory in the system file explorer, highlighting the file if it exists.
@@ -351,11 +351,13 @@ status.fs-diff.toggle_chunk: Toggle this change chunk
 status.fs-edit.changes_none: {0} *(no changes)*
 status.fs-glob.found_count: Found {0} item(s)...
 status.fs-glob.results: {0} result(s)
-status.fs-grep.collecting_files: Collecting files...
-status.fs-grep.collecting_files_count: Collecting files... ({0} found)
+status.fs-grep.title: **{0}** → `{1}`
+status.fs-grep.title_include: **{0}** [`{1}`] → `{2}`
+status.fs-grep.title_path: **{0}**
+status.fs-grep.scanning: Scanning... {0} files, {1} matches
 status.fs-grep.completed: Found {0} matching files, {1} matches
-status.fs-grep.scanning_files: Scanning files...
-status.fs-grep.scanning_progress: Scanning files... {0}/{1}, matches: {2}, files with matches: {3}
+status.fs-grep.missing: {0} <error:not found>
+status.fs-grep.failed: {0} <error:failed>
 status.fs-read_entry.secrets: {0} (contains secrets)
 status.fs-write_file.streaming_status: {0} ({1} lines...)
 status.math-solve.no_roots: {0} *(no roots)*
