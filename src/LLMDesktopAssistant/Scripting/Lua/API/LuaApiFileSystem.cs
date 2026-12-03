@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
@@ -208,10 +209,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			        files: boolean - include files (default true)
 			        directories: boolean - include directories (default false)
 			        ignore: table - names or single-segment patterns to skip; a matching
-			          directory is not descended into. The default set is
-			          {".*", "node_modules", "__pycache__", "bin", "obj", "TestResults"} and any
-			          table you pass replaces it - an empty table skips nothing and so includes
-			          hidden entries and build output.
+			          directory is not descended into. The default set covers version control,
+			          IDE state, caches and build output (.git, .vs, .idea, node_modules,
+			          __pycache__, bin, obj, ...) and any table you pass replaces it - an empty
+			          table skips nothing and so includes hidden entries and build output.
 			
 			  Returns: table - array of entries in file system order. Each entry:
 			    - path: string - absolute path, ready for fs.read()
@@ -222,6 +223,68 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			
 			  Errors: an invalid pattern or a 'path' that is missing or not a directory raises a
 			  runtime error. No matches is not an error and returns an empty table.
+
+			--- fs.grep(pattern, [path], [opts])
+			  Searches file contents for a regular expression.
+
+			  Parameters:
+			    - pattern: string - the .NET regex pattern, or a literal string when
+			      'fixed' is set
+			    - path: string (optional) - the starting directory, or a single file;
+			      default ".", i.e. the working directory. An absolute path is allowed.
+			    - opts: table (optional) - options:
+			        include: string - glob selecting the files inside 'path' (default "**/*";
+			          "*.cs" stays in one directory). A leading literal part of the include
+			          becomes the walk root, as in fs.glob().
+			        exclude: table - path globs relative to 'path' whose files are dropped,
+			          e.g. { "**/Generated/**" }. Unlike 'ignore', this does not save walking
+			          time: it filters after the walk.
+			        ignore: table - names or single-segment patterns of directories to skip;
+			          a matching directory is not descended into. The default set is the same
+			          as fs.glob()'s; an empty table walks everything.
+			        ignore_case: boolean - case-insensitive matching (default false)
+			        fixed: boolean - treat 'pattern' as a literal (default false)
+			        whole_word: boolean - require word boundaries (default false)
+			        only_matching: boolean - one entry per regex match instead of one per
+			          matching line (default false)
+			        before_context / after_context: number - context lines around each
+			          match (default 0)
+			        max_line_length: number - truncate each returned line, 0 for no
+			          truncation (default 2000)
+			        max_file_size: number - megabytes, larger files are skipped
+			          (default 10, 0 disables the check)
+			        limit_files: number - maximum matching files, 0 for unlimited (default 0)
+			        limit_lines_per_file: number - maximum matching lines per file,
+			          context lines excluded, 0 for unlimited (default 0)
+			        timeout: number - milliseconds after which the search is aborted,
+			          0 for none (default 0)
+
+			  Returns: two values.
+			    1. files: table - array of matched files, in walk order:
+			        path: string - absolute path
+			        relative: string - path relative to the working directory, ready for
+			          fs.read()
+			        matches: number - regex matches in the file
+			        truncated: boolean - some matching lines were cut by
+			          limit_lines_per_file
+			        lines: table - array of lines in file order:
+			            line: number - 1-based line number
+			            text: string - the line text, truncated by max_line_length
+			            is_context: boolean - true for a context line, false for a match
+			            is_truncated: boolean - the line was cut by max_line_length
+			            column: number - 1-based start of the match (matches only)
+			            match: string - the matched text (matches only)
+			    2. stats: table - counters over the whole search:
+			        files: number - files in the result
+			        matches: number - regex matches over every reported file
+			        context_lines: number - context lines in the result
+			        truncated: boolean - a limit cut the result
+			        skipped_binary: number - files that look binary
+			        skipped_large: number - files over max_file_size
+			        skipped_unreadable: number - files that could not be opened
+
+			  Errors: an invalid regex or glob, a missing 'path', or a timeout raises a
+			  runtime error. No matches is not an error and returns empty tables.
 
 			EXAMPLES:
 
@@ -291,6 +354,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["abs"] = new LuaCallbackFunction(Abs);
 			ns["replace_separators"] = new LuaCallbackFunction(ReplaceSeparators);
 			ns["glob"] = new LuaCallbackFunction(Glob);
+			ns["grep"] = new LuaCallbackFunction(Grep);
 			return null;
 		}
 
@@ -706,6 +770,234 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			{
 				throw new LuaRuntimeException(exception.Message);
 			}
+		}
+
+		private LuaTuple Grep(LuaCallingContext ctx, LuaValue[] args)
+		{
+			if (args.Length < 1)
+				throw new LuaRuntimeException("fs.grep(pattern, [path], [opts]): at least 1 argument expected.");
+
+			const string function = "fs.grep()";
+
+			var pattern = GetString(function, args, 0, "pattern");
+			var path = args.Length > 1 && args[1] is not LuaNil
+				? GetString(function, args, 1, "path")
+				: ".";
+
+			var include = "**/*";
+			string[]? exclude = null;
+			string[]? ignore = null;
+			var ignoreCase = false;
+			var fixedStrings = false;
+			var wholeWord = false;
+			var onlyMatching = false;
+			var beforeContext = 0;
+			var afterContext = 0;
+			var maxLineLength = 2000;
+			var maxFileSize = 10;
+			var limitFiles = 0;
+			var limitLinesPerFile = 0;
+			var timeout = 0;
+
+			if (args.Length > 2 && args[2] is not LuaNil)
+			{
+				if (args[2] is not LuaTable options)
+					throw new LuaRuntimeException($"{function}: third argument must be a table (options).");
+
+				include = GetOptionString(function, options, "include", include);
+				exclude = GetOptionStrings(function, options, "exclude");
+				ignore = GetOptionStrings(function, options, "ignore");
+				ignoreCase = GetOptionBoolean(function, options, "ignore_case", ignoreCase);
+				fixedStrings = GetOptionBoolean(function, options, "fixed", fixedStrings);
+				wholeWord = GetOptionBoolean(function, options, "whole_word", wholeWord);
+				onlyMatching = GetOptionBoolean(function, options, "only_matching", onlyMatching);
+				beforeContext = GetOptionInteger(function, options, "before_context", beforeContext);
+				afterContext = GetOptionInteger(function, options, "after_context", afterContext);
+				maxLineLength = GetOptionInteger(function, options, "max_line_length", maxLineLength);
+				maxFileSize = GetOptionInteger(function, options, "max_file_size", maxFileSize);
+				limitFiles = GetOptionInteger(function, options, "limit_files", limitFiles);
+				limitLinesPerFile = GetOptionInteger(function, options, "limit_lines_per_file",
+					limitLinesPerFile);
+				timeout = GetOptionInteger(function, options, "timeout", timeout);
+			}
+
+			try
+			{
+				var options = new GrepOptions
+				{
+					Pattern = pattern,
+					FixedStrings = fixedStrings,
+					WholeWord = wholeWord,
+					IgnoreCase = ignoreCase,
+					OnlyMatching = onlyMatching,
+					BeforeContext = Math.Max(0, beforeContext),
+					AfterContext = Math.Max(0, afterContext),
+					MaxLineLength = Math.Max(0, maxLineLength),
+					MaxFileSizeBytes = Math.Max(0, maxFileSize) * 1024L * 1024L,
+					LimitFiles = Math.Max(0, limitFiles),
+					LimitLinesPerFile = Math.Max(0, limitLinesPerFile),
+					Exclude = exclude is null
+						? []
+						: [.. exclude.Select(item => GlobPattern.Parse(item, GlobPathMatcher.DefaultOptions))],
+					Ignore = ignore is null
+						? GlobTextSet.DefaultIgnore
+						: GlobTextSet.ParseNames(ignore, GlobCase.PlatformDefault),
+				};
+
+				var fullPath = _fileAccess.GetFullPath(path);
+
+				if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
+					throw new LuaRuntimeException($"{function}: path does not exist: {path}");
+
+				var workingDirectory = _fileAccess.GetWorkingDirectory();
+
+				using var timeoutSource = timeout > 0
+					? new CancellationTokenSource(TimeSpan.FromMilliseconds(timeout))
+					: null;
+
+				var token = timeoutSource?.Token ?? CancellationToken.None;
+
+				var result = File.Exists(fullPath)
+					? GrepSearch.SearchFile(fullPath, workingDirectory, options, cancellationToken: token)
+					: GrepSearch.Search(
+						GlobSearch.From(include, fullPath, GlobPathMatcher.DefaultOptions),
+						options, workingDirectory, cancellationToken: token);
+
+				return new LuaTuple(BuildGrepFiles(result), BuildGrepStats(result));
+			}
+			catch (OperationCanceledException) when (timeout > 0)
+			{
+				throw new LuaRuntimeException($"{function}: timed out after {timeout} ms.");
+			}
+			catch (RegexMatchTimeoutException)
+			{
+				throw new LuaRuntimeException($"{function}: the pattern took too long to match (regex timeout).");
+			}
+			catch (GlobException exception)
+			{
+				throw new LuaRuntimeException(exception.Message);
+			}
+			catch (ArgumentException exception)
+			{
+				throw new LuaRuntimeException($"{function}: invalid pattern: {exception.Message}");
+			}
+		}
+
+		private static LuaTable BuildGrepFiles(GrepResult result)
+		{
+			var files = new LuaTable();
+			var fileIndex = 1;
+
+			foreach (var file in result.Files)
+			{
+				var lines = new LuaTable();
+				var lineIndex = 1;
+
+				foreach (var line in file.Lines)
+				{
+					var entry = new LuaTable();
+					entry["line"] = new LuaNumber(line.Number);
+					entry["text"] = new LuaString(line.Text);
+					entry["is_context"] = LuaBoolean.FromBoolean(line.IsContext);
+					entry["is_truncated"] = LuaBoolean.FromBoolean(line.IsTruncated);
+
+					if (!line.IsContext)
+					{
+						if (line.Column is { } column)
+							entry["column"] = new LuaNumber(column);
+
+						if (line.Match is { } match)
+							entry["match"] = new LuaString(match);
+					}
+
+					lines[lineIndex++] = entry;
+				}
+
+				var fileTable = new LuaTable();
+				fileTable["path"] = new LuaString(file.FullPath);
+				fileTable["relative"] = new LuaString(file.RelativePath);
+				fileTable["matches"] = new LuaNumber(file.MatchCount);
+				fileTable["truncated"] = LuaBoolean.FromBoolean(file.Truncated);
+				fileTable["lines"] = lines;
+
+				files[fileIndex++] = fileTable;
+			}
+
+			return files;
+		}
+
+		private static LuaTable BuildGrepStats(GrepResult result)
+		{
+			var stats = new LuaTable();
+			stats["files"] = new LuaNumber(result.Files.Count);
+			stats["matches"] = new LuaNumber(result.MatchCount);
+			stats["context_lines"] = new LuaNumber(result.ContextLineCount);
+			stats["truncated"] = LuaBoolean.FromBoolean(result.Truncated);
+			stats["skipped_binary"] = new LuaNumber(result.SkippedBinaryFiles);
+			stats["skipped_large"] = new LuaNumber(result.SkippedLargeFiles);
+			stats["skipped_unreadable"] = new LuaNumber(result.UnreadableFiles);
+			return stats;
+		}
+
+		private static string GetOptionString(string function, LuaTable options, string name, string fallback)
+		{
+			var value = options.Get(name);
+
+			return value switch
+			{
+				LuaNil => fallback,
+				LuaString text => text.Value,
+				_ => throw new LuaRuntimeException($"{function}: '{name}' must be a string."),
+			};
+		}
+
+		private static bool GetOptionBoolean(string function, LuaTable options, string name, bool fallback)
+		{
+			var value = options.Get(name);
+
+			return value switch
+			{
+				LuaNil => fallback,
+				LuaBoolean flag => flag.Value,
+				_ => throw new LuaRuntimeException($"{function}: '{name}' must be a boolean."),
+			};
+		}
+
+		private static int GetOptionInteger(string function, LuaTable options, string name, int fallback)
+		{
+			var value = options.Get(name);
+
+			return value switch
+			{
+				LuaNil => fallback,
+				LuaNumber number => (int)number.Value,
+				_ => throw new LuaRuntimeException($"{function}: '{name}' must be a number."),
+			};
+		}
+
+		private static string[]? GetOptionStrings(string function, LuaTable options, string name)
+		{
+			var value = options.Get(name);
+
+			if (value is LuaNil)
+				return null;
+
+			if (value is not LuaTable table)
+				throw new LuaRuntimeException($"{function}: '{name}' must be a table of strings.");
+
+			var items = new List<string>(table.Length);
+
+			for (var i = 1; i <= table.Length; i++)
+			{
+				var item = table.Get(i);
+
+				if (item is LuaString text)
+					items.Add(text.Value);
+				else if (item is not LuaNil)
+					throw new LuaRuntimeException($"{function}: '{name}' must be a table of strings.");
+			}
+
+			return [.. items];
 		}
 
 		// --- Helpers ---
