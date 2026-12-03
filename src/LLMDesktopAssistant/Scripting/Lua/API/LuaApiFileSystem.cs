@@ -102,8 +102,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    - path: string - directory path relative to working directory (default: ".")
 			  Returns: table - array of entry names (strings)
 
-			--- fs.detail(path)
-			  Returns detailed information about a file or directory.
+			--- fs.info(path)
+			  Returns brief information about a file or directory.
 			  Parameters:
 			    - path: string - path relative to working directory
 			  Returns: table or nil
@@ -112,12 +112,29 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    - path: string - absolute path
 			    - is_file: boolean
 			    - is_dir: boolean
-			    - is_binary: boolean - true when the file is binary
-				- line_count: number - number of lines (only for text files)
-			    - size: number - file size in bytes (0 for directories)
-			    - created: string - creation time (ISO format)
-			    - modified: string - last write time (ISO format)
-
+			    - size: number or nil - file size in bytes, nil for directories
+			    - created: number or nil - creation time (UNIX timestamp, UTC), nil if file or directory not exists
+			    - modified: number or nil - last write time (UNIX timestamp, UTC)
+			    - accessed: number or nil - last access time (UNIX timestamp, UTC)
+			
+			--- fs.detail(path)
+			  Returns detailed information about a file or directory.
+			  Opens a file to check if it is binary and count lines. For faster results, use fs.info().
+			  Parameters:
+			    - path: string - path relative to working directory
+			  Returns: table or nil
+			  Result fields:
+			    - name: string - file/directory name
+			    - path: string - absolute path
+			    - is_file: boolean
+			    - is_dir: boolean
+			    - is_binary: boolean or nil - true when the file is binary, nil when directory
+			    - line_count: number or nil - number of lines, nil for directories or binary files
+			    - size: number or nil - file size in bytes, nil for directories
+			    - created: number or nil - creation time (UNIX timestamp, UTC), nil if file or directory not exists
+			    - modified: number or nil - last write time (UNIX timestamp, UTC)
+			    - accessed: number or nil - last access time (UNIX timestamp, UTC)
+			
 			--- fs.size(path)
 			  Returns the size of a file in bytes.
 			  Parameters:
@@ -259,7 +276,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			        timeout: number - milliseconds after which the search is aborted,
 			          0 for none (default 0)
 
-			  Returns: two values.
+			  Returns: files, stats - tuple:
 			    1. files: table - array of matched files, in walk order:
 			        path: string - absolute path
 			        relative: string - path relative to the working directory, ready for
@@ -303,9 +320,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  end
 			  fs.write("output/data.txt", "hello world")
 
-			  -- File info
+			  -- File info, print size, line count, and modification time in ISO format, local time
 			  local info = fs.detail("README.md")
-			  print(info.size, info.modified)
+			  print(info.size, info.line_count, datetime.format(datetime.loc(datetime.from_timestamp(info.modified)), "o"))
 
 			  -- Glob every C# file under the working directory
 			  for _, e in ipairs(fs.glob("**/*.cs")) do
@@ -340,6 +357,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["is_file"] = new LuaCallbackFunction(IsFile);
 			ns["is_dir"] = new LuaCallbackFunction(IsDir);
 			ns["list"] = new LuaCallbackFunction(List);
+			ns["info"] = new LuaCallbackFunction(Info);
 			ns["detail"] = new LuaCallbackFunction(Detail);
 			ns["size"] = new LuaCallbackFunction(Size);
 			ns["copy"] = new LuaCallbackFunction(Copy);
@@ -486,11 +504,23 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return new LuaTuple(result);
 		}
 
+		private LuaTuple Info(LuaCallingContext ctx, LuaValue[] args)
+		{
+			return InfoOrDetail(ctx, args, false);
+		}
+
 		private LuaTuple Detail(LuaCallingContext ctx, LuaValue[] args)
 		{
+			return InfoOrDetail(ctx, args, true);
+		}
+
+		private LuaTuple InfoOrDetail(LuaCallingContext ctx, LuaValue[] args, bool detail)
+		{
+			string call = detail ? "fs.detail(path)" : "fs.info(path)";
+
 			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.detail(path): at least 1 argument expected.");
-			var path = GetPath("fs.detail()", args, 0);
+				throw new LuaRuntimeException($"{call}: at least 1 argument expected.");
+			var path = GetPath(call, args, 0);
 			if (path == null)
 				return new LuaTuple(LuaNil.Instance);
 
@@ -503,24 +533,33 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			try
 			{
 				var info = new FileInfo(path);
+				FileSystemInfo fsInfo = info;
 				if (info.Exists)
 				{
-					var fileMetrics = FileUtils.GetFileMetrics(path);
-					t["is_binary"] = LuaBoolean.FromBoolean(fileMetrics.IsBinary);
-					t["line_count"] = new LuaNumber(fileMetrics.LineCount ?? 0);
+					if (detail)
+					{
+						var fileMetrics = FileUtils.GetFileMetrics(path);
+						t["is_binary"] = LuaBoolean.FromBoolean(fileMetrics.IsBinary);
+						t["line_count"] = fileMetrics.LineCount is not null
+							? new LuaNumber(fileMetrics.LineCount.Value)
+							: LuaNil.Instance;
+					}
 					t["size"] = new LuaNumber(info.Length);
-					t["created"] = new LuaString(info.CreationTimeUtc.ToString("O"));
-					t["modified"] = new LuaString(info.LastWriteTimeUtc.ToString("O"));
 				}
 				else
 				{
 					var dirInfo = new DirectoryInfo(path);
+					fsInfo = dirInfo;
 					if (dirInfo.Exists)
 					{
-						t["size"] = new LuaNumber(0);
-						t["created"] = new LuaString(dirInfo.CreationTimeUtc.ToString("O"));
-						t["modified"] = new LuaString(dirInfo.LastWriteTimeUtc.ToString("O"));
+						t["size"] = LuaNil.Instance;
 					}
+				}
+				if (fsInfo.Exists)
+				{
+					t["created"] = new LuaNumber(((DateTimeOffset)fsInfo.CreationTimeUtc).ToUnixTimeSeconds());
+					t["modified"] = new LuaNumber(((DateTimeOffset)fsInfo.LastWriteTimeUtc).ToUnixTimeSeconds());
+					t["accessed"] = new LuaNumber(((DateTimeOffset)fsInfo.LastAccessTimeUtc).ToUnixTimeSeconds());
 				}
 			}
 			catch
