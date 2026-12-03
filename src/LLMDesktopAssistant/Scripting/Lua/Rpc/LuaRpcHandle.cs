@@ -4,6 +4,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Utils.Rpc;
+using ModelContextProtocol.Protocol;
 using Serilog;
 
 namespace LLMDesktopAssistant.Scripting.Lua.Rpc
@@ -175,6 +176,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			if (Interlocked.Exchange(ref _closed, 1) != 0)
 				return false;
 
+			Log.Information("Lua rpc_handle:close() called on ID {Id}", Id);
+
 			_registry.Unregister(this);
 			_lifetime.Cancel();
 
@@ -208,6 +211,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			{
 				Log.Debug(ex, "The RPC transport did not dispose cleanly.");
 			}
+
+			Log.Information("Lua rpc_handle:close() closed handle with ID {Id} successfully.", Id);
 
 			_standardError.Dispose();
 			return true;

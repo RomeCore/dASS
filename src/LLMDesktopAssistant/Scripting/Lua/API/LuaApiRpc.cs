@@ -354,15 +354,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				Environment = environment
 			};
 
-			if (Log.IsEnabled(Serilog.Events.LogEventLevel.Information))
-			{
-				Log.Information(
-					"Lua rpc.connect: {Transport} '{File}' {Arguments} in {Directory}",
-					provider.Name,
-					target,
-					commandLine ?? string.Join(' ', arguments),
-					directory);
-			}
+			Log.Information(
+				"Lua rpc.connect: {Transport} '{File}' {Arguments} in {Directory}",
+				provider.Name,
+				target,
+				commandLine ?? string.Join(' ', arguments),
+				directory);
 
 			try
 			{
@@ -374,6 +371,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					var handle = new LuaRpcHandle(transport, router, registry, standardError, framing, timeout, ctx);
 					router.Connection = handle;
 					registry.Register(handle);
+
+					Log.Information("Lua rpc.connect: successfully connected '{File}' with ID {Id}", target, handle.Id);
 
 					return new LuaTuple(LuaRpcHandle.Wrap(handle));
 				}
