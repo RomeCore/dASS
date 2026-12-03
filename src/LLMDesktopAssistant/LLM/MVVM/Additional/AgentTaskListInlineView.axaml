@@ -11,6 +11,6 @@
 
 		<ContentControl Content="{Binding TaskListViewModel}"
 										HorizontalAlignment="{Binding DataContext.Alignment.Horizontal,
-											RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type add:AdditionalChatDataCollectionView}}}"/>
+										RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type add:AdditionalChatDataCollectionView}}}"/>
 
 </UserControl>
