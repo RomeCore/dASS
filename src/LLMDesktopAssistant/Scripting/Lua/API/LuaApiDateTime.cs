@@ -37,7 +37,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  Parses a date/time string into a datetime table.
 			  Parameters:
 			    - str: string - date/time string
-			    - format: string (optional) - .NET date format string. 
+			    - format: string (optional) - .NET date format string.
 			      If omitted, ISO 8601 and common formats are auto-detected.
 			  Returns: table or nil on failure
 
@@ -76,7 +76,20 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  Parameters:
 			    - dt: table - datetime table
 			  Returns: table
-
+			
+			--- datetime.loc(dt)
+			  Converts a datetime table to local time.
+			  Parameters:
+			    - dt: table - datetime table
+			  Returns: table
+			
+			--- datetime.offset(dt, offset)
+			  Converts a datetime table to a new offset.
+			  Parameters:
+			    - dt: table - datetime table
+			    - offset: number - new offset in minutes from UTC
+			  Returns: table
+			
 			--- datetime.timestamp(dt)
 			  Returns the Unix epoch seconds from a datetime table, with the
 			  milliseconds as the fraction.
@@ -117,12 +130,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["now"] = new LuaCallbackFunction(Now);
-			ns["now_local"] = new LuaCallbackFunction(Local);
+			ns["now_local"] = new LuaCallbackFunction(NowLocal);
 			ns["parse"] = new LuaCallbackFunction(Parse);
 			ns["format"] = new LuaCallbackFunction(Format);
 			ns["diff"] = new LuaCallbackFunction(Diff);
 			ns["add"] = new LuaCallbackFunction(Add);
 			ns["utc"] = new LuaCallbackFunction(Utc);
+			ns["loc"] = new LuaCallbackFunction(Local);
+			ns["offset"] = new LuaCallbackFunction(Offset);
 			ns["timestamp"] = new LuaCallbackFunction(Timestamp);
 			ns["from_timestamp"] = new LuaCallbackFunction(FromTimestamp);
 			return null;
@@ -133,7 +148,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return new LuaTuple(DateTimeToTable(DateTime.UtcNow));
 		}
 
-		private static LuaTuple Local(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaTuple NowLocal(LuaCallingContext ctx, LuaValue[] args)
 		{
 			return new LuaTuple(DateTimeToTable(DateTime.Now));
 		}
@@ -243,6 +258,31 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				throw new LuaRuntimeException("datetime.utc(): first argument must be a datetime table.");
 
 			return new LuaTuple(DateTimeToTable(dt.ToUniversalTime()));
+		}
+
+		private static LuaTuple Local(LuaCallingContext ctx, LuaValue[] args)
+		{
+			if (args.Length < 1)
+				throw new LuaRuntimeException("datetime.loc(dt): at least 1 argument expected.");
+
+			if (TableToDateTime(args[0] as LuaTable) is not DateTimeOffset dt)
+				throw new LuaRuntimeException("datetime.loc(): first argument must be a datetime table.");
+
+			return new LuaTuple(DateTimeToTable(dt.ToLocalTime()));
+		}
+
+		private static LuaTuple Offset(LuaCallingContext ctx, LuaValue[] args)
+		{
+			if (args.Length < 2)
+				throw new LuaRuntimeException("datetime.offset(dt, offset): at least 2 arguments expected.");
+
+			if (TableToDateTime(args[0] as LuaTable) is not DateTimeOffset dt)
+				throw new LuaRuntimeException("datetime.offset(): first argument must be a datetime table.");
+
+			if (!args[1].TryToNumber(out var offset))
+				throw new LuaRuntimeException("datetime.offset(): second argument must be a number (offset in minutes).");
+
+			return new LuaTuple(DateTimeToTable(dt.ToOffset(TimeSpan.FromMinutes(offset))));
 		}
 
 		private static LuaTuple Timestamp(LuaCallingContext ctx, LuaValue[] args)
