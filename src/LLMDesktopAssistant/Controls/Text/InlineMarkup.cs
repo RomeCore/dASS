@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using LLMDesktopAssistant.Utils;
 using RCParsing;
+using RCParsing.TokenPatterns;
 
 namespace LLMDesktopAssistant.Controls.Text
 {
@@ -13,16 +14,50 @@ namespace LLMDesktopAssistant.Controls.Text
 		private static readonly Parser _parser;
 		private static readonly ImmutableDictionary<string, Color> _knownColors;
 
+		private class InlineEscapingStrategy : EscapingStrategy
+		{
+			public required HashSet<char> StopChars { get; init; }
+
+			public override bool TryEscape(string input, int position, int maxPosition,
+				out int consumedLength, out string replacement)
+			{
+				if (position + 1 >= maxPosition || input[position] != '\\')
+				{
+					consumedLength = 0;
+					replacement = string.Empty;
+					return false;
+				}
+
+				var escapedChar = input[position + 1];
+				consumedLength = 2;
+				replacement = escapedChar.ToString();
+				return true;
+			}
+
+			public override bool TryStop(string input, int position, int maxPosition, out int consumedLength)
+			{
+				if (position >= maxPosition)
+				{
+					consumedLength = 0;
+					return false;
+				}
+
+				bool result = StopChars.Contains(input[position]);
+				consumedLength = result ? 1 : 0;
+				return result;
+			}
+		}
+
 		static InlineMarkup()
 		{
 			var builder = new ParserBuilder();
 
 			builder.CreateToken("text")
-				.EscapedTextPrefix(['*', '`', '<', '>'], '\\', allowsEmpty: false)
+				.EscapedText(new InlineEscapingStrategy { StopChars = ['*', '`', '<', '>', '\\'] }, allowsEmpty: false)
 				.Transform(v => new Run(v.GetIntermediateValue<string>()));
 
 			builder.CreateToken("text_code")
-				.EscapedTextPrefix(['`'], '\\', allowsEmpty: true)
+				.EscapedText(new InlineEscapingStrategy { StopChars = ['`'] }, allowsEmpty: true)
 				.Transform(v => new Run(v.GetIntermediateValue<string>()));
 
 			builder.CreateToken("italic_safe_asterisk")
