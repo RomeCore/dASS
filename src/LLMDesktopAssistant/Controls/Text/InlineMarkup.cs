@@ -226,7 +226,7 @@ namespace LLMDesktopAssistant.Controls.Text
 			for (var i = 0; i < span.Length; i++)
 			{
 				char c = span[i];
-				if (c is '*' or '`' or '<' or '>')
+				if (c is '*' or '`' or '<' or '>' or '\\')
 					sb.Append('\\');
 				sb.Append(c);
 			}
