@@ -22,38 +22,6 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		private readonly ChatMessage _message;
 		private readonly Chat _chat;
 
-		/// <summary>
-		/// Every property the card reads. A change of the call re-raises the whole set instead of matching names
-		/// one by one, so a property added to the call cannot silently stop reaching the view.
-		/// </summary>
-		private static readonly string[] _projectedProperties =
-		[
-			nameof(Status),
-			nameof(Progress),
-			nameof(MinProgress),
-			nameof(MaxProgress),
-			nameof(HasDeterminateProgress),
-			nameof(StatusTitle),
-			nameof(ExpectedBehaviour),
-			nameof(BehaviourFlags),
-			nameof(Visual),
-			nameof(HeroIcon),
-			nameof(IsWaiting),
-			nameof(IsErrorState),
-			nameof(IsNormalCard),
-			nameof(IsChipWarning),
-			nameof(IsChipDanger),
-			nameof(IsSummaryError),
-			nameof(IsSummaryTertiary),
-			nameof(InProgress),
-			nameof(CanCancel),
-			nameof(CanSkipSynchronizationWait),
-			nameof(HasArguments),
-			nameof(HasResult),
-			nameof(HasStatusTitle),
-			nameof(HasTransientActions)
-		];
-
 		private IChatToolCallService? _toolCallService;
 
 		private VisualIconKind? _toolIcon;
@@ -387,8 +355,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 					RefreshRestartAvailability();
 				}
 
-				foreach (var name in _projectedProperties)
-					RaisePropertyChanged(name);
+				RaisePropertyChanged(null);
 			});
 		}
 
