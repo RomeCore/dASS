@@ -454,9 +454,13 @@ namespace LLMDesktopAssistant.Tools.Execution.Executors
 					{
 						var name = parameter.Name
 							?? throw new ArgumentException("The method contains a parameter without a name.", nameof(method));
+						// A capability's own default must survive: reusing the main argument's accessor would
+						// make a required main argument required here too, and a recomputer must tolerate a
+						// value a hook substitution left out.
 						var accessor = mainArguments is not null &&
 							mainArguments.TryGetClrName(name, out var shared) &&
-							shared.ClrParameterAccessor is { } sharedAccessor
+							shared.ClrParameterAccessor is { } sharedAccessor &&
+							!parameter.HasDefaultValue
 								? sharedAccessor
 								: new JsonMemberAccessor(parameter);
 
