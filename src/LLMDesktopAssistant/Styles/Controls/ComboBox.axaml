@@ -74,12 +74,12 @@
 										 IsVisible="{TemplateBinding IsEditable}" />
 
 						<ico:VisualIcon Name="DropDownGlyph"
-													Grid.Column="1"
-													Kind="ChevronDown"
-													Width="14"
-													Height="14"
-													Margin="8,0,6,0"
-													HorizontalAlignment="Center"
+														Grid.Column="1"
+														Kind="ChevronDown"
+														Width="14"
+														Height="14"
+														Margin="8,0,6,0"
+														HorizontalAlignment="Center"
 														VerticalAlignment="Center"
 														IsHitTestVisible="False"
 														Foreground="{DynamicResource TextTertiary}"

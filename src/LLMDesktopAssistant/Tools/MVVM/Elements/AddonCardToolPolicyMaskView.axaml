@@ -14,35 +14,35 @@
 	<!-- The mask toggles bring their own styles: the view stays self-contained, wherever the card is hosted. -->
 	<UserControl.Styles>
 
-		<Style Selector="ToggleButton.MaskToggle.Small">
+		<Style Selector="ToggleButton.maskToggle.small">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderThickness" Value="0"/>
 			<Setter Property="Width" Value="20"/>
 			<Setter Property="Height" Value="20"/>
 			<Setter Property="Padding" Value="0"/>
 			<Setter Property="CornerRadius" Value="4"/>
-			<Style Selector="^ > ico|VisualIcon">
+			<Style Selector="^ ico|VisualIcon">
 				<Setter Property="Width" Value="16"/>
 				<Setter Property="Height" Value="16"/>
 			</Style>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#22FFFFFF"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#5522AA44"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#55AA2244"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
@@ -61,7 +61,7 @@
 
 		<ItemsControl.ItemTemplate>
 			<DataTemplate x:DataType="ag:ToolBehaviourMaskItem">
-				<ToggleButton Classes="MaskToggle Small"
+				<ToggleButton Classes="maskToggle small"
 											IsThreeState="True"
 											IsChecked="{Binding IsChecked, Mode=TwoWay}"
 											IsEnabled="{Binding !IsNone}"
