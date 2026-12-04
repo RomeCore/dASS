@@ -1,4 +1,5 @@
 using LLMDesktopAssistant.LLM.Domain;
+using LLMDesktopAssistant.LLM.MVVM.Additional;
 
 namespace LLMDesktopAssistant.LLM.Services
 {
@@ -41,6 +42,16 @@ namespace LLMDesktopAssistant.LLM.Services
 		/// <param name="title">The title of the chat to create. Cannot be null or empty.</param>
 		/// <returns>A <see cref="ChatInfo"/> object containing details of the newly created chat.</returns>
 		ChatInfo CreateChat(string title);
+
+		/// <summary>
+		/// Writes the chat's metadata into storage without opening the chat's services.
+		/// </summary>
+		void UpdateChat(int chatId,
+			string? title = null,
+			string? topic = null,
+			string? subTopic = null,
+			bool? favorite = null,
+			bool? pinned = null);
 
 		/// <summary>
 		/// Deletes a chat with the specified ID. If no chat exists with the given ID, this method does nothing.

@@ -5,6 +5,7 @@ using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Providers;
 using Serilog;
 
@@ -56,7 +57,8 @@ namespace LLMDesktopAssistant.Agents.Memory
 			if (!agent.Memory.EnableMemory)
 				return;
 
-			var model = modelManager.TryGetModel(memoryOptions.RecordingModel);
+			var model = modelManager.TryGetModel(
+				chatSettings.Models.GetEffectiveSelection().Resolve(ModelRole.MemoryRecording));
 			if (model is null)
 				return;
 
@@ -96,10 +98,12 @@ namespace LLMDesktopAssistant.Agents.Memory
 			var task = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 			{
 				TaskName = LocalizationManager.LocalizeStatic("memory.recording.task"),
+				Source = AgentTaskLaunchSource.Internal,
+				SourceId = "memory-recording",
 				TriggeredChat = chat,
 				Model = model,
 				InitialMessages = [.. messages],
-				Tools = tools,
+				Tools = ImmutableList.CreateRange<LLMDesktopAssistant.Tools.Execution.Domain.IToolDescriptor>(tools),
 				TimeOut = TimeSpan.FromMinutes(3),
 				CompletionExpiryTime = TimeSpan.FromMinutes(3)
 			});

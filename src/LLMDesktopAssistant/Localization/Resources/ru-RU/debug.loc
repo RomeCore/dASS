@@ -27,9 +27,36 @@ highlight_textbox.reset: Сбросить пример
 highlight_textbox.spans.title: Спаны подсветки
 highlight_textbox.placeholder: Попробуй: /help text, /unknown cmd, "quotes"
 
+inline_markup.title: Инлайн-разметка
+inline_markup.hint: Правь разметку ниже - превью и дерево инлайнов показывают ровно то, что вернул InlineMarkup.Parse.
+inline_markup.source: Исходная разметка
+inline_markup.rendered: Рендер
+inline_markup.tree: Дерево инлайнов
+inline_markup.samples: Каталог
+inline_markup.samples.hint: Клик по строке загружает пример в песочницу.
+inline_markup.reset: Сбросить пример
+inline_markup.escape: Экранировать спецсимволы
+
 addon_cards.title: Карточки аддонов
 addon_cards.reset_all: Сбросить всё
-addon_cards.hint: Переключай контролы в шапке, кликай по тегам, разворачивай блоки и детали — карточка живая.
+addon_cards.hint: Переключай контролы в шапке, кликай по тегам, разворачивай блоки и детали - карточка живая.
+
+theme_gallery.title: Галерея темы
+theme_gallery.rungs: Ступени
+theme_gallery.roles: Роли
+theme_gallery.typography: Шкала шрифтов
+theme_gallery.radii: Закругления
+theme_gallery.controls: Контролы
+theme_gallery.buttons: Кнопки
+theme_gallery.toggle_buttons: Кнопки-переключатели
+theme_gallery.checks: Флажки
+theme_gallery.radios: Радиокнопки
+theme_gallery.switches: Переключатели
+theme_gallery.collections: Коллекции и навигация
+theme_gallery.surfaces: Поверхности и оверлеи
+theme_gallery.separators: Разделители
+theme_gallery.inputs: Поля ввода
+theme_gallery.ranges: Диапазоны и прокрутка
 
 dynamic_viewmodel.title: Динамические VM
 dynamic_viewmodel.load: Загрузить AXAML

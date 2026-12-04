@@ -1,23 +1,30 @@
 using LLMDesktopAssistant.Agents.Tasks;
-using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Utils;
-using LLTSharp;
-using RCLargeLanguageModels.Messages.Attachments;
 
 namespace LLMDesktopAssistant.LLM.Domain
 {
 	/// <summary>
 	/// Represents a base class for chat messages.
 	/// </summary>
-	public abstract class ChatMessage : ChatObjectBase
+	public abstract class ChatMessage : ChatObjectBase, IToolCallHost
 	{
+		/// <summary>
+		/// Gets or sets the sender name of the message. This is displayed in UI and for agents as fallback.
+		/// </summary>
+		public string Sender
+		{
+			get;
+			set => SetProperty(ref field, value);
+		} = string.Empty;
+
 		/// <summary>
 		/// Gets or sets the content of the message.
 		/// </summary>
 		public string Content
 		{
-			get => field;
+			get;
 			set => SetProperty(ref field, value);
 		} = string.Empty;
 
@@ -38,7 +45,7 @@ namespace LLMDesktopAssistant.LLM.Domain
 
 		/// <summary>
 		/// Gets or sets a value indicating whether the message is disabled for every agent: it stays in the
-		/// transcript and in the UI but is never shown to an agent — not even to its own sender. Defaults to
+		/// transcript and in the UI but is never shown to an agent - not even to its own sender. Defaults to
 		/// <see langword="false"/>.
 		/// </summary>
 		public bool IsDisabledForAgents
@@ -56,6 +63,8 @@ namespace LLMDesktopAssistant.LLM.Domain
 			get => field ??= [];
 			set => (field ??= []).Reset(value);
 		}
+
+		IReadOnlyList<IToolCall> IToolCallHost.ToolCalls => ToolCalls;
 
 		/// <summary>
 		/// Gets the collection of agent tasks associated with this message.

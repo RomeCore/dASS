@@ -1,8 +1,15 @@
 using System.Collections.Concurrent;
+using System.Text;
 using LLMDesktopAssistant.Addons.Parsers.Frontmatter;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Scripting;
+using LLMDesktopAssistant.StructuredValues;
+using LLMDesktopAssistant.StructuredValues.Const;
 using LLMDesktopAssistant.StructuredValues.Converters;
+using LLMDesktopAssistant.StructuredValues.Parameterization;
+using LLMDesktopAssistant.Utils;
 using RCParsing;
+using RCParsing.Building;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
 
@@ -26,6 +33,13 @@ namespace LLMDesktopAssistant.Addons.Parsers
 			public required string FrontmatterEnd { get; init; }
 
 			/// <summary>
+			/// The optional EXACT prefix of every frontmatter line.
+			/// This prefix is often used to strip the comment prefix in languages that not supports block comments
+			/// (like 'REM ' in Windows Batch or '// ' in C-like languages).
+			/// </summary>
+			public string? FrontmatterLinePrefix { get; init; }
+
+			/// <summary>
 			/// Whether the parser requires frontmatter to be present in the file.
 			/// </summary>
 			public bool RequiresFrontmatter { get; init; }
@@ -44,13 +58,17 @@ namespace LLMDesktopAssistant.Addons.Parsers
 			{
 				return other != null
 					&& FrontmatterStart == other.FrontmatterStart && FrontmatterEnd == other.FrontmatterEnd
+					&& FrontmatterLinePrefix == other.FrontmatterLinePrefix
 					&& RequiresFrontmatter == other.RequiresFrontmatter
 					&& UseMarkdownFallback == other.UseMarkdownFallback;
 			}
 
 			public override int GetHashCode()
 			{
-				return HashCode.Combine(FrontmatterStart, FrontmatterEnd, RequiresFrontmatter, UseMarkdownFallback);
+				// The cache is keyed by the descriptor, so a field that changes the parse (the line prefix) must be here,
+				// or two kinds whose markers differ only by prefix would share a compiled parser.
+				return HashCode.Combine(FrontmatterStart, FrontmatterEnd, FrontmatterLinePrefix, RequiresFrontmatter,
+					UseMarkdownFallback);
 			}
 		}
 
@@ -98,25 +116,47 @@ namespace LLMDesktopAssistant.Addons.Parsers
 
 			var ruleBuilder = builder.CreateMainRule();
 
+			RuleBuilder AddFrontmatterRule(RuleBuilder builder, string start, string end, string? prefix = null)
+			{
+				if (string.IsNullOrEmpty(prefix))
+					return builder
+						.Literal(start).Newline()
+						.TextUntil(end).Label("frontmatter")
+						.Literal(end)
+						.Transform(v => v["frontmatter"].Text);
+				else
+					return builder
+						.Literal(prefix + start).Newline()
+						.TextUntil(prefix + end).Label("frontmatter")
+						.Literal(prefix + end)
+						.Transform(v =>
+						{
+							var frontmatter = v["frontmatter"].Span.TrimEnd().ToString();
+							var lines = frontmatter.Split(new string[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
+							var sb = new StringBuilder();
+							foreach (var line in lines)
+							{
+								if (!line.StartsWith(prefix))
+									throw new SemanticException(v, $"Invalid frontmatter line. Expected line to start with prefix '{prefix}' but got '{line}'.");
+								sb.AppendLine(line[prefix.Length..]);
+							}
+							while (sb.Length > 0 && char.IsWhiteSpace(sb[^1]))
+								sb.Length--;
+							return sb.ToString();
+						});
+			}
+
 			if (descriptor.RequiresFrontmatter)
 			{
 				ruleBuilder
-					.Repeat(b => b
-						.Literal(descriptor.FrontmatterStart)
-						.TextUntil(descriptor.FrontmatterEnd).Label("frontmatter")
-						.Literal(descriptor.FrontmatterEnd)
-						.Transform(v => v["frontmatter"].Text),
+					.Repeat(b => AddFrontmatterRule(b, descriptor.FrontmatterStart, descriptor.FrontmatterEnd, descriptor.FrontmatterLinePrefix),
 					1, 1).Label("frontmatter")
 					.TransformLast(v => v[0].Value);
 			}
 			else
 			{
 				ruleBuilder
-					.Optional(b => b
-						.Literal(descriptor.FrontmatterStart)
-						.TextUntil(descriptor.FrontmatterEnd).Label("frontmatter")
-						.Literal(descriptor.FrontmatterEnd)
-						.Transform(v => v["frontmatter"].Text)
+					.Optional(b => AddFrontmatterRule(b, descriptor.FrontmatterStart, descriptor.FrontmatterEnd, descriptor.FrontmatterLinePrefix)
 					).Label("frontmatter");
 			}
 
@@ -410,6 +450,26 @@ namespace LLMDesktopAssistant.Addons.Parsers
 		where TAddon : AddonChangedBase<TAddon, TChange>, new()
 		where TChange : AddonChangeBase
 	{
+		private readonly IParameterSchemaParserManager _paramsSchemaParser;
+
+		/// <summary>
+		/// Initializes a new instance of the <see cref="FrontmatterBasedAddonParser{TAddon, TChange}"/> class.
+		/// </summary>
+		/// <param name="paramsSchemaParser">The parameters schema parser.</param>
+		protected FrontmatterBasedAddonParser(IParameterSchemaParserManager paramsSchemaParser)
+		{
+			_paramsSchemaParser = paramsSchemaParser;
+		}
+
+		/// <summary>
+		/// Whether this kind's body can consume parameters, which makes <c>params-schema</c> meaningful.
+		/// </summary>
+		/// <remarks>
+		/// A plain-text skill or sub-agent renders no <c>params</c>, so a schema there would only produce an editor
+		/// that changes nothing. Only the scriptable kinds opt in.
+		/// </remarks>
+		protected virtual bool SupportsParamsSchema => false;
+
 		protected override void Populate(TAddon addon, AddonFrontmatterDocument frontmatter, ref AddonDiagnostic? diagnostic)
 		{
 			if (frontmatter.TryRequest("enabled", ref diagnostic, out bool enabled))
@@ -417,6 +477,220 @@ namespace LLMDesktopAssistant.Addons.Parsers
 
 			if (frontmatter.TryRequest("hidden", ref diagnostic, out bool hidden))
 				addon.Hidden = hidden;
+
+			if (SupportsParamsSchema &&
+				frontmatter.TryRequest("params-schema", ref diagnostic, out ConstNodeValue parameterSchemaNode))
+			{
+				try
+				{
+					var errors = new AppendOnlyList<ParameterSchemaParsingError>();
+					addon.ParameterSchema = _paramsSchemaParser.ParseRoot(parameterSchemaNode, errors);
+
+					if (errors.Count > 0)
+					{
+						diagnostic = diagnostic.Combine(new AddonDiagnostic
+						{
+							IsFatal = false,
+							Codes = AddonDiagnosticCode.InvalidParameterSchema,
+							Messages = [.. errors.Select(error => error.Message!).Where(m => !string.IsNullOrEmpty(m))]
+						});
+					}
+				}
+				catch (Exception ex)
+				{
+					diagnostic = diagnostic.Combine(new AddonDiagnostic
+					{
+						IsFatal = false,
+						Codes = AddonDiagnosticCode.InvalidParameterSchema,
+						Exceptions = [ex]
+					});
+				}
+			}
 		}
 	}
+
+	/// <summary>
+	/// The parser of a scriptable kind: it resolves the language from the file extension and reads the frontmatter keys
+	/// that describe how the script is invoked.
+	/// </summary>
+	/// <remarks>
+	/// The third arity exists so the three scriptable kinds share one implementation of the extension table, the
+	/// frontmatter syntax and the invocation flags. A concrete parser adds only what its kind means.
+	/// </remarks>
+	public abstract class FrontmatterBasedAddonParser<TAddon, TChange, TEngine> : FrontmatterBasedAddonParser<TAddon, TChange>
+		where TAddon : ScriptableAddonBase<TAddon, TChange>, new()
+		where TChange : AddonChangeBase
+		where TEngine : IScriptableAddonEngine
+	{
+		/// <summary>
+		/// Initializes a new instance of the <see cref="FrontmatterBasedAddonParser{TAddon, TChange, TEngine}"/> class.
+		/// </summary>
+		/// <param name="paramsSchemaParser">The parameters schema parser.</param>
+		/// <param name="engines">The engines of the kind.</param>
+		protected FrontmatterBasedAddonParser(IParameterSchemaParserManager paramsSchemaParser, IEnumerable<TEngine> engines)
+			: base(paramsSchemaParser)
+		{
+			Engines = new ScriptEngineResolver<TEngine>(engines);
+		}
+
+		/// <summary>
+		/// The extension table of the kind's engines.
+		/// </summary>
+		protected ScriptEngineResolver<TEngine> Engines { get; }
+
+		/// <inheritdoc/>
+		protected override bool SupportsParamsSchema => true;
+
+		/// <summary>
+		/// Which result channels this kind consumes.
+		/// </summary>
+		protected abstract ScriptFeaturePolicy Features { get; }
+
+		/// <inheritdoc/>
+		protected override AddonParserDescriptor GetDescriptorFor(string content, AddonPathInfo fileInfo)
+		{
+			var descriptor = Engines.Resolve(fileInfo.Path).Descriptor;
+
+			return new AddonParserDescriptor
+			{
+				FrontmatterStart = descriptor.FrontmatterStart,
+				FrontmatterEnd = descriptor.FrontmatterEnd,
+				FrontmatterLinePrefix = descriptor.FrontmatterLinePrefix,
+				RequiresFrontmatter = true,
+				UseMarkdownFallback = false
+			};
+		}
+
+		/// <summary>
+		/// Resolves the engine and the descriptor that own the addon's file.
+		/// </summary>
+		protected (TEngine Engine, IScriptEngineDescriptor Descriptor) Resolve(TAddon addon)
+			=> Engines.Resolve(addon.Path ?? throw new InvalidOperationException($"The path of '{addon.Name}' is not set."));
+
+		/// <inheritdoc/>
+		protected override void Populate(TAddon addon, AddonFrontmatterDocument frontmatter, ref AddonDiagnostic? diagnostic)
+		{
+			base.Populate(addon, frontmatter, ref diagnostic);
+
+			IScriptEngineDescriptor descriptor;
+			try
+			{
+				(_, descriptor) = Resolve(addon);
+			}
+			catch (Exception ex)
+			{
+				diagnostic = diagnostic.Combine(new AddonDiagnostic
+				{
+					IsFatal = true,
+					Codes = AddonDiagnosticCode.GeneralParsingError,
+					Exceptions = [ex]
+				});
+				return;
+			}
+
+			addon.ScriptLanguage = descriptor.Language;
+
+			if (frontmatter.Get<ConstNodeValue>("json-input") is { } input)
+				ReadInputMode(addon, input, ref diagnostic);
+
+			if (frontmatter.Get<ConstNodeValue>("json-output") is { } output)
+				ReadOutputMode(addon, output, ref diagnostic);
+
+			if (frontmatter.TryRequest("run-terminal", ref diagnostic, out bool runTerminal))
+				addon.RunTerminal = runTerminal;
+
+			if (frontmatter.TryRequest("wait", ref diagnostic, out bool wait))
+				addon.TerminalWait = wait;
+
+			Validate(addon, descriptor, Features, ref diagnostic);
+		}
+
+		private static void ReadInputMode(TAddon addon, ConstNodeValue node, ref AddonDiagnostic? diagnostic)
+		{
+			switch (node)
+			{
+				case INodeBooleanValue boolean:
+					addon.InputMode = boolean.Value ? ScriptInputMode.Json : ScriptInputMode.Structured;
+					break;
+
+				case INodeStringValue text when string.Equals(text.Value, "auto", StringComparison.OrdinalIgnoreCase):
+					addon.InputMode = ScriptInputMode.Auto;
+					break;
+
+				default:
+					Fatal(ref diagnostic, "'json-input' must be true, false or auto.");
+					break;
+			}
+		}
+
+		private static void ReadOutputMode(TAddon addon, ConstNodeValue node, ref AddonDiagnostic? diagnostic)
+		{
+			switch (node)
+			{
+				case INodeBooleanValue boolean:
+					addon.OutputMode = boolean.Value ? ScriptOutputMode.Whole : ScriptOutputMode.None;
+					break;
+
+				case INodeStringValue text when ScriptOutputPattern.CountUnescapedStars(text.Value) == 1:
+					addon.OutputMode = ScriptOutputMode.Pattern;
+					addon.OutputPattern = text.Value;
+					break;
+
+				case INodeStringValue:
+					Fatal(ref diagnostic,
+						"'json-output' needs exactly one unescaped '*'; a literal asterisk is written '\\*'.");
+					break;
+
+				default:
+					Fatal(ref diagnostic, "'json-output' must be true or a pattern.");
+					break;
+			}
+		}
+
+		private static void Validate(TAddon addon, IScriptEngineDescriptor descriptor, ScriptFeaturePolicy features,
+			ref AddonDiagnostic? diagnostic)
+		{
+			// Two independent questions, both required: does the kind consume this channel, and can the language produce it.
+
+			var structured = addon.OutputMode is not ScriptOutputMode.None;
+
+			if (structured && !features.HasFlag(ScriptFeaturePolicy.JsonOutput))
+				Fatal(ref diagnostic, "This addon kind has no structured result; 'json-output' is not accepted here.");
+
+			if (addon.RunTerminal && !features.HasFlag(ScriptFeaturePolicy.Terminal))
+				Fatal(ref diagnostic, "This addon kind cannot run in a terminal.");
+
+			if (!features.HasFlag(ScriptFeaturePolicy.PlainOutput) && !structured &&
+				!descriptor.Capabilities.HasFlag(ScriptEngineCapabilities.StructuredOutput))
+				Fatal(ref diagnostic, "This addon kind has no plain result; 'json-output' is required.");
+
+			if (addon.InputMode is ScriptInputMode.Structured &&
+				!descriptor.Capabilities.HasFlag(ScriptEngineCapabilities.StructuredInput))
+			{
+				Fatal(ref diagnostic,
+					$"'{descriptor.Language}' cannot pass a structured value; declare 'json-input: true'.");
+			}
+
+			if (structured && !descriptor.Capabilities.HasFlag(ScriptEngineCapabilities.JsonOutput))
+				Fatal(ref diagnostic, $"'{descriptor.Language}' cannot take a structured result from its output.");
+
+			if (!addon.RunTerminal)
+				return;
+
+			if (!descriptor.Capabilities.HasFlag(ScriptEngineCapabilities.Terminal))
+				Fatal(ref diagnostic, $"'{descriptor.Language}' cannot run in a terminal.");
+
+			if (structured)
+				Fatal(ref diagnostic, "'run-terminal' cannot be combined with 'json-output'.");
+		}
+
+		private static void Fatal(ref AddonDiagnostic? diagnostic, string message)
+			=> diagnostic = diagnostic.Combine(new AddonDiagnostic
+			{
+				IsFatal = true,
+				Codes = AddonDiagnosticCode.InvalidKind,
+				Messages = [message]
+			});
+	}
+
 }

@@ -1,8 +1,14 @@
+using System.Diagnostics;
 using LLMDesktopAssistant.Data;
 using LLMDesktopAssistant.Data.ChatModels;
 using LLMDesktopAssistant.LLM.Domain;
+using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.LLM.Services.Storage;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Services;
+using LLMDesktopAssistant.Services.Instances;
+using LLMDesktopAssistant.Startup;
+using Serilog;
 
 namespace LLMDesktopAssistant.LLM.Services
 {
@@ -18,8 +24,18 @@ namespace LLMDesktopAssistant.LLM.Services
 				Id = model.Id,
 				Title = model.Title,
 				Topic = model.Topic,
+				SubTopic = model.SubTopic,
+				Favorite = model.Favorite,
+				Pinned = model.Pinned,
+				HasUserInputDraft = model.UserInputState?.IsEmpty == false,
+				AllMessageCount = database.MessageNodes.Count(m => m.ChatId == model.Id),
 				CreatedAt = model.CreatedAt,
-				LastModifiedAt = model.LastModifiedAt
+				LastModifiedAt = model.LastModifiedAt,
+				Parts = [.. database.AdditionalChatData
+					.Find(d => d.ParentId == model.Id && d.ParentKind == ChatDataParentKind.Chat && d.IsPart)
+					.OrderBy(d => d.Order).ThenBy(d => d.Id)
+					.Select(d => d.Data)
+					.OfType<AdditionalMessagePart>()]
 			};
 		}
 
@@ -28,29 +44,69 @@ namespace LLMDesktopAssistant.LLM.Services
 			return database.Chats.FindAll().Select(CreateChatInfo).ToList();
 		}
 
-		private IServiceScope OpenChatScope(ChatDatabase database, int chatId)
+		private IServiceScope OpenChatScope(ChatDatabase database, int chatId, bool isTemporary)
 		{
+			var sw = new Stopwatch();
+
+			sw.Start();
 			var scope = services.CreateScope();
 
+			sw.Restart();
 			var existingChat = database.Chats.FindById(chatId);
 
 			var chatConfig = scope.ServiceProvider.GetRequiredService<IChatCreationConfig>();
 			chatConfig.ChatId = chatId;
 			chatConfig.CreatedAt = existingChat?.CreatedAt ?? DateTime.Now;
 			chatConfig.Database = database;
+			chatConfig.IsTemporary = isTemporary;
 
 			// Ensure at least one default agent exists for this chat
+			var chat = scope.ServiceProvider.GetRequiredService<Chat>();
 			scope.ServiceProvider.GetRequiredService<IChatSettingsService>().Settings.Agents.EnsureDefaultAgent();
 
 			var storage = scope.ServiceProvider.GetRequiredService<IChatStorageService>();
 			storage.Reload();
+			Log.Debug("Chat storage reloaded in {ElapsedMilliseconds} ms, message count: {MessageCount}", sw.ElapsedMilliseconds, chat.Messages.Count);
 
 			// Activate all chat-specific services
+			sw.Restart();
 			var collection = scope.ServiceProvider.GetRequiredKeyedService<IServiceCollection>(ServiceKeys.ChatServices);
-			foreach (var service in collection)
+			var activatable = collection
+				.Where(service => !service.IsKeyedService
+					&& service.Lifetime != ServiceLifetime.Transient
+					&& !service.ServiceType.ContainsGenericParameters)
+				.ToList();
+
+			for (var index = 0; index < activatable.Count; index++)
 			{
-				if (!service.IsKeyedService && service.Lifetime != ServiceLifetime.Transient && !service.ServiceType.ContainsGenericParameters)
-					scope.ServiceProvider.GetServices(service.ServiceType);
+				var service = activatable[index];
+				scope.ServiceProvider.GetServices(service.ServiceType);
+
+				// The splash publishes this on every chat, and the manager is a no-op once the handle
+				// is detached - so the formatting only happens while somebody is actually watching.
+				if (StartupSplashManager.IsAttached)
+					StartupSplashManager.SetStageProgress(
+						(double)(index + 1) / activatable.Count,
+						Locale.GetFormattedKey(
+							"splash.loading_module",
+							service.ServiceType.Name,
+							$"{index + 1}/{activatable.Count}"));
+			}
+
+			Log.Debug("Chat services activated in {ElapsedMilliseconds} ms", sw.ElapsedMilliseconds);
+
+			// Opening handlers run last: every chat service is constructed and the history is loaded, so a hook sees
+			// the chat exactly as the first turn will. Nothing waits for them.
+			foreach (var opening in scope.ServiceProvider.GetServices<IChatOpeningHandler>())
+			{
+				try
+				{
+					opening.OnChatOpened();
+				}
+				catch (Exception ex)
+				{
+					Log.Warning(ex, "Failed to run a chat opening handler: {Error}", ex.Message);
+				}
 			}
 
 			return scope;
@@ -58,7 +114,7 @@ namespace LLMDesktopAssistant.LLM.Services
 
 		public IServiceScope OpenChatScope(int chatId)
 		{
-			return OpenChatScope(database, chatId);
+			return OpenChatScope(database, chatId, isTemporary: false);
 		}
 
 		public IServiceScope OpenMemoryChat(string title)
@@ -77,12 +133,15 @@ namespace LLMDesktopAssistant.LLM.Services
 			};
 
 			memoryDatabase.Chats.Insert(model);
-			return OpenChatScope(memoryDatabase, memoryChatId);
+			return OpenChatScope(memoryDatabase, memoryChatId, isTemporary: true);
 		}
 
 		public void ClearEmptyChats()
 		{
-			database.Chats.DeleteMany(c => c.LeafNodeId == -1 && c.RootNodeId == -1);
+			var potential = database.Chats.Find(c => c.LeafNodeId == -1 && c.RootNodeId == -1 && !c.Pinned).ToList();
+			foreach (var chat in potential)
+				if (chat.UserInputState is null || chat.UserInputState.IsEmpty)
+					database.Chats.Delete(chat.Id);
 		}
 
 		public ChatInfo CreateChat(string title)
@@ -99,6 +158,26 @@ namespace LLMDesktopAssistant.LLM.Services
 			database.Chats.Insert(model);
 
 			return CreateChatInfo(model);
+		}
+
+		/// <inheritdoc />
+		public void UpdateChat(int chatId,
+			string? title = null,
+			string? topic = null,
+			string? subTopic = null,
+			bool? favorite = null,
+			bool? pinned = null)
+		{
+			var model = database.Chats.FindById(chatId);
+			if (model is null)
+				return;
+
+			model.Title = title ?? model.Title;
+			model.Topic = topic ?? model.Topic;
+			model.SubTopic = subTopic ?? model.SubTopic;
+			model.Favorite = favorite ?? model.Favorite;
+			model.Pinned = pinned ?? model.Pinned;
+			database.Chats.Update(model);
 		}
 
 		public void DeleteChat(int chatId)

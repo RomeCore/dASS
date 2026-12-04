@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 mc:Ignorable="d" d:DesignWidth="16" d:DesignHeight="16"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.ToolBehaviourIcon">
+
+	<!-- The flag's glyph. The ink is a role chosen by the severity class in Styles/Custom/Behaviour.axaml. -->
+	<ico:VisualIcon x:Name="Glyph"
+									Classes="behaviour"
+									VerticalAlignment="Center"/>
+
+</UserControl>

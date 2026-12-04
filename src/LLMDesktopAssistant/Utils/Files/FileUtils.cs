@@ -68,11 +68,23 @@ namespace LLMDesktopAssistant.Utils.Files
 		/// <returns>True if the file is binary, false otherwise.</returns>
 		public static bool IsBinaryFile(string fullPath)
 		{
+			using var stream = File.OpenRead(fullPath);
+			return IsBinary(stream);
+		}
+
+		/// <summary>
+		/// The same check over an already open stream, for a caller that reads the file right after.
+		/// </summary>
+		/// <param name="stream">The stream to probe; it is left advanced by the sample.</param>
+		/// <remarks>
+		/// Only a sample is read, and the position is the caller's: a probe in front of reading the
+		/// whole stream has to rewind it first.
+		/// </remarks>
+		public static bool IsBinary(Stream stream)
+		{
 			const int sampleSize = 8000;
 			var buffer = new byte[sampleSize];
-
-			using var fs = File.OpenRead(fullPath);
-			var bytesRead = fs.Read(buffer, 0, buffer.Length);
+			var bytesRead = stream.Read(buffer, 0, buffer.Length);
 
 			for (var i = 0; i < bytesRead; i++)
 			{

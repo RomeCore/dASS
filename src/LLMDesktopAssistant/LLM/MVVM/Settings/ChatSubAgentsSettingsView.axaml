@@ -1,45 +1,45 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-			 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings"
-			 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-			 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
-			 xmlns:agents="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
-			 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.ChatSubAgentsSettingsView"
-			 x:DataType="local:ChatSubAgentsSettingsViewModel"
-			 x:Name="VMRoot">
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings"
+						 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
+						 xmlns:agents="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.ChatSubAgentsSettingsView"
+						 x:DataType="local:ChatSubAgentsSettingsViewModel"
+						 x:Name="VMRoot">
 
 	<UserControl.Styles>
-		<Style Selector="ToggleButton.MaskToggle">
+		<Style Selector="ToggleButton.maskToggle">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderThickness" Value="0"/>
 			<Setter Property="Width" Value="32"/>
 			<Setter Property="Height" Value="32"/>
 			<Setter Property="Padding" Value="0"/>
 			<Setter Property="CornerRadius" Value="4"/>
-			<Style Selector="^ > ico|VisualIcon">
+			<Style Selector="^ ico|VisualIcon">
 				<Setter Property="Width" Value="24"/>
 				<Setter Property="Height" Value="24"/>
 			</Style>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#22FFFFFF"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
-		<Style Selector="ToggleButton.MaskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#5522AA44"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
-		<Style Selector="ToggleButton.MaskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#55AA2244"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
-		<Style Selector="ToggleButton.MaskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
@@ -50,24 +50,21 @@
 		<!-- ============================================================ -->
 		<!-- BEHAVIOUR POLICY -->
 		<!-- ============================================================ -->
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"/>
 
 		<Grid ColumnDefinitions="*,Auto">
 
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.sub_agents.behaviour_policy}"
-					   FontSize="{DynamicResource FontSizeL}"
-					   FontWeight="Bold"
-					   VerticalAlignment="Center"/>
+								 Text="{loc:Loc settings.sub_agents.behaviour_policy}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"
+								 VerticalAlignment="Center"/>
 
 			<ComboBox Grid.Column="1"
-					  ItemsSource="{x:Static set:InheritanceLevelItem.AllProfile}"
-					  SelectedItem="{Binding SelectedPolicyInheritance}"
-					  VerticalAlignment="Center"
-					  Margin="0,0,8,0"
-					  MinWidth="120">
+								ItemsSource="{x:Static set:InheritanceLevelItem.AllProfile}"
+								SelectedItem="{Binding SelectedPolicyInheritance}"
+								VerticalAlignment="Center"
+								Margin="0,0,8,0"
+								MinWidth="120">
 
 				<ComboBox.ItemTemplate>
 					<DataTemplate x:DataType="set:InheritanceLevelItem">
@@ -89,15 +86,12 @@
 
 			<ItemsControl.ItemTemplate>
 				<DataTemplate x:DataType="agents:ToolBehaviourCategoryViewModel">
-					<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
-							BorderThickness="1"
-							CornerRadius="4"
-							Padding="8">
+					<Border Classes="card">
 						<StackPanel Orientation="Vertical" Spacing="6">
 
 							<TextBlock Text="{loc:Loc {Binding Title}}"
-									   TextTrimming="CharacterEllipsis"
-									   VerticalAlignment="Center"/>
+												 TextTrimming="CharacterEllipsis"
+												 VerticalAlignment="Center"/>
 
 							<ItemsControl ItemsSource="{Binding Toggles}">
 								<ItemsControl.ItemsPanel>
@@ -108,24 +102,23 @@
 
 								<ItemsControl.ItemTemplate>
 									<DataTemplate x:DataType="agents:ToolBehaviourMaskItem">
-										<ToggleButton Classes="MaskToggle"
-													  IsThreeState="True"
-													  IsChecked="{Binding IsChecked, Mode=TwoWay}"
-													  IsEnabled="{Binding !IsNone}"
-													  ToolTip.ShowOnDisabled="True">
+										<ToggleButton Classes="maskToggle"
+																	IsThreeState="True"
+																	IsChecked="{Binding IsChecked, Mode=TwoWay}"
+																	IsEnabled="{Binding !IsNone}"
+																	ToolTip.ShowOnDisabled="True">
 											<ToolTip.Tip>
 												<StackPanel Orientation="Vertical" Spacing="4">
-													<TextBlock Text="{loc:Loc {Binding DisplayName}}"
-															   FontSize="{DynamicResource FontSizeM}"
-															   FontWeight="SemiBold"/>
-													<TextBlock Text="{loc:Loc {Binding Description}}"/>
+													<TextBlock Text="{loc:Loc {Binding FlagInfo.DisplayName}}"
+																		 FontSize="{DynamicResource FontSizeM}"
+																		 FontWeight="SemiBold"/>
+													<TextBlock Text="{loc:Loc {Binding FlagInfo.Description}}"/>
 													<TextBlock Text="{loc:Loc {Binding StateName}}"
-															   Foreground="{Binding StateColor}"
-															   FontSize="11"/>
+																		 Foreground="{Binding StateColor}"
+																		 FontSize="11"/>
 												</StackPanel>
 											</ToolTip.Tip>
-											<ico:VisualIcon Kind="{Binding Icon}"
-															Foreground="{Binding Color}"/>
+											<local:ToolBehaviourIcon Flag="{Binding FlagInfo}"/>
 										</ToggleButton>
 									</DataTemplate>
 								</ItemsControl.ItemTemplate>
@@ -138,37 +131,35 @@
 			</ItemsControl.ItemTemplate>
 		</ItemsControl>
 
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"/>
+		<Separator Classes="flush"/>
 		
 		<!-- Available sub-agents header -->
 		<Grid ColumnDefinitions="*,Auto,Auto">
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.sub_agents.available}"
-					   FontSize="{DynamicResource FontSizeL}"
-					   FontWeight="Bold"
-					   VerticalAlignment="Center"/>
+								 Text="{loc:Loc settings.sub_agents.available}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"
+								 VerticalAlignment="Center"/>
 
 			<Button Grid.Column="1"
-					Command="{Binding CreateSubAgentCommand}"
-					Classes="IconButton"
-					Margin="0,0,4,0"
-					ToolTip.Tip="{loc:Loc settings.sub_agents.create}">
+							Command="{Binding CreateSubAgentCommand}"
+							Classes="icon"
+							Margin="0,0,4,0"
+							ToolTip.Tip="{loc:Loc settings.sub_agents.create}">
 				<ico:VisualIcon Kind="FilePlusOutline"/>
 			</Button>
 
 			<Button Grid.Column="2"
-					Command="{Binding List.RefreshCommand}"
-					Classes="IconButton"
-					ToolTip.Tip="{loc:Loc settings.sub_agents.refresh}">
+							Command="{Binding List.RefreshCommand}"
+							Classes="icon"
+							ToolTip.Tip="{loc:Loc settings.sub_agents.refresh}">
 				<ico:VisualIcon Kind="Refresh"/>
 			</Button>
 		</Grid>
 
 		<TextBlock Text="{loc:Loc settings.sub_agents.available.hint}"
-				   Opacity="0.6"
-				   TextWrapping="Wrap"/>
+							 Opacity="0.6"
+							 TextWrapping="Wrap"/>
 
 		<!-- Search + list -->
 		<cards:AddonListView DataContext="{Binding List}"/>

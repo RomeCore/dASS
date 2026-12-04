@@ -24,10 +24,8 @@ namespace LLMDesktopAssistant.SlashCommands
 		/// <summary>
 		/// Initializes a new instance of the <see cref="SlashCommandAddonCardFactory"/> class.
 		/// </summary>
-		/// <param name="explorerOpener">The service used by the "show in explorer" action.</param>
-		/// <param name="toastService">The service used to report failures of the file actions.</param>
-		public SlashCommandAddonCardFactory(IExplorerOpener explorerOpener, IToastService toastService)
-			: base(explorerOpener, toastService)
+		public SlashCommandAddonCardFactory(IServiceProvider services)
+			: base(services)
 		{
 		}
 
@@ -45,6 +43,13 @@ namespace LLMDesktopAssistant.SlashCommands
 		protected override void AddGroupHeaderChanges(AddonGroupCardContext<SlashCommandInfo, SlashCommandChange> context, List<IAddonCardElement> elements)
 		{
 			elements.Add(new AddonCardGroupEnabledChange(context.Children) { Order = HeaderOrder });
+		}
+
+		/// <inheritdoc/>
+		protected override void AddBlocks(AddonCardContext<SlashCommandInfo, SlashCommandChange> context,
+			List<IAddonCardElement> elements)
+		{
+			AddParametersBlock(context, elements);
 		}
 
 		/// <inheritdoc/>

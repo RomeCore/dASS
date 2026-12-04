@@ -9,6 +9,7 @@ using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Settings;
 using LLMDesktopAssistant.Tools;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
@@ -63,6 +64,75 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 			{
 				if (value != null && DefaultApprovalLevel?.Value != value.Value)
 					EffectiveToolsetConfiguration.DefaultApprovalLevel = value.Value!.Value; // Value... value... value...
+			}
+		}
+
+		/// <summary>
+		/// Gets the advisor mode options of the toolset.
+		/// </summary>
+		public ImmutableList<AdvisorModeItem> AdvisorModeList { get; } = AdvisorModeItem.All;
+
+		/// <summary>
+		/// Gets or sets the advisor mode every tool of the toolset inherits.
+		/// </summary>
+		public AdvisorModeItem AdvisorMode
+		{
+			get => AdvisorModeList.First(i => i.Value == EffectiveToolsetConfiguration.Advisor.Mode);
+			set
+			{
+				if (value?.Value is not { } mode || EffectiveToolsetConfiguration.Advisor.Mode == mode)
+					return;
+
+				EffectiveToolsetConfiguration.Advisor.Mode = mode;
+				RaisePropertyChanged();
+			}
+		}
+
+		/// <summary>
+		/// Gets or sets the delay before the advisor starts, in seconds.
+		/// </summary>
+		public decimal? AdvisorLeadDelay
+		{
+			get => (decimal)EffectiveToolsetConfiguration.Advisor.LeadDelay.TotalSeconds;
+			set
+			{
+				if (value is not { } seconds)
+					return;
+
+				EffectiveToolsetConfiguration.Advisor.LeadDelay = TimeSpan.FromSeconds((double)Math.Max(0, seconds));
+				RaisePropertyChanged();
+			}
+		}
+
+		/// <summary>
+		/// Gets or sets the delay before the advisor's verdict is applied, in seconds.
+		/// </summary>
+		public decimal? AdvisorSettleDelay
+		{
+			get => (decimal)EffectiveToolsetConfiguration.Advisor.SettleDelay.TotalSeconds;
+			set
+			{
+				if (value is not { } seconds)
+					return;
+
+				EffectiveToolsetConfiguration.Advisor.SettleDelay = TimeSpan.FromSeconds((double)Math.Max(0, seconds));
+				RaisePropertyChanged();
+			}
+		}
+
+		/// <summary>
+		/// Gets or sets the prompt every tool of the toolset appends its own instructions to.
+		/// </summary>
+		public string? AdvisorExtraPrompt
+		{
+			get => EffectiveToolsetConfiguration.Advisor.ExtraPrompt;
+			set
+			{
+				if (EffectiveToolsetConfiguration.Advisor.ExtraPrompt == value)
+					return;
+
+				EffectiveToolsetConfiguration.Advisor.ExtraPrompt = value;
+				RaisePropertyChanged();
 			}
 		}
 
@@ -164,11 +234,24 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 				if (EffectiveToolset.UseCustomToolset != value)
 				{
 					EffectiveToolset.UseCustomToolset = value;
+					RaisePropertyChanged(nameof(UseCustomToolset));
 					RaisePropertyChanged(nameof(EffectiveToolsetConfiguration));
 					RaisePropertyChanged(nameof(DefaultApprovalLevel));
+					RaiseAdvisorProperties();
 					List.Update();
 				}
 			}
+		}
+
+		/// <summary>
+		/// Re-reads every advisor field after the effective toolset configuration was replaced.
+		/// </summary>
+		private void RaiseAdvisorProperties()
+		{
+			RaisePropertyChanged(nameof(AdvisorMode));
+			RaisePropertyChanged(nameof(AdvisorLeadDelay));
+			RaisePropertyChanged(nameof(AdvisorSettleDelay));
+			RaisePropertyChanged(nameof(AdvisorExtraPrompt));
 		}
 
 		public ICommand CreateNewIdCommand { get; }
@@ -205,12 +288,13 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 			PolicyMaskCategoryItems = InitializePolicyMaskItems();
 
 			List = new AddonListViewModel<ToolInfo, ToolChange>(services, agent, AddonKind.Tool, (list, addon) => new AddonCardContext<ToolInfo, ToolChange>
-				{
-					Addon = addon,
-					SetConfig = EffectiveToolsetConfiguration,
-					TagClickCommand = list.TagClickCommand,
-					OnDeleted = list.Update
-				})
+			{
+				Addon = addon,
+				Services = services,
+				SetConfig = EffectiveToolsetConfiguration,
+				TagClickCommand = list.TagClickCommand,
+				OnDeleted = list.Update
+			})
 			{
 				SearchPlaceholderKey = Locale.GetKey("settings.tools.search.placeholder"),
 				EmptyTextKey = Locale.GetKey("settings.tools.empty")
@@ -242,6 +326,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 					RaisePropertyChanged(nameof(EffectiveToolset));
 					RaisePropertyChanged(nameof(EffectiveToolsetConfiguration));
 					RaisePropertyChanged(nameof(DefaultApprovalLevel));
+					RaiseAdvisorProperties();
 					RaisePropertyChanged(nameof(SelectedToolsetId));
 					RaisePropertyChanged(nameof(UseCustomToolset));
 					List.Update();

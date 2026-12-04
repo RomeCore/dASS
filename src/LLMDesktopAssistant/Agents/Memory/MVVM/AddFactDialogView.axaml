@@ -8,7 +8,7 @@
 			 x:DataType="local:AddFactDialogViewModel">
 
 	<Border Background="{DynamicResource CardBackground}"
-			BorderBrush="{DynamicResource CardBorderBrush}"
+			BorderBrush="{DynamicResource BorderDefault}"
 			BorderThickness="1"
 			CornerRadius="8"
 			Padding="16"
@@ -58,7 +58,6 @@
 
 				<Button Content="{Binding CancelText}"
 						Command="{Binding CancelCommand}"
-						Classes="Secondary"
 						MinWidth="80"/>
 
 				<Button Content="{Binding SubmitText}"

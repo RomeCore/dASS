@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AsyncLua;
+using AsyncLua.Libraries;
 using AsyncLua.Values;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -15,18 +16,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string? Namespace => "string";
 
 		public override string? Manuals => """
-			--- string — extended string utilities
+			--- string - extended string utilities
 
 			Supplements the built-in Lua string library.
 
 			FUNCTIONS:
 
-			--- string.split(str, delimiter)
-			  Splits a string by a delimiter.
+			--- string.split(str, [delimiter], [plain])
+			  Splits a string around every match of a delimiter.
 			  Parameters:
-			    - str: string — string to split
-			    - delimiter: string or pattern (optional, default "%s+") — delimiter pattern
-			  Returns: table — array of substrings
+			    - str: string - string to split
+			    - delimiter: string or pattern (optional, default "%s+") - a delimiter with '%' is a
+			      Lua pattern, any other one is matched literally
+			    - plain: boolean (optional) - true forces a literal match, false forces a pattern;
+			      omitted, the '%' rule above decides, so pass false for "[A-Z]+" or "^,"
+			  Returns: table - array of substrings; the default whitespace split drops empty
+			    fields, an explicit delimiter keeps them
 
 			--- string.trim(str)
 			--- string.trim_left(str)
@@ -47,43 +52,43 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  Replaces spaces with hyphens, removes special chars,
 			  converts to lowercase, handles basic transliteration.
 			  Parameters:
-			    - str: string — input text
-			  Returns: string — e.g. "Hello World!" -> "hello-world"
+			    - str: string - input text
+			  Returns: string - e.g. "Hello World!" -> "hello-world"
 
 			--- string.wrap(str, width, [indent])
 			  Wraps text to a specified line width.
 			  Parameters:
-			    - str: string — text to wrap
-			    - width: number — maximum line width (default: 80)
-			    - indent: string (optional) — prefix for each line (e.g. "> ")
-			  Returns: string — wrapped text
+			    - str: string - text to wrap
+			    - width: number - maximum line width (default: 80)
+			    - indent: string (optional) - prefix for each line (e.g. "> ")
+			  Returns: string - wrapped text
 
 			--- string.truncate(str, max_len, [suffix])
-			  Truncates a string to a maximum length, appending a suffix if trimmed.
+			  Cuts a string to at most max_len characters, suffix included; the suffix is dropped when it does not fit.
 			  Parameters:
-			    - str: string — input text
-			    - max_len: number — maximum length
-			    - suffix: string (optional, default "...") — suffix to append
+			    - str: string - input text
+			    - max_len: number - maximum length of the result, suffix included
+			    - suffix: string (optional, default "...") - suffix to append
 			  Returns: string
 
 			--- string.pad_left(str, total_width, [char])
 			--- string.pad_right(str, total_width, [char])
 			  Pads a string to a given width with a character.
 			  Parameters:
-			    - str: string — input string
-			    - total_width: number — target length
-			    - char: string (optional, default " ") — padding character
+			    - str: string - input string
+			    - total_width: number - target length
+			    - char: string (optional, default " ") - padding character
 			  Returns: string
 
 			--- string.lines(str)
 			  Splits a string into lines (handles \\n, \\r\\n, \\r).
-			  Returns: table — array of strings
+			  Returns: table - array of strings
 
 			--- string.upper_first(str)
 			  Capitalizes the first character of a string.
 			  Parameters:
-			    - str: string — input text
-			  Returns: string — e.g. "hello" -> "Hello"
+			    - str: string - input text
+			  Returns: string - e.g. "hello" -> "Hello"
 
 			EXAMPLES:
 
@@ -92,7 +97,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  if string.startswith("hello", "he") then end
 			  print(string.slug("Hello World!")) -- "hello-world"
 			  print(string.wrap("long text...", 40))
-			  print(string.truncate("long text", 6)) -- "long t..."
+			  print(string.truncate("long text", 6)) -- "lon..."
 			""";
 
 		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
@@ -117,30 +122,38 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static LuaTuple Split(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (args.Length < 1)
-				throw new LuaRuntimeException("string.split(str, [delimiter]): at least 1 argument expected.");
+				throw new LuaRuntimeException("string.split(str, [delimiter], [plain]): at least 1 argument expected.");
 			if (args[0] is not LuaString strVal)
 				throw new LuaRuntimeException("string.split(): first argument must be a string.");
 
+			bool defaultDelimiter = args.Length < 2 || args[1] is LuaNil;
 			string delimiter = "%s+";
-			if (args.Length > 1 && args[1] is not LuaNil)
+			if (!defaultDelimiter)
 			{
 				if (args[1] is not LuaString dVal)
 					throw new LuaRuntimeException("string.split(): delimiter must be a string.");
 				delimiter = dVal.Value;
 			}
 
-			// Escape Lua magic characters for literal splitting,
-			// but allow Lua patterns if explicitly using % patterns
-			string pattern;
-			if (delimiter.Contains('%'))
-				pattern = delimiter;
-			else
-				pattern = EscapeLuaPattern(delimiter);
+			// A '%' makes the delimiter a pattern; without one every character is literal,
+			// which is what "split by ','" means to a caller.
+			bool plain = !delimiter.Contains('%');
+			if (args.Length > 2 && args[2] is not LuaNil)
+			{
+				if (args[2] is not LuaBoolean plainVal)
+					throw new LuaRuntimeException("string.split(): plain must be a boolean.");
+				plain = plainVal.Value;
+			}
 
 			var result = new LuaTable();
-			var parts = SplitByPattern(strVal.Value, pattern);
-			for (int i = 0; i < parts.Length; i++)
-				result[i + 1] = new LuaString(parts[i]);
+			int index = 0;
+			foreach (string part in SplitByPattern(strVal.Value, delimiter, plain))
+			{
+				// The default whitespace split drops empty fields; an explicit delimiter keeps them.
+				if (defaultDelimiter && part.Length == 0)
+					continue;
+				result[++index] = new LuaString(part);
+			}
 
 			return new LuaTuple(result);
 		}
@@ -363,46 +376,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		// --- Helpers ---
 
-		private static string EscapeLuaPattern(string s)
+		/// <summary>
+		/// Splits <paramref name="source"/> around every non-empty match of a Lua pattern or of a literal delimiter.
+		/// </summary>
+		/// <remarks>
+		/// An empty match splits nothing, so a pattern such as <c>x*</c> leaves the source whole instead of
+		/// cutting it at every position.
+		/// </remarks>
+		private static IEnumerable<string> SplitByPattern(string source, string pattern, bool plain)
 		{
-			return s.Replace("\\", "\\\\")
-					.Replace("^", "\\^")
-					.Replace("$", "\\$")
-					.Replace("(", "\\(")
-					.Replace(")", "\\)")
-					.Replace("%", "\\%")
-					.Replace(".", "\\.")
-					.Replace("[", "\\[")
-					.Replace("]", "\\]")
-					.Replace("*", "\\*")
-					.Replace("+", "\\+")
-					.Replace("-", "\\-")
-					.Replace("?", "\\?");
-		}
-
-		private static string EscapeLuaString(string s)
-		{
-			return "\"" + s.Replace("\\", "\\\\")
-						   .Replace("\"", "\\\"")
-						   .Replace("\n", "\\n")
-						   .Replace("\r", "\\r")
-						   .Replace("\t", "\\t") + "\"";
-		}
-
-		private static string[] SplitByPattern(string str, string pattern)
-		{
-			if (pattern.StartsWith("\\"))
+			int position = 0;
+			foreach (var (start, end) in LuaPatternMatcher.EnumerateMatches(source, pattern, 1, plain))
 			{
-				var unescaped = pattern.Replace("\\", "");
-				if (string.IsNullOrEmpty(unescaped))
-					return [str];
-				return str.Split(new[] { unescaped }, StringSplitOptions.None);
+				if (start == end)
+					continue;
+				yield return source.Substring(position, start - position);
+				position = end;
 			}
-
-			if (pattern == "%s+")
-				return str.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-
-			return str.Split(new[] { pattern }, StringSplitOptions.None);
+			yield return source[position..];
 		}
 
 		private static string RemoveDiacritics(string text)

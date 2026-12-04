@@ -13,7 +13,7 @@ using LLMDesktopAssistant.SlashCommands.Input;
 namespace LLMDesktopAssistant.Tests.SlashCommands
 {
 	/// <summary>
-	/// The slash-command renderer — the painting half of <see cref="SlashCommandCompletionSource"/>: the token palette,
+	/// The slash-command renderer - the painting half of <see cref="SlashCommandCompletionSource"/>: the token palette,
 	/// the argument chips and the fallback for an argument list that does not parse.
 	/// </summary>
 	public class SlashCommandCompletionRendererTests
@@ -21,11 +21,13 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		/// <summary>The chat's command set, as the source expects it.</summary>
 		private sealed class Collector(IEnumerable<SlashCommandInfo> commands) : IAddonSetCollector<SlashCommandInfo>
 		{
-			public IEnumerable<SlashCommandInfo> GetAvailableAddons() => commands;
+			private readonly AddonSet<SlashCommandInfo> _set = new(commands);
 
-			public IEnumerable<SlashCommandInfo> GetAddonsForChat() => commands;
+			public AddonSet<SlashCommandInfo> GetAvailableAddons() => _set;
 
-			public IEnumerable<SlashCommandInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => commands;
+			public AddonSet<SlashCommandInfo> GetAddonsForChat() => _set;
+
+			public AddonSet<SlashCommandInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => _set;
 		}
 
 		private sealed class FakeExecutor(SlashCommandArgumentSchema? schema) : ISlashCommandExecutor
@@ -46,7 +48,13 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			Executor = new FakeExecutor(new SlashCommandArgumentSchema { RestPositional = Argument("test.rest") })
 		};
 
-		private static readonly SlashCommandInfo AgentGrilling = new() { Name = "grilling", Namespaces = ["agent"] };
+		private static readonly SlashCommandInfo AgentGrilling = new()
+		{
+			Name = "grilling",
+			Namespaces = ["agent"],
+			// Only the token matters here, but the analyzer reads the schema from the executor.
+			Executor = new FakeExecutor(null)
+		};
 
 		/// <summary>A command with one declared positional, so an unterminated quote is a parse error.</summary>
 		private static readonly SlashCommandInfo Plain = new()
@@ -186,7 +194,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		{
 			var spans = Rendered("/grilling\nsecond /nope", Grilling);
 
-			// The token, then the whole rest (arguments including the second line) — never a second token.
+			// The token, then the whole rest (arguments including the second line) - never a second token.
 			Assert.Equal(2, spans.Count);
 			Assert.Equal(0, spans[0].Start);
 			Assert.Equal(9, spans[0].Length);

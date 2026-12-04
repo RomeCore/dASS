@@ -14,6 +14,11 @@ namespace LLMDesktopAssistant.InputCompletion
 		public required string InsertText { get; init; }
 
 		/// <summary>
+		/// Whether the completion item should insert a space after itself when the item is accepted.
+		/// </summary>
+		public bool InsertsSpace { get; init; } = true;
+
+		/// <summary>
 		/// The text shown in the completion list. Falls back to <see cref="InsertText"/> when not set.
 		/// </summary>
 		public string? Display { get; init; }
@@ -24,7 +29,7 @@ namespace LLMDesktopAssistant.InputCompletion
 		public LocaleKeyBase? Description { get; init; }
 
 		/// <summary>
-		/// Extra text the popup shows with the item on hover, if any — for a command, its fully-qualified token when the
+		/// Extra text the popup shows with the item on hover, if any - for a command, its fully-qualified token when the
 		/// item offers a shortened form.
 		/// </summary>
 		public string? Hint { get; init; }

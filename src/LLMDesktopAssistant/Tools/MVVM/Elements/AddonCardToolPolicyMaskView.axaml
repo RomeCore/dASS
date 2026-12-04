@@ -5,6 +5,7 @@
 						 mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="30"
 						 xmlns:vm="using:LLMDesktopAssistant.Tools.MVVM.Elements"
 						 xmlns:ag="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
+						 xmlns:st="using:LLMDesktopAssistant.LLM.MVVM.Settings"
 						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
 						 x:Class="LLMDesktopAssistant.Tools.MVVM.Elements.AddonCardToolPolicyMaskView"
@@ -13,35 +14,35 @@
 	<!-- The mask toggles bring their own styles: the view stays self-contained, wherever the card is hosted. -->
 	<UserControl.Styles>
 
-		<Style Selector="ToggleButton.MaskToggle.Small">
+		<Style Selector="ToggleButton.maskToggle.small">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderThickness" Value="0"/>
 			<Setter Property="Width" Value="20"/>
 			<Setter Property="Height" Value="20"/>
 			<Setter Property="Padding" Value="0"/>
 			<Setter Property="CornerRadius" Value="4"/>
-			<Style Selector="^ > ico|VisualIcon">
+			<Style Selector="^ ico|VisualIcon">
 				<Setter Property="Width" Value="16"/>
 				<Setter Property="Height" Value="16"/>
 			</Style>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#22FFFFFF"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#5522AA44"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#55AA2244"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
@@ -60,24 +61,23 @@
 
 		<ItemsControl.ItemTemplate>
 			<DataTemplate x:DataType="ag:ToolBehaviourMaskItem">
-				<ToggleButton Classes="MaskToggle Small"
+				<ToggleButton Classes="maskToggle small"
 											IsThreeState="True"
 											IsChecked="{Binding IsChecked, Mode=TwoWay}"
 											IsEnabled="{Binding !IsNone}"
 											ToolTip.ShowOnDisabled="True">
 					<ToolTip.Tip>
 						<StackPanel Orientation="Vertical" Spacing="4">
-							<TextBlock Text="{loc:Loc {Binding DisplayName}}"
+							<TextBlock Text="{loc:Loc {Binding FlagInfo.DisplayName}}"
 												 FontSize="{DynamicResource FontSizeM}"
 												 FontWeight="SemiBold"/>
-							<TextBlock Text="{loc:Loc {Binding Description}}"/>
+							<TextBlock Text="{loc:Loc {Binding FlagInfo.Description}}"/>
 							<TextBlock Text="{loc:Loc {Binding StateName}}"
 												 Foreground="{Binding StateColor}"
 												 FontSize="11"/>
 						</StackPanel>
 					</ToolTip.Tip>
-					<ico:VisualIcon Kind="{Binding Icon}"
-														Foreground="{Binding Color}"/>
+					<st:ToolBehaviourIcon Flag="{Binding FlagInfo}"/>
 				</ToggleButton>
 			</DataTemplate>
 		</ItemsControl.ItemTemplate>

@@ -1,0 +1,51 @@
+<Styles xmlns="https://github.com/avaloniaui"
+				xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<Style Selector="Span.code">
+		<Setter Property="Background" Value="{DynamicResource ControlTrack}"/>
+		<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+		<Setter Property="FontFamily" Value="Consolas, 'Courier New', monospace"/>
+	</Style>
+
+	<!--
+		Role spans: `<name:...>` in inline markup resolves to a literal colour when the name is one, and
+		otherwise to a class with this name. A role names the meaning, never the ramp, so both theme
+		variants read the same.
+	-->
+	<Style Selector="Span.success">
+		<Setter Property="Foreground" Value="{DynamicResource StatusSuccessBase}"/>
+	</Style>
+
+	<Style Selector="Span.warning">
+		<Setter Property="Foreground" Value="{DynamicResource StatusWarningBase}"/>
+	</Style>
+
+	<Style Selector="Span.error">
+		<Setter Property="Foreground" Value="{DynamicResource StatusErrorBase}"/>
+	</Style>
+
+	<Style Selector="Span.danger">
+		<Setter Property="Foreground" Value="{DynamicResource StatusDangerBase}"/>
+	</Style>
+
+	<Style Selector="Span.info">
+		<Setter Property="Foreground" Value="{DynamicResource StatusInfoBase}"/>
+	</Style>
+
+	<Style Selector="Span.primary">
+		<Setter Property="Foreground" Value="{DynamicResource PrimaryBase}"/>
+	</Style>
+
+	<Style Selector="Span.accent">
+		<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+	</Style>
+
+	<Style Selector="Span.secondary">
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<Style Selector="Span.tertiary">
+		<Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
+	</Style>
+
+</Styles>

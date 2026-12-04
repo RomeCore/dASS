@@ -15,7 +15,7 @@
 		<StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
 			<ico:VisualIcon Kind="Cloud" Width="20" Height="20"
 							  VerticalAlignment="Center"
-							  Foreground="{DynamicResource PrimaryAccentBrush}"/>
+							  Foreground="{DynamicResource PrimaryBase}"/>
 			<TextBlock Text="{loc:Loc settings.provider.manage.title}"
 					   FontSize="{DynamicResource FontSizeL}"
 					   FontWeight="Bold"
@@ -26,7 +26,7 @@
 		<StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4"
 					HorizontalAlignment="Left">
 			<Button Command="{Binding AddCommand}"
-					Classes="Primary">
+					Classes="accent">
 				<StackPanel Orientation="Horizontal" Spacing="4">
 					<ico:VisualIcon Kind="AddCircle" Width="14" Height="14"/>
 					<TextBlock Text="{loc:Loc settings.provider.add}"/>
@@ -43,7 +43,7 @@
 
 			<Button Command="{Binding DeleteCommand}"
 					IsEnabled="{Binding IsProviderSelected}"
-					Classes="Danger">
+					Classes="danger">
 				<StackPanel Orientation="Horizontal" Spacing="4">
 					<ico:VisualIcon Kind="Delete" Width="14" Height="14"/>
 					<TextBlock Text="{loc:Loc settings.provider.delete}"/>
@@ -81,7 +81,7 @@
 										   Opacity="0.6"/>
 								<TextBlock Text="{Binding ConnectionStatus}"
 										   FontSize="{DynamicResource FontSizeS}"
-										   Foreground="{DynamicResource PrimaryAccentBrush}"/>
+										   Foreground="{DynamicResource PrimaryBase}"/>
 							</StackPanel>
 						</StackPanel>
 					</StackPanel>

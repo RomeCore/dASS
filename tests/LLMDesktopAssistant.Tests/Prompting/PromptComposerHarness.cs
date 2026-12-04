@@ -29,7 +29,6 @@ internal sealed class PromptComposerHarness
 
 	public Chat Chat { get; }
 	public FakeChatSettingsService ChatSettings => _chatSettings;
-	public RecordingToolsetCache ToolsetCache { get; } = new();
 	public RecordingPromptDumpService Dump { get; } = new();
 
 	public PromptComposerHarness(params BranchedMessage[] messages)
@@ -73,11 +72,11 @@ internal sealed class PromptComposerHarness
 		new FakeQuoteRenderer(),
 		new AgentEffectiveMessagesProvider(Chat, _chatSettings, _visibility),
 		_hooks,
-		ToolsetCache,
-		new PromptAnchoredSectionProcessor(Chat, _chatSettings),
+		new PromptAnchoredSectionProcessor(Chat, _chatSettings, Chat.Services),
+		new FakeNotificationProcessor(),
 		new FakeSupersedeProcessor(),
 		new FakePromptContextCollector(_providers),
-		Dump);
+		Dump, Chat.Services);
 
 	private sealed class FakeQuoteRenderer : IChatMessageQuoteRenderer
 	{
@@ -88,54 +87,51 @@ internal sealed class PromptComposerHarness
 			=> new($"QUOTE({message.Message.Content})", []);
 	}
 
-	private sealed class FakeSupersedeProcessor : IPromptSupersedeContextProcessor
+	private sealed class FakeNotificationProcessor : IPromptNotificationProcessor
 	{
-		public void Process(ChatAgentDescriptor agent, EffectiveChatContext effectiveContext,
-			IEnumerable<IPromptSupersedeContextProvider> providers)
+		public void Process(ChatAgentDescriptor agent, EffectiveChatContext effectiveContext)
 		{
 		}
 	}
 
+	private sealed class FakeSupersedeProcessor : IPromptSupersedeContextProcessor
+	{
+		public Task ProcessAsync(ChatAgentDescriptor agent, EffectiveChatContext effectiveContext,
+			IEnumerable<PromptContextInfo> contexts, CancellationToken cancellationToken = default)
+			=> Task.CompletedTask;
+	}
+
 	private sealed class FakeLiveTailProvider(string text) : IPromptLiveTailContextProvider
 	{
-		public string Provide(EffectiveChatContext context) => text;
+		public Task<string?> ProvideAsync(PromptContextExecutionContext context, CancellationToken cancellationToken = default)
+			=> Task.FromResult<string?>(text);
 	}
 
 	private sealed class FakeSupersedeProvider(string discriminator, string text) : IPromptSupersedeContextProvider
 	{
 		public string Discriminator => discriminator;
 
-		public PromptSupersedeStampBase? GetNewStamp(PromptSupersedeStampBase? previousStamp, EffectiveChatContext context)
-			=> null;
+		public Task<PromptSupersedeStampBase?> GetNewStampAsync(PromptSupersedeStampBase? previousStamp,
+			PromptContextExecutionContext context, CancellationToken cancellationToken = default)
+			=> Task.FromResult<PromptSupersedeStampBase?>(null);
 
 		public string Render(PromptSupersedeStampBase stamp) => text;
 	}
 
-	private sealed class FakePromptContextCollector(IEnumerable<IPromptContextProvider> providers)
-		: IAddonSetCollector<PromptContextInfo>
+	private sealed class FakePromptContextCollector : IAddonSetCollector<PromptContextInfo>
 	{
-		private readonly List<PromptContextInfo> _infos = [.. providers.Select(p => new PromptContextInfo { Provider = p })];
+		private readonly AddonSet<PromptContextInfo> _set;
 
-		public IEnumerable<PromptContextInfo> GetAvailableAddons() => _infos;
+		public FakePromptContextCollector(IEnumerable<IPromptContextProvider> providers)
+		{
+			_set = new(providers.Select(p => new PromptContextInfo { Provider = p }));
+		}
 
-		public IEnumerable<PromptContextInfo> GetAddonsForChat() => _infos;
+		public AddonSet<PromptContextInfo> GetAvailableAddons() => _set;
 
-		public IEnumerable<PromptContextInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => _infos;
-	}
+		public AddonSet<PromptContextInfo> GetAddonsForChat() => _set;
 
-	internal sealed class RecordingToolsetCache : IToolsetCacheService
-	{
-		public ImmutableDictionary<string, ToolInfo> AvailableTools { get; } = ImmutableDictionary<string, ToolInfo>.Empty;
-
-		public ImmutableDictionary<string, ToolInfo> AliasedTools { get; } = ImmutableDictionary<string, ToolInfo>.Empty;
-
-		public ImmutableDictionary<string, ToolInfo> ValidTools { get; } = ImmutableDictionary<string, ToolInfo>.Empty;
-
-		public ImmutableDictionary<string, ToolInfo> ValidAliasedTools { get; } = ImmutableDictionary<string, ToolInfo>.Empty;
-
-		public int InvalidateCount { get; private set; }
-
-		public void Invalidate(ChatAgentDescriptor? agent) => InvalidateCount++;
+		public AddonSet<PromptContextInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => _set;
 	}
 
 	internal sealed class RecordingPromptDumpService : IPromptDumpService

@@ -1,23 +1,36 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json.Nodes;
 using LLMDesktopAssistant.Agents.Memory;
 using LLMDesktopAssistant.Agents.SubAgents;
 using LLMDesktopAssistant.Data;
+using LLMDesktopAssistant.Hooks;
+using LLMDesktopAssistant.Hooks.Chat;
+using LLMDesktopAssistant.Hooks.Tasks;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Services.Agents;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.Tools.Consents;
-using LLMDesktopAssistant.Tools.Specifiers;
+using LLMDesktopAssistant.Tools.Execution.Contexts;
+using LLMDesktopAssistant.Tools.Execution.Dispatch;
+using LLMDesktopAssistant.Tools.Execution.Sinks;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Utils;
+using LLMDesktopAssistant.Utils.Attachments;
 using RCLargeLanguageModels;
 using RCLargeLanguageModels.Completions;
 using RCLargeLanguageModels.Messages;
 using RCLargeLanguageModels.Messages.Attachments;
 using RCLargeLanguageModels.Metadata;
 using RCLargeLanguageModels.Tools;
+using Serilog;
+using IToolDescriptor = LLMDesktopAssistant.Tools.Execution.Domain.IToolDescriptor;
+using ToolInvocationRequest = LLMDesktopAssistant.Tools.Execution.Domain.ToolInvocationRequest;
+using ToolInvocationSource = LLMDesktopAssistant.Tools.Execution.Domain.ToolInvocationSource;
+using ToolPolicyMask = LLMDesktopAssistant.Tools.ToolPolicyMask;
+using ToolStatus = LLMDesktopAssistant.LLM.Domain.ToolStatus;
 
 namespace LLMDesktopAssistant.Agents.Tasks
 {
@@ -26,32 +39,35 @@ namespace LLMDesktopAssistant.Agents.Tasks
 	{
 		private readonly AsyncLocal<AgentTask?> _currentTask = new();
 		private readonly IModelManager _modelManager;
-		private readonly IToolApprovalService _toolApprovalService;
 		private readonly IToolMemorizationService _toolMemorizationService;
 		private readonly IUsageStatsCollector _usageStatsCollector;
 		private readonly IAgentTaskDispatcher _dispatcher;
+		private readonly IToolInvocationDispatcher _toolDispatcher;
+		private readonly IServiceProvider _services;
 		private readonly IMemoryFactStore _memoryFactStore;
 		private readonly IMemoryLogStore _memoryLogStore;
 
 		public AgentTask? Current => _currentTask.Value;
 
-		public AgentTaskExecutor(IModelManager modelManager, IToolApprovalService toolApprovalService,
+		public AgentTaskExecutor(IModelManager modelManager,
 			IToolMemorizationService toolMemorizationService, IUsageStatsCollector usageStatsCollector, IAgentTaskDispatcher dispatcher,
+			IToolInvocationDispatcher toolDispatcher, IServiceProvider services,
 			IMemoryFactStore memoryFactStore, IMemoryLogStore memoryLogStore)
 		{
 			_modelManager = modelManager;
-			_toolApprovalService = toolApprovalService;
 			_toolMemorizationService = toolMemorizationService;
 			_usageStatsCollector = usageStatsCollector;
 			_dispatcher = dispatcher;
+			_toolDispatcher = toolDispatcher;
+			_services = services;
 			_memoryFactStore = memoryFactStore;
 			_memoryLogStore = memoryLogStore;
 		}
 
-		private static IChatExecutionStatusService? GetExecutionStatusService(AgentTask task)
+		private static IExecutionInfoStatusService? GetExecutionStatusService(AgentTask task)
 		{
 			var chat = task.LaunchParameters.TriggeredChat;
-			return chat?.Services.GetService<IChatExecutionStatusService>();
+			return chat?.Services.GetService<IExecutionInfoStatusService>();
 		}
 
 		public AgentTask Execute(AgentTaskLaunchParameters parameters, CancellationToken cancellationToken = default)
@@ -78,6 +94,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 			var task = new AgentTask
 			{
 				Id = Guid.NewGuid(),
+				Executor = this,
 				Parent = parentTask,
 				LaunchParameters = parameters,
 				Completion = completionSource.Task,
@@ -204,15 +221,82 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				(_, _) => throw new Exception("This tool is not expected to be invoked directly."))));
 
 			task.Messages.AddRange(parameters.InitialMessages);
+			task.InitialMessageCount = task.Messages.Count;
 			var nativeMessages = new List<IMessage>();
-			foreach (var message in task.Messages)
-				nativeMessages.AddRange(ConvertMessageFromAgent(message, ref additionalPrompt));
-			if (additionalPrompt != null)
-				nativeMessages.Insert(0, new SystemMessage(additionalPrompt));
+
+			int startIndex = 0;
+			if (task.Messages[0] is AgentSystemMessage systemMessage)
+			{
+				if (!string.IsNullOrEmpty(additionalPrompt))
+				{
+					if (string.IsNullOrEmpty(systemMessage.Content))
+						nativeMessages.Add(new SystemMessage(additionalPrompt));
+					else
+						nativeMessages.Add(new SystemMessage($"""
+							{systemMessage.Content}
+
+							{additionalPrompt}
+							"""));
+				}
+				else
+				{
+					nativeMessages.Add(new SystemMessage(systemMessage.Content ?? string.Empty));
+				}
+				startIndex = 1;
+			}
+			for (int i = startIndex; i < task.Messages.Count; i++)
+				nativeMessages.AddRange(ConvertMessageFromAgent(task.Messages[i]));
+
+			var executionInfo = new AgentTaskExecutionInfo
+			{
+				Model = model,
+				Tools = tools,
+				NativeMessages = nativeMessages
+			};
+			task.ExecutionInfo = executionInfo;
+
+			Launch(task, completionSource, executionInfo, isContinue: false);
+
+			return task;
+		}
+
+		public void Continue(AgentTask task, IEnumerable<AgentChatMessage> messages, CancellationToken cancellationToken = default)
+		{
+			if (!task.Completed)
+				throw new InvalidOperationException("Cannot continue a task that has not completed. " +
+					"Use AgentTask.FollowUpMessages to add messages during working task.");
+
+			if (task.ExecutionInfo is not { } executionInfo)
+				throw new InvalidOperationException("Cannot continue a task that is likely was not executed using this executor.");
+
+			foreach (var message in messages)
+				task.FollowUpMessages.Enqueue(message);
+
+			var completionSource = new TaskCompletionSource<AgentTask>();
+			var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+			task.Completed = false;
+			task.Completion = completionSource.Task;
+			task.CancellationTokenSource = cts;
+			task.Exception = null;
+
+			Launch(task, completionSource, executionInfo, isContinue: true);
+		}
+
+		void Launch(AgentTask task, TaskCompletionSource<AgentTask> completionSource,
+			AgentTaskExecutionInfo executionInfo, bool isContinue)
+		{
+			task.CompletedAt = null;
+			task.BlockReason = null;
+
+			if (!isContinue)
+				task.StartedAt = DateTime.Now;
+			task.ContinuedAt = DateTime.Now;
+			task.ContinuedMessageCount = task.Messages.Count;
 
 			Task.Run(async () =>
 			{
 				task.Status = AgentTaskStatus.Executing;
+				task.NewUsageStatistics = null;
 				_currentTask.Value = task;
 				_toolMemorizationService.PushTaskAsyncScope();
 				_dispatcher.OnBeginTask(task);
@@ -221,48 +305,167 @@ namespace LLMDesktopAssistant.Agents.Tasks
 
 				try
 				{
-					await ExecuteAsync(task, model, tools, nativeMessages);
+					if (await GetBlockReasonAsync(task, isContinue, task.ContinuedAt) is { } blockReason)
+					{
+						task.BlockReason = blockReason;
+						task.Completed = true;
+						task.CompletedAt = DateTime.Now;
+						task.Status = AgentTaskStatus.Blocked;
+						task.Exception = new AgentTaskBlockedException(blockReason);
+						completionSource.SetException(task.Exception);
+						return;
+					}
+
+					await ExecuteAsync(task, executionInfo);
+
+					task.Completed = true;
+					task.CompletedAt = DateTime.Now;
 					task.Status = AgentTaskStatus.Success;
 					completionSource.SetResult(task);
 				}
 				catch (AggregateException aex) when (aex.InnerExceptions.Any(e => e is OperationCanceledException))
 				{
+					task.Completed = true;
+					task.CompletedAt = DateTime.Now;
 					task.Status = AgentTaskStatus.Cancelled;
-					completionSource.SetCanceled(cancellationToken);
+					completionSource.SetCanceled();
 				}
 				catch (OperationCanceledException)
 				{
+					task.Completed = true;
+					task.CompletedAt = DateTime.Now;
 					task.Status = AgentTaskStatus.Cancelled;
-					completionSource.SetCanceled(cancellationToken);
+					completionSource.SetCanceled();
 				}
 				catch (Exception ex)
 				{
+					task.Completed = true;
+					task.CompletedAt = DateTime.Now;
 					task.Status = AgentTaskStatus.Failed;
 					task.Exception = ex;
 					completionSource.SetException(ex);
 				}
 				finally
 				{
-					task.Completed = true;
 					_dispatcher.OnEndTask(task);
+					FireStopHooks(task, isContinue, task.ContinuedAt);
 				}
 			}, CancellationToken.None);
-
-			return task;
 		}
 
-		private async Task ExecuteAsync(AgentTask task, LLModel model,
-			ImmutableDictionary<string, AgentTool> tools, List<IMessage> nativeMessages)
+		/// <summary>
+		/// Gets the reason a <c>task.start</c> hook refused the launch, or <see langword="null"/> when it may run.
+		/// </summary>
+		/// <param name="task">The task being launched.</param>
+		/// <param name="isContinue">Whether this launch continues a finished task.</param>
+		/// <param name="launchStartedAt">The moment this launch started.</param>
+		private async Task<string?> GetBlockReasonAsync(AgentTask task, bool isContinue, DateTime launchStartedAt)
 		{
-			var cancellationToken = task.CancellationTokenSource.Token;
+			if (ResolveTaskHooks(task) is not { } hooks)
+				return null;
+
+			var result = await hooks.Dispatcher.ExecuteHooksAsync<TaskStartHookVerdict>(
+				BuildPayload(task, hooks, isContinue, launchStartedAt),
+				TaskHookEvents.ComposeStart(task.LaunchParameters.Source, isContinue),
+				DescribeTarget(task), HookExecutionFlow.Sequential,
+				cancellationToken: task.CancellationTokenSource.Token);
+
+			// A hook that broke the chain itself - a blocking second return in Lua - refuses the launch outright.
+			if (!string.IsNullOrEmpty(result.BlockingMessage))
+				return result.BlockingMessage;
+
+			if (result.Value is not { Decision: ChatHookDecision.Disallow or ChatHookDecision.Error } verdict)
+				return null;
+
+			return string.IsNullOrWhiteSpace(verdict.Reason)
+				? LocalizationManager.LocalizeStatic("task.hook.blocked")
+				: verdict.Reason;
+		}
+
+		/// <summary>
+		/// Fires <c>task.stop</c> for the launch that has just ended, in the current terminal status of the task.
+		/// </summary>
+		/// <param name="task">The task that ended.</param>
+		/// <param name="isContinue">Whether the launch that ended was a continuation.</param>
+		/// <param name="launchStartedAt">The moment the launch that ended started.</param>
+		private void FireStopHooks(AgentTask task, bool isContinue, DateTime launchStartedAt)
+		{
+			if (ResolveTaskHooks(task) is not { } hooks)
+				return;
+
+			hooks.Dispatcher.ExecuteHooksFnF(BuildPayload(task, hooks, isContinue, launchStartedAt),
+				TaskHookEvents.ComposeStop(task.LaunchParameters.Source, task.Status), DescribeTarget(task));
+		}
+
+		private sealed record TaskHookSurface(IHookDispatcher Dispatcher, int? ChatId);
+
+		private TaskHookSurface? ResolveTaskHooks(AgentTask task)
+		{
+			if (task.LaunchParameters.TriggeredChat is not { } chat)
+				return null;
+
+			try
+			{
+				if (chat.Services.GetService<IHookDispatcher>() is not { } dispatcher)
+					return null;
+
+				return new TaskHookSurface(dispatcher, chat.Services.GetService<IChatCreationConfig>()?.ChatId);
+			}
+			catch (ObjectDisposedException)
+			{
+				Log.Debug("The chat of task {TaskId} was closed; its hooks are skipped.", task.Id);
+				return null;
+			}
+		}
+
+		private static string DescribeTarget(AgentTask task) =>
+			TaskHookEvents.ComposeTarget(task.LaunchParameters.SourceId, task.LaunchParameters.TaskName);
+
+		private static TaskHookPayload BuildPayload(AgentTask task, TaskHookSurface hooks, bool isContinue,
+			DateTime launchStartedAt)
+		{
+			var parameters = task.LaunchParameters;
+			var isTerminal = task.Status is not (AgentTaskStatus.Pending or AgentTaskStatus.Executing);
+
+			return new TaskHookPayload
+			{
+				TaskId = task.Id,
+				ParentTaskId = task.Parent?.Id,
+				TaskName = parameters.TaskName,
+				Source = TaskHookEvents.DescribeSource(parameters.Source),
+				SourceId = parameters.SourceId,
+				ChatId = hooks.ChatId,
+				Hidden = parameters.Hidden,
+				TriggeredSender = parameters.TriggeredMessage?.Sender,
+				Model = task.ExecutionInfo?.Model.Descriptor.FullName ?? parameters.ModelName,
+				Behaviour = KebabEnumNames<AgentTaskExecutionBehaviour>.Serialize(parameters.Behaviour),
+				Launch = isContinue ? "continue" : "new",
+				Status = isTerminal ? TaskHookEvents.DescribeStatus(task.Status) : null,
+				BlockReason = task.BlockReason,
+				Error = task.Exception?.Message,
+				ErrorType = task.Exception?.GetType().Name,
+				MessageCount = task.Messages.Count,
+				InitialMessageCount = task.InitialMessageCount,
+				FeedbackIterations = task.FeedbackIterations,
+				SubTaskCount = task.SubTasks.Count,
+				LastGeneratedContent = task.LastGeneratedContent,
+				Usage = task.UsageStatistics,
+				NewUsage = task.NewUsageStatistics,
+				StartedAt = launchStartedAt,
+				CompletedAt = task.CompletedAt,
+				DurationMs = task.CompletedAt is { } completedAt
+					? (completedAt - launchStartedAt).TotalMilliseconds
+					: null
+			};
+		}
+
+		private async Task ExecuteAsync(AgentTask task, AgentTaskExecutionInfo info)
+		{
 			var semaphore = new SemaphoreSlim(task.LaunchParameters.MaxParallelToolCalls, task.LaunchParameters.MaxParallelToolCalls);
 
-			var executionTimer = new Stopwatch();
-			executionTimer.Start();
-
-			int totalInputTokens = 0, totalOutputTokens = 0;
-			int totalCacheHitTokens = 0, totalCacheMissTokens = 0;
-			TimeSpan totalTtft = TimeSpan.Zero, totalInferenceTime = TimeSpan.Zero;
+			// The two budgets compete: whichever is reached first refuses the call without failing the task.
+			var toolCallsUsed = 0;
+			var toolRoundsUsed = 0;
 
 			while (true)
 			{
@@ -272,14 +475,26 @@ namespace LLMDesktopAssistant.Agents.Tasks
 
 				try
 				{
+					var cancellationToken = task.CancellationTokenSource.Token;
 					cancellationToken.ThrowIfCancellationRequested();
+
+					while (task.FollowUpMessages.TryDequeue(out var followUpMessage))
+					{
+						var nativeFollowUp = ConvertMessageFromAgent(followUpMessage);
+						info.NativeMessages.AddRange(nativeFollowUp);
+						task.Messages.Add(followUpMessage);
+					}
 
 					TimeSpan? ttft = null;
 					TimeSpan inferenceTime = TimeSpan.Zero;
 
-					var response = await model.ChatStreamingAsync(nativeMessages, cancellationToken: cancellationToken);
+					var response = await info.Model.ChatStreamingAsync(info.NativeMessages,
+						cancellationToken: cancellationToken);
+
+					cancellationToken.ThrowIfCancellationRequested();
+
 					IAssistantMessage responseMessage = response.Message;
-					nativeMessages.Add(responseMessage);
+					info.NativeMessages.Add(responseMessage);
 
 					var agentMessage = new AgentAssistantMessage
 					{
@@ -287,7 +502,9 @@ namespace LLMDesktopAssistant.Agents.Tasks
 						Content = responseMessage.Content
 					};
 					agentMessage.Attachments.AddRange(responseMessage.Attachments
-						.Select(a => AgentAttachment.TryConvertFromNativeAttachment(a)).Where(a => a != null)!);
+						.Select(a => AgentNativeAttachment.TryFromNative(a)).Where(a => a != null)!);
+
+					var roundCounted = 0;
 
 					async Task<IToolMessage> ProcessToolCall(IToolCall toolCall)
 					{
@@ -295,10 +512,25 @@ namespace LLMDesktopAssistant.Agents.Tasks
 						if (task.LaunchParameters.Behaviour is AgentTaskExecutionBehaviour.OnlyResponse)
 							return new ToolMessage(string.Empty, toolCall.Id, toolCall.ToolName);
 
+						// One assistant message is one round, however many calls it carries.
+						if (Interlocked.Exchange(ref roundCounted, 1) == 0)
+							Interlocked.Increment(ref toolRoundsUsed);
+
+						var calls = Interlocked.Increment(ref toolCallsUsed);
+						if ((task.LaunchParameters.MaxToolCalls is { } maxCalls && calls > maxCalls) ||
+							(task.LaunchParameters.MaxToolRounds is { } maxRounds && toolRoundsUsed > maxRounds))
+						{
+							Interlocked.Decrement(ref toolCallsUsed);
+							return await ExecuteToolAsync(toolCall, agentMessage, task, info.Tools,
+								$"The tool call was not executed: this task exhausted its tool budget. " +
+								"Finish the answer with the information you already have.",
+								cancellationToken);
+						}
+
 						await semaphore.WaitAsync(cancellationToken);
 						try
 						{
-							return await ExecuteToolAsync(toolCall, agentMessage, task, tools, cancellationToken);
+							return await ExecuteToolAsync(toolCall, agentMessage, task, info.Tools, null, cancellationToken);
 						}
 						finally
 						{
@@ -318,7 +550,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 					{
 						void PartAdded(object? sender, AssistantMessageDelta delta)
 						{
-							ttft ??= executionTimer.Elapsed;
+							ttft ??= messageExecutionTimer.Elapsed;
 
 							if (delta.DeltaReasoningContent != null)
 								agentMessage.ReasoningContent = responseMessage.ReasoningContent;
@@ -331,7 +563,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 
 							if (delta.NewAttachments != null)
 								agentMessage.Attachments.AddRange(delta.NewAttachments
-									.Select(a => AgentAttachment.TryConvertFromNativeAttachment(a)).Where(a => a != null)!);
+									.Select(a => AgentNativeAttachment.TryFromNative(a)).Where(a => a != null)!);
 
 							if (delta.NewToolCalls != null)
 								foreach (var toolCall in delta.NewToolCalls)
@@ -356,11 +588,9 @@ namespace LLMDesktopAssistant.Agents.Tasks
 					ttft ??= TimeSpan.Zero;
 					inferenceTime = inferenceTimer.Elapsed;
 					inferenceTimer.Restart();
-					totalTtft += ttft.Value;
-					totalInferenceTime += inferenceTime;
 
 					int inputTokens = 0, outputTokens = 0;
-					int cacheHitTokens = 0, cacheMissTokens = 0;
+					int cacheCreateTokens = 0, cacheHitTokens = 0, cacheMissTokens = 0;
 
 					if (response.UsageMetadata is IUsageMetadata usageMetadata)
 					{
@@ -369,9 +599,11 @@ namespace LLMDesktopAssistant.Agents.Tasks
 
 						if (usageMetadata is IUsageCacheMetadata cacheMetadata)
 						{
+							cacheCreateTokens = cacheMetadata.CachedTokens;
 							cacheHitTokens = cacheMetadata.InputCacheHitTokens;
 							cacheMissTokens = cacheMetadata.InputCacheMissTokens;
 
+							if (cacheCreateTokens < 0) cacheCreateTokens = 0;
 							if (cacheHitTokens < 0) cacheHitTokens = 0;
 							if (cacheMissTokens < 0) cacheMissTokens = 0;
 						}
@@ -380,15 +612,11 @@ namespace LLMDesktopAssistant.Agents.Tasks
 						if (outputTokens < 0) outputTokens = 0;
 					}
 
-					totalInputTokens += inputTokens;
-					totalOutputTokens += outputTokens;
-					totalCacheHitTokens += cacheHitTokens;
-					totalCacheMissTokens += cacheMissTokens;
-
 					agentMessage.UsageStatistics = new AgentUsageStatistics
 					{
 						InputTokens = inputTokens,
 						OutputTokens = outputTokens,
+						CacheCreateTokens = cacheCreateTokens,
 						InputCacheHitTokens = cacheHitTokens,
 						InputCacheMissTokens = cacheMissTokens,
 						TimeToFirstToken = ttft.Value,
@@ -396,39 +624,68 @@ namespace LLMDesktopAssistant.Agents.Tasks
 						ExecutionTime = messageExecutionTimer.Elapsed
 					};
 
-					task.UsageStatistics = new AgentUsageStatistics
+					if (task.UsageStatistics is { } prevStats)
 					{
-						InputTokens = totalInputTokens,
-						OutputTokens = totalOutputTokens,
-						InputCacheHitTokens = totalCacheHitTokens,
-						InputCacheMissTokens = totalCacheMissTokens,
-						TimeToFirstToken = totalTtft,
-						InferenceTime = totalInferenceTime,
-						ExecutionTime = executionTimer.Elapsed
-					};
+						task.UsageStatistics = new AgentUsageStatistics
+						{
+							InputTokens = prevStats.InputTokens + inputTokens,
+							OutputTokens = prevStats.OutputTokens + outputTokens,
+							CacheCreateTokens = prevStats.CacheCreateTokens + cacheCreateTokens,
+							InputCacheHitTokens = prevStats.InputCacheHitTokens + cacheHitTokens,
+							InputCacheMissTokens = prevStats.InputCacheMissTokens + cacheMissTokens,
+							TimeToFirstToken = prevStats.TimeToFirstToken + ttft.Value,
+							InferenceTime = prevStats.InferenceTime + inferenceTime,
+							ExecutionTime = prevStats.ExecutionTime + messageExecutionTimer.Elapsed
+						};
+					}
+					else
+					{
+						task.UsageStatistics = agentMessage.UsageStatistics;
+					}
 
-					_usageStatsCollector.RecordUsage(model.Descriptor.FullName,
+					if (task.NewUsageStatistics is { } prevNewStats)
+					{
+						task.NewUsageStatistics = new AgentUsageStatistics
+						{
+							InputTokens = prevNewStats.InputTokens + inputTokens,
+							OutputTokens = prevNewStats.OutputTokens + outputTokens,
+							CacheCreateTokens = prevNewStats.CacheCreateTokens + cacheCreateTokens,
+							InputCacheHitTokens = prevNewStats.InputCacheHitTokens + cacheHitTokens,
+							InputCacheMissTokens = prevNewStats.InputCacheMissTokens + cacheMissTokens,
+							TimeToFirstToken = prevNewStats.TimeToFirstToken + ttft.Value,
+							InferenceTime = prevNewStats.InferenceTime + inferenceTime,
+							ExecutionTime = prevNewStats.ExecutionTime + messageExecutionTimer.Elapsed
+						};
+					}
+					else
+					{
+						task.NewUsageStatistics = agentMessage.UsageStatistics;
+					}
+
+					_usageStatsCollector.RecordUsage(info.Model.Descriptor.FullName,
 						inputTokens, outputTokens,
 						cacheHitTokens, cacheMissTokens,
 						messageExecutionTimer.ElapsedMilliseconds,
 						success: true);
 
-					nativeMessages.AddRange(await Task.WhenAll(toolCallTasks));
+					info.NativeMessages.AddRange(await Task.WhenAll(toolCallTasks));
 
 					if (task.LaunchParameters.Behaviour
 						is AgentTaskExecutionBehaviour.ExecuteOnce or AgentTaskExecutionBehaviour.OnlyResponse)
 						break;
 
-					if (agentMessage.ToolCalls.Count == 0)
+					if (agentMessage.ToolCalls.Count == 0 && task.FollowUpMessages.IsEmpty)
 					{
+						cancellationToken.ThrowIfCancellationRequested();
+
 						if (task.LaunchParameters.FeedbackFunc is not null)
 						{
 							var feedbackMessage = await task.LaunchParameters.FeedbackFunc.Invoke(task, cancellationToken);
 							if (feedbackMessage != null)
 							{
 								task.Messages.Add(feedbackMessage);
-								nativeMessages.Add(new UserMessage(Senders.User, feedbackMessage.Content ?? string.Empty,
-									feedbackMessage.Attachments.Select(ConvertAttachmentFromAgent)));
+								info.NativeMessages.Add(new UserMessage(Senders.User, feedbackMessage.Content ?? string.Empty,
+									ConvertAttachments(feedbackMessage.Attachments)));
 								task.FeedbackIterations++;
 								continue;
 							}
@@ -439,7 +696,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				}
 				catch (Exception ex)
 				{
-					_usageStatsCollector.RecordUsage(model.Descriptor.FullName,
+					_usageStatsCollector.RecordUsage(info.Model.Descriptor.FullName,
 						0, 0,
 						0, 0,
 						messageExecutionTimer.ElapsedMilliseconds,
@@ -453,19 +710,20 @@ namespace LLMDesktopAssistant.Agents.Tasks
 					inferenceTimer.Stop();
 				}
 			}
-
-			executionTimer.Stop();
 		}
 
+		/// <summary>
+		/// Executes a tool call. Providing <paramref name="tools"/> with null will cause emit an error message.
+		/// </summary>
 		private async Task<IToolMessage> ExecuteToolAsync(IToolCall toolCall, AgentAssistantMessage message,
-			AgentTask task, ImmutableDictionary<string, AgentTool> tools, CancellationToken cancellationToken = default)
+			AgentTask task, ImmutableDictionary<string, IToolDescriptor> tools, string? error, CancellationToken cancellationToken = default)
 		{
 			if (toolCall is not IFunctionToolCall functionCall)
 				throw new ArgumentException($"Tool call '{toolCall}' is not a function tool call.");
 
 			var agentToolCall = new AgentToolCall
 			{
-				Status = AgentToolCallStatus.Pending,
+				Status = ToolStatus.Pending,
 				ToolCallId = toolCall.Id,
 				ToolName = toolCall.ToolName,
 				Arguments = functionCall.Args,
@@ -491,251 +749,68 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				}
 			}
 
-			if (!tools.TryGetValue(toolCall.ToolName, out var tool))
+			if (error is not null)
 			{
 				agentToolCall.Result = new AgentToolCallResult
 				{
 					Success = false,
-					Content = $"Tool '{toolCall.ToolName}' not found."
+					Content = error
 				};
-				agentToolCall.Status = AgentToolCallStatus.Failed;
+				agentToolCall.Status = ToolStatus.Rejected;
+
 				return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
 					toolCall.Id, toolCall.ToolName);
 			}
-
-			JsonNode? args;
-			try
+			else
 			{
-				args = TolerantJsonParser.Parse(functionCall.Args);
-			}
-			catch (Exception ex)
-			{
-				agentToolCall.Result = new AgentToolCallResult
-				{
-					Success = false,
-					Content = $"Failed to parse args: " + ex.Message // Even with tolerant parser lol
-				};
-				agentToolCall.Status = AgentToolCallStatus.Failed;
-				return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
-					toolCall.Id, toolCall.ToolName);
-			}
+				tools.TryGetValue(toolCall.ToolName, out var descriptor);
 
-			try
-			{
-				agentToolCall.Status = AgentToolCallStatus.PreExecuting;
-				var previewResult = await tool.PreExecuteAsync(args, cancellationToken);
-				agentToolCall.ExpectedBehaviour = previewResult.ExpectedBehaviour;
-
-				if (previewResult.InterruptingSuccess != null)
+				var request = new ToolInvocationRequest
 				{
-					agentToolCall.Result = new AgentToolCallResult
+					Source = ToolInvocationSource.AgentTask,
+					Call = agentToolCall,
+					Descriptor = descriptor ?? new Tools.Execution.Domain.MissingToolDescriptor(toolCall.ToolName),
+					Confirmation = new TaskConfirmationSink(task, GetExecutionStatusService(task), _toolMemorizationService),
+					ContextFactory = new TaskToolContextFactory(task.LaunchParameters.TriggeredChat,
+						task.LaunchParameters.TriggeredChat?.Services ?? _services, task.LaunchParameters.SourceId),
+					Host = message,
+					RunningInUi = false,
+					SkipSynchronization = task.LaunchParameters.SkipToolSynchronization,
+					EffectiveBehaviours = new ToolPolicyMask
 					{
-						Success = previewResult.InterruptingSuccess.Value,
-						Content = string.IsNullOrEmpty(previewResult.InterruptingContent) ?
-							(previewResult.InterruptingSuccess.Value ? "Tool execution completed." : "Tool execution failed.")
-							: previewResult.InterruptingContent,
-						Attachments = previewResult.InterruptingAttachments
-					};
-					agentToolCall.Status = previewResult.InterruptingSuccess.Value ? AgentToolCallStatus.Success : AgentToolCallStatus.Failed;
-					return new ToolMessage(new ToolResult(previewResult.InterruptingSuccess.Value ? ToolResultStatus.Success : ToolResultStatus.Error,
-						agentToolCall.Result.Content, agentToolCall.Result.Attachments.Select(ConvertAttachmentFromAgent)), toolCall.Id, toolCall.ToolName);
-				}
-
-				var autoApproveBehaviours = task.LaunchParameters.AutoApproveBehaviours;
-				var disallowedBehaviours = task.LaunchParameters.DisallowedBehaviours;
-
-				if (tool.PolicyMask is { } policyMask)
-				{
-					autoApproveBehaviours |= policyMask.AutoApproveBehaviours;
-					disallowedBehaviours |= policyMask.DisallowedBehaviours;
-					autoApproveBehaviours &= ~policyMask.DisallowedBehaviours;
-					disallowedBehaviours &= ~policyMask.AutoApproveBehaviours;
-				}
-
-				// Specifier layer: evaluated only for policy-based approval levels.
-				SpecifierVerdict specifierVerdict = SpecifierVerdict.None;
-				string? specifierMessage = null;
-				if (tool.ApprovalLevel.IsPolicyBased() && tool.Specifiers.Count > 0 &&
-					previewResult.SharedContext is ToolExecutionContext specifierContext)
-				{
-					var specifierResult = SpecifierEngine.Evaluate(tool.Specifiers, tool.AnalyzeSpecifier,
-						args, specifierContext, tool.SpecifierParameters, tool.SpecifierAggregationMode);
-					specifierVerdict = specifierResult.Verdict;
-					specifierMessage = specifierResult.Message;
-				}
-
-				var (decision, decisionMessage) = _toolApprovalService.ApproveTool(
-					tool.ApprovalLevel, previewResult.ExpectedBehaviour, autoApproveBehaviours, disallowedBehaviours);
-
-				// Combine the specifier verdict with the policy decision.
-				if (tool.ApprovalLevel.IsPolicyBased() && tool.Specifiers.Count > 0)
-				{
-					decision = SpecifierEngine.Combine(specifierVerdict, decision,
-						tool.SpecifierUnionMode ?? SpecifierBehaviourUnionMode.CombineSoft);
-					if (decision == ToolPolicyDecision.Disallow && specifierVerdict == SpecifierVerdict.Deny)
-						decisionMessage = specifierMessage ?? decisionMessage;
-				}
-
-				// Apply the memorized user decision (if any), unless the policy already disallowed the tool.
-				var triggeredChat = task.LaunchParameters.TriggeredChat;
-				if (tool.ApprovalLevel.IsPolicyBased() &&
-					_toolMemorizationService.TryGetMemorizedDecision(triggeredChat, agentToolCall.ToolName, out var memorizedDecision, out var memorizedMessage) &&
-					decision != ToolPolicyDecision.Disallow)
-				{
-					decision = memorizedDecision;
-					if (memorizedDecision == ToolPolicyDecision.Disallow)
-						decisionMessage = memorizedMessage ?? "The tool execution was denied by the user.";
-				}
-
-				if (decision == ToolPolicyDecision.Disallow)
-				{
-					agentToolCall.Result = new AgentToolCallResult
-					{
-						Success = false,
-						Content = decisionMessage
-					};
-					agentToolCall.Status = AgentToolCallStatus.Failed;
-					return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
-						toolCall.Id, toolCall.ToolName);
-				}
-
-				string? additionalNotes = null;
-
-				if (decision == ToolPolicyDecision.Ask)
-				{
-					using var confirmation = GetExecutionStatusService(task)?.WithConfirmation();
-
-					var request = new AgentToolCallConfirmationRequest
-					{
-						ToolCall = agentToolCall,
-						UserConfirmationSource = new TaskCompletionSource<ToolConsentResult>()
-					};
-
-					task.ToolCallConfirmationRequests.Add(request);
-					try
-					{
-						agentToolCall.Status = AgentToolCallStatus.Confirming;
-						var consentResult = await request.UserConfirmationSource.Task.WaitAsync(cancellationToken);
-						_toolMemorizationService.MemorizeConsent(triggeredChat, agentToolCall.ToolName, consentResult);
-						if (consentResult.Memorization == ToolApprovalMemorization.Always && triggeredChat != null)
-							MemorizeAlwaysInToolset(task, agentToolCall.ToolName, consentResult.IsApproved);
-
-						if (!consentResult.IsApproved)
-						{
-							agentToolCall.Result = new AgentToolCallResult
-							{
-								Success = false,
-								Content = !string.IsNullOrEmpty(consentResult.Notes) ?
-									$"User denied the tool execution. Reason: {consentResult.Notes}." :
-									"User denied the tool execution without the reason."
-							};
-							agentToolCall.Status = AgentToolCallStatus.Failed;
-							return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
-								toolCall.Id, toolCall.ToolName);
-						}
-
-						additionalNotes = consentResult.Notes;
+						AutoApproveBehaviours = task.LaunchParameters.AutoApproveBehaviours,
+						DisallowedBehaviours = task.LaunchParameters.DisallowedBehaviours
 					}
-					finally
-					{
-						task.ToolCallConfirmationRequests.Remove(request);
-					}
-				}
+				};
 
-				agentToolCall.Status = AgentToolCallStatus.Executing;
-				var result = await tool.ExecuteAsync(args, previewResult.SharedContext, cancellationToken);
+				await _toolDispatcher.RunAsync(request, cancellationToken);
 
 				agentToolCall.Result = new AgentToolCallResult
 				{
-					Success = result.Success,
-					Content = !string.IsNullOrEmpty(additionalNotes) ?
-						$"{result.Content}\nUser has provided additional notes: {additionalNotes}." :
-						result.Content,
-					Attachments = result.Attachments
+					Success = agentToolCall.Status == ToolStatus.Success,
+					Content = ToolCallContentBuilder.Build(
+						agentToolCall.ResultContent, agentToolCall.Attachments, agentToolCall.ModelFacingNotes),
+					Attachments = agentToolCall.Attachments.ToImmutableList()
 				};
-				agentToolCall.Status = result.Success ? AgentToolCallStatus.Success : AgentToolCallStatus.Failed;
-				return new ToolMessage(new ToolResult(result.Success ? ToolResultStatus.Success : ToolResultStatus.Error,
-					agentToolCall.Result.Content, agentToolCall.Result.Attachments.Select(ConvertAttachmentFromAgent)), toolCall.Id, toolCall.ToolName);
-			}
-			catch (AggregateException aex) when (aex.InnerExceptions.Any(e => e is OperationCanceledException))
-			{
-				agentToolCall.Result = new AgentToolCallResult
-				{
-					Success = false,
-					Content = $"Tool execution was canceled."
-				};
-				agentToolCall.Status = AgentToolCallStatus.Cancelled;
-				return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
-					toolCall.Id, toolCall.ToolName);
-			}
-			catch (OperationCanceledException)
-			{
-				agentToolCall.Result = new AgentToolCallResult
-				{
-					Success = false,
-					Content = $"Tool execution was canceled."
-				};
-				agentToolCall.Status = AgentToolCallStatus.Cancelled;
-				return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
-					toolCall.Id, toolCall.ToolName);
-			}
-			catch (Exception ex)
-			{
-				agentToolCall.Result = new AgentToolCallResult
-				{
-					Success = false,
-					Content = $"Tool execution failed: " + ex.Message
-				};
-				agentToolCall.Status = AgentToolCallStatus.Failed;
-				return new ToolMessage(new ToolResult(ToolResultStatus.Error, agentToolCall.Result.Content),
-					toolCall.Id, toolCall.ToolName);
+
+				var resultStatus = agentToolCall.Status == ToolStatus.Success
+					? ToolResultStatus.Success
+					: ToolResultStatus.Error;
+				return new ToolMessage(new ToolResult(resultStatus, agentToolCall.Result.Content,
+					ConvertAttachments(agentToolCall.Result.Attachments)), toolCall.Id, toolCall.ToolName);
 			}
 		}
 
-		private static void MemorizeAlwaysInToolset(AgentTask task, string toolName, bool approved)
-		{
-			var chat = task.LaunchParameters.TriggeredChat;
-			var senderAgentId = (task.LaunchParameters.TriggeredMessage as LLM.Domain.AssistantMessage)?.SenderAgentId;
-			if (chat == null || senderAgentId == null)
-				return;
-
-			var agentManager = chat.Services.GetService<IAgentManagementService>();
-			var chatSettings = chat.Services.GetService<IChatSettingsService>();
-			if (agentManager == null || chatSettings == null)
-				return;
-
-			var agent = agentManager.GetAgentDescriptor(senderAgentId.Value);
-			ToolConsentPersister.MemorizeAlways(agent, chatSettings, toolName, approved);
-		}
-
-		private static IEnumerable<IMessage> ConvertMessageFromAgent(AgentChatMessage agentMessage, ref string? additionalSysPrompt)
+		private static IEnumerable<IMessage> ConvertMessageFromAgent(AgentChatMessage agentMessage)
 		{
 			switch (agentMessage)
 			{
 				case AgentSystemMessage systemMessage:
-					if (additionalSysPrompt != null)
-					{
-						var addPrompt = additionalSysPrompt;
-						additionalSysPrompt = null;
-						if (string.IsNullOrEmpty(systemMessage.Content))
-						{
-							return [new SystemMessage(addPrompt)];
-						}
-						else
-						{
-							return [new SystemMessage($"""
-								{systemMessage.Content}
-
-								{addPrompt}
-								""")];
-						}
-					}
-
 					return [new SystemMessage(systemMessage.Content ?? string.Empty)];
 
 				case AgentUserMessage userMessage:
 					return [new UserMessage(Senders.User, userMessage.Content ?? string.Empty,
-						userMessage.Attachments.Select(ConvertAttachmentFromAgent))];
+						ConvertAttachments(userMessage.Attachments))];
 
 				case AgentAssistantMessage assistantMessage:
 
@@ -749,7 +824,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 					}
 
 					var nativeAssistantMessage = new AssistantMessage(assistantMessage.Content, assistantMessage.ReasoningContent,
-						toolCalls, assistantMessage.Attachments.Select(ConvertAttachmentFromAgent));
+						toolCalls, ConvertAttachments(assistantMessage.Attachments));
 
 					return [nativeAssistantMessage, ..toolMessages];
 
@@ -764,23 +839,16 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				return new ToolResult(ToolResultStatus.NoResult, "Tool call has given no result.");
 
 			var status = agentToolResult.Success ? ToolResultStatus.Success : ToolResultStatus.Error;
-			return new ToolResult(status, agentToolResult.Content, agentToolResult.Attachments.Select(ConvertAttachmentFromAgent));
+			return new ToolResult(status, agentToolResult.Content, ConvertAttachments(agentToolResult.Attachments));
 		}
 
-		private static IAttachment ConvertAttachmentFromAgent(AgentAttachment agentAttachment)
-		{
-			switch (agentAttachment.Type)
-			{
-				case AgentAttachmentType.Image:
-					return new ImageAttachment(agentAttachment.Url);
-				case AgentAttachmentType.Audio:
-					return new AudioAttachment(agentAttachment.Url);
-				case AgentAttachmentType.Video:
-					return new VideoAttachment(agentAttachment.Url);
-
-				default:
-					throw new ArgumentOutOfRangeException(nameof(agentAttachment), $"Unknown attachment type: {agentAttachment.Type}");
-			}
-		}
+		/// <summary>
+		/// Projects task attachments onto the native attachments the model receives. Text contributions have
+		/// no native form and are sent as content by the call's own projection instead.
+		/// </summary>
+		private static IEnumerable<IAttachment> ConvertAttachments(IEnumerable<AgentAttachment> attachments) =>
+			attachments.OfType<INativeChatAttachment>()
+				.Select(attachment => attachment.Native)
+				.OfType<IAttachment>();
 	}
 }

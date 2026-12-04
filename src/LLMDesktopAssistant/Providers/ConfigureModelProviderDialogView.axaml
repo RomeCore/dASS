@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -18,7 +18,7 @@
 			<StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
 				<ico:VisualIcon Kind="Settings" Width="20" Height="20"
 									VerticalAlignment="Center"
-									Foreground="{DynamicResource PrimaryAccentBrush}"/>
+									Foreground="{DynamicResource PrimaryBase}"/>
 				<TextBlock Text="{loc:Loc settings.provider.add.title}"
 							 FontSize="{DynamicResource FontSizeL}"
 							 FontWeight="Bold"
@@ -62,7 +62,7 @@
 			<!-- Test Connection + Refresh Models -->
 			<StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4">
 				<Button Command="{Binding TestConnectionCommand}"
-						Classes="Primary">
+						Classes="accent">
 					<StackPanel Orientation="Horizontal" Spacing="4">
 						<ico:VisualIcon Kind="Link" Width="16" Height="16"/>
 						<TextBlock Text="{loc:Loc settings.provider.test_connection}"/>
@@ -94,19 +94,19 @@
 								 VerticalAlignment="Center"/>
 				
 					<Button Command="{Binding SelectAllCommand}"
-							Classes="IconButton"
+							Classes="icon"
 							ToolTip.Tip="{loc:Loc model.selector.select_all}">
 						<ico:VisualIcon Kind="SelectAll" Width="14" Height="14"/>
 					</Button>
 
 					<Button Command="{Binding DeselectAllCommand}"
-							Classes="IconButton"
+							Classes="icon"
 							ToolTip.Tip="{loc:Loc model.selector.deselect_all}">
 						<ico:VisualIcon Kind="SelectOff" Width="14" Height="14"/>
 					</Button>
 				</StackPanel>
 
-				<Border BorderBrush="{DynamicResource DefaultForeground}"
+				<Border BorderBrush="{DynamicResource BorderDefault}"
 								BorderThickness="1"
 								CornerRadius="4"
 								MaxHeight="300">
@@ -118,10 +118,7 @@
 
 									<Panel>
 								
-										<Border BorderThickness="0,0,0,1"
-														BorderBrush="{DynamicResource DefaultForeground}"
-														Opacity="0.3"
-														Padding="4"/>
+										<Separator Classes="flush" VerticalAlignment="Bottom"/>
 									
 										<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
 													ColumnSpacing="6">
@@ -260,7 +257,7 @@
 							 Width="180"
 							 PlaceholderText="{loc:Loc settings.provider.custom.displayname.placeholder}"/>
 					<Button Command="{Binding AddCustomModelCommand}"
-							Classes="Primary"
+							Classes="accent"
 							VerticalAlignment="Stretch">
 						<StackPanel Orientation="Horizontal" Spacing="4">
 							<ico:VisualIcon Kind="Add" Width="14" Height="14"/>
@@ -275,7 +272,7 @@
 							 IsVisible="{Binding CustomModelError, Converter={StaticResource StringNonEmptyToBooleanConverter}}"/>
 
 				<!-- Custom model list -->
-				<Border BorderBrush="{DynamicResource DefaultForeground}"
+				<Border BorderBrush="{DynamicResource BorderDefault}"
 							 BorderThickness="1"
 							 CornerRadius="4"
 							 MaxHeight="200"
@@ -287,10 +284,7 @@
 								<DataTemplate x:DataType="local:ModelDescriptor">
 									<Panel>
 
-										<Border BorderThickness="0,0,0,1"
-												BorderBrush="{DynamicResource DefaultForeground}"
-												Opacity="0.3"
-												Padding="4"/>
+										<Separator Classes="flush" VerticalAlignment="Bottom"/>
 
 										<Grid ColumnDefinitions="*,Auto"
 													ColumnSpacing="6">
@@ -315,7 +309,7 @@
 														 IsVisible="{Binding DisplayName, Converter={StaticResource StringNonEmptyToBooleanConverterInverted}}"/>
 
 											<Button Grid.Column="1"
-													Classes="IconButton"
+													Classes="icon"
 													Command="{Binding #VMRoot.DataContext.RemoveCustomModelCommand}"
 													CommandParameter="{Binding}"
 													ToolTip.Tip="{loc:Loc settings.provider.custom.remove.tooltip}"
@@ -346,7 +340,7 @@
 
 				<Button Content="{loc:Loc common.close}"
 								Command="{Binding CloseCommand}"
-								Classes="Primary"/>
+								Classes="accent"/>
 
 			</StackPanel>
 

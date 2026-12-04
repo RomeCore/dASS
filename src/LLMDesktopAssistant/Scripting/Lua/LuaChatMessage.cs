@@ -1,11 +1,8 @@
 using System.Runtime.CompilerServices;
 using AsyncLua;
 using AsyncLua.Values;
-using Avalonia.Media;
-using LLMDesktopAssistant.Controls.Icons;
 using LLMDesktopAssistant.LLM.Domain;
-using LLMDesktopAssistant.LLM.MVVM.Additional;
-using LLMDesktopAssistant.LLM.Services.Attachments;
+using LLMDesktopAssistant.LLM.MVVM.Additional.Context;
 using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua
@@ -27,30 +24,30 @@ namespace LLMDesktopAssistant.Scripting.Lua
 	/// </remarks>
 	public sealed class LuaChatMessage
 	{
-		private static readonly ConditionalWeakTable<BranchedMessage, LuaChatMessage> _cache = new();
+		private static readonly ConditionalWeakTable<BranchedMessage, LuaChatMessage> _cache = [];
 
 		/// <summary>
 		/// Wraps a branched message into a <c>chat_message</c> userdata, reusing the cached handle when one exists.
 		/// </summary>
 		[LuaHidden]
-		public static LuaUserData Wrap(BranchedMessage message)
+		public static LuaUserData Wrap(BranchedMessage message, LuaDataAttachmentDispatcher dispatcher)
 		{
-			var handle = _cache.GetValue(message, m => new LuaChatMessage(m));
+			var handle = _cache.GetValue(message, m => new LuaChatMessage(m, dispatcher));
 			return new LuaUserData(handle, "chat_message")
 			{
 				Metatable = UserDataMetatableGenerator.GetOrCreate(typeof(LuaChatMessage))
 			};
 		}
 
-		/// <summary>
-		/// The underlying branched message. Hidden from Lua.
-		/// </summary>
 		[LuaHidden]
 		public BranchedMessage Message { get; }
 
-		private LuaChatMessage(BranchedMessage message)
+		private readonly LuaDataAttachmentDispatcher _dispatcher;
+
+		private LuaChatMessage(BranchedMessage message, LuaDataAttachmentDispatcher dispatcher)
 		{
 			Message = message;
+			_dispatcher = dispatcher;
 		}
 
 		// === Read/write ===
@@ -59,6 +56,28 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			get => Message.Message.Content;
 			set => Message.Message.Content = value ?? string.Empty;
+		}
+
+		public string? ReasoningSignature
+		{
+			get => (Message.Message as AssistantMessage)?.ReasoningSignature;
+			set
+			{
+				if (Message.Message is not AssistantMessage assistant)
+					throw new LuaRuntimeException("chat_message.reasoning_signature can only be set on assistant messages");
+				assistant.ReasoningSignature = value;
+			}
+		}
+
+		public string? ReasoningContent
+		{
+			get => (Message.Message as AssistantMessage)?.ReasoningContent;
+			set
+			{
+				if (Message.Message is not AssistantMessage assistant)
+					throw new LuaRuntimeException("chat_message.reasoning_content can only be set on assistant messages");
+				assistant.ReasoningContent = value;
+			}
 		}
 
 		public string? Error
@@ -88,108 +107,64 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 		public int Id => Message.MessageId;
 
-		public int Index => Message.MessageIndex;
+		public int Index => Message.MessageIndex + 1;
 
-		public int BranchIndex => Message.SelectedBranchIndex;
+		public int BranchIndex => Message.SelectedBranchIndex + 1;
 
 		public int BranchesCount => Message.AvailableBranchesCount;
 
+		public bool? IsUserLike
+		{
+			get
+			{
+				if (Message.Message is AssistantMessage assistant)
+					return assistant.IsUserLike;
+				return null;
+			}
+		}
+
+		public LuaChatMessageUsage? Usage => field ??= Message.Message.AdditionalData.TryGet<TokenCostViewModel>() is { } tokenCost ?
+			new LuaChatMessageUsage(tokenCost) : null;
+
 		// === Appending parts ===
 
-		public void AppendPart(string? title, string? icon, string? color)
+		/// <summary>
+		/// Appends one part described by a spec table, updating the part that already carries its key.
+		/// </summary>
+		/// <param name="spec">The spec table; see <c>dass.chat.append_part</c> for its fields.</param>
+		/// <returns>The appended or updated part as a <c>chat_part</c> handle.</returns>
+		public LuaUserData AppendPart(object? spec)
 		{
-			Message.Message.AdditionalData.Add(new AdditionalMessagePart
-			{
-				ChipTitle = ToTitle(title),
-				ChipIcon = ParseIcon(icon),
-				ChipColor = ParseColor(color),
-				IsRestorable = false
-			});
+			var part = LuaAttachmentPartAppender.Append(Message.Message, spec, "chat_message:append_part(spec)");
+			return LuaChatPart.Wrap(new LuaChatPart(Message.Message, part));
 		}
 
-		public void AppendContentPart(string? content, string? title, string? icon, string? color)
+		/// <summary>
+		/// Appends one attachable handle to the message.
+		/// </summary>
+		/// <param name="handle">The Lua-side attachable handle.</param>
+		/// <param name="options">The presentation options, or <see langword="null"/> when none were passed.</param>
+		public void AppendData(object? handle, object? options = null)
 		{
-			Message.Message.AdditionalData.Add(new AdditionalMessageContentPart
-			{
-				Content = content ?? string.Empty,
-				ChipTitle = ToTitle(title),
-				ChipIcon = ParseIcon(icon),
-				ChipColor = ParseColor(color),
-				IsRestorable = false
-			});
+			const string call = "chat_message:append_data(handle, options)";
+
+			var parsed = LuaAttachmentDataOptions.Parse(options, call);
+			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
+			var item = parsed.Apply(payload, LuaAttachmentHostKind.Message, call);
+
+			// Re-appending a payload under its own key would replace and dispose the live object itself.
+			if (LuaAttachmentDataOptions.IsAlreadyAttached(Message.Message, item))
+				return;
+
+			Message.Message.AddAttachment(item);
 		}
 
-		public void AppendAttachmentPart(object? attachment, string? title, string? icon, string? color)
-		{
-			if (attachment is not LuaImage image)
-				throw new LuaRuntimeException(
-					"chat_message:append_attachment_part(attachment, ...): 'attachment' must be an image handle " +
-					"created by image.load()/image.create().");
-
-			Message.Message.AdditionalData.Add(new NativeAttachmentMessagePart
-			{
-				NativeAttachment = new SerializableImageAttachment(image.Format, image.ToBase64()),
-				ChipTitle = ToTitle(title),
-				ChipIcon = ParseIcon(icon),
-				ChipColor = ParseColor(color),
-				IsRestorable = false
-			});
-		}
-
-		public void AppendData(params object?[] controls)
-		{
-			foreach (var control in controls)
-			{
-				if (control is not LuaUiControl uiControl)
-					throw new LuaRuntimeException(
-						"chat_message:append_data(...): arguments must be 'uicontrol' userdata created by " +
-						"dass.ui.create_control().");
-
-				var additional = new DynamicAxamlControlAdditionalData(uiControl.Xaml, uiControl.ViewModel);
-
-				// Follow the handle: ui:set_xaml(xaml) re-renders every control appended from it.
-				void OnXamlChanged(object? _, EventArgs __) => additional.Axaml = uiControl.Xaml;
-				uiControl.XamlChanged += OnXamlChanged;
-				additional.OnDispose += (_, _) => uiControl.XamlChanged -= OnXamlChanged;
-
-				Message.Message.AdditionalData.Add(additional);
-			}
-		}
-
-		// === Helpers ===
-
-		private static LocaleKeyBase? ToTitle(string? title)
-			=> string.IsNullOrWhiteSpace(title) ? null : Locale.GetConstKey(title);
-
-		private static VisualIconKind? ParseIcon(string? icon)
-		{
-			if (string.IsNullOrWhiteSpace(icon))
-				return null;
-
-			try
-			{
-				var kind = VisualIconKind.Parse(icon);
-				return VisualIconDataHandler.Resolve(kind).IsOk ? kind : null;
-			}
-			catch
-			{
-				return null;
-			}
-		}
-
-		private static Color? ParseColor(string? color)
-		{
-			if (string.IsNullOrWhiteSpace(color))
-				return null;
-
-			try
-			{
-				return Color.Parse(color);
-			}
-			catch
-			{
-				return null;
-			}
-		}
+		/// <summary>
+		/// Removes everything the handle appended to the message.
+		/// </summary>
+		/// <param name="handle">The Lua-side attachable handle.</param>
+		/// <returns><see langword="true"/> when something of this handle was attached to this message.</returns>
+		public bool RemoveData(object? handle)
+			=> _dispatcher.TryRemove(Message.Message, handle);
 	}
 }

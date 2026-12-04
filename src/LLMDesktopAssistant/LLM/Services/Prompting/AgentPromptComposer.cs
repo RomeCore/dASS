@@ -2,13 +2,13 @@ using System.Text;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Domain;
-using LLMDesktopAssistant.LLM.Services.Tools;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Prompting.Context;
+using LLMDesktopAssistant.Prompting.Context.Notifications;
 using LLMDesktopAssistant.Prompting.Hooks;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using RCLargeLanguageModels.Messages;
 using RCLargeLanguageModels.Tools;
-using Serilog;
 
 namespace LLMDesktopAssistant.LLM.Services.Prompting
 {
@@ -20,23 +20,22 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 		IChatMessageQuoteRenderer messageQuoteRenderer,
 		IAgentEffectiveMessagesProvider effectiveMessagesProvider,
 		IEnumerable<IPromptBuildingHook> promptBuildingHooks,
-		IToolsetCacheService toolsetCache,
 		IPromptAnchoredSectionProcessor promptAnchoredSectionProcessor,
+		IPromptNotificationProcessor promptNotificationProcessor,
 		IPromptSupersedeContextProcessor promptSupersedeContextProcessor,
 		IAddonSetCollector<PromptContextInfo> promptContextCollector,
-		IPromptDumpService promptDumpService
+		IPromptDumpService promptDumpService,
+		IServiceProvider services
 		) : IAgentPromptComposer
 	{
 		private const string summaryTag = "summary";
+		private const string notificationTag = "notification";
 		private const string systemReminderTag = "system-reminder";
 
 		/// <inheritdoc/>
-		public AgentPromptBundle Build(ChatAgentDescriptor agent)
+		public async Task<AgentPromptBundle> BuildAsync(ChatAgentDescriptor agent,
+			CancellationToken cancellationToken = default)
 		{
-			// The composer owns the toolset cache: it must be fresh for both the tool definitions
-			// and the tool call resolution performed by the execution service.
-			toolsetCache.Invalidate(agent);
-
 			var effectiveContext = effectiveMessagesProvider.GetEffectiveMessages(agent);
 
 			var hooks = promptBuildingHooks.OrderBy(h => h.Order).ToList();
@@ -48,8 +47,11 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 			var promptContextProviders = promptContextInfos.Select(i => i.Provider).ToArray();
 
 			var promptMode = agent.Context.PromptMode;
-			var anchor = promptAnchoredSectionProcessor.Process(agent, effectiveContext, promptContextProviders.Anchored());
-			promptSupersedeContextProcessor.Process(agent, effectiveContext, promptContextProviders.Supersede());
+			var anchor = await promptAnchoredSectionProcessor.ProcessAsync(agent, effectiveContext,
+				promptContextInfos, cancellationToken);
+			promptNotificationProcessor.Process(agent, effectiveContext);
+			await promptSupersedeContextProcessor.ProcessAsync(agent, effectiveContext,
+				promptContextInfos, cancellationToken);
 
 			SystemPromptSnapshot header;
 			string headerSource;
@@ -59,8 +61,8 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					var settings = agent.Context;
 					if (settings.Snapshot is null)
 					{
-						settings.Snapshot = promptContextProviders.Anchored().RenderHeader(agent);
-						Log.Information("Froze static system prompt snapshot for agent {AgentId}.", agent.Id);
+						settings.Snapshot = await promptContextProviders.Anchored()
+							.RenderHeaderAsync(agent, cancellationToken);
 					}
 
 					header = settings.Snapshot;
@@ -73,12 +75,10 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					break;
 
 				default:
-					header = promptContextProviders.Anchored().RenderHeader(agent);
+					header = await promptContextProviders.Anchored().RenderHeaderAsync(agent, cancellationToken);
 					headerSource = "live";
 					break;
 			}
-
-			Log.Debug("Prompt header for agent {AgentId}: mode={Mode}, source={Source}.", agent.Id, promptMode, headerSource);
 
 			var summaryCheckpoint = effectiveContext.Checkpoints.LastOrDefault(c =>
 				(c.Checkpoint.Kind & ~disabledCheckpoints).HasFlag(ContextCheckpointKind.Summary));
@@ -94,8 +94,19 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 			// SCM stamps: walk up beyond effective message history (but including one effective message)
 			// to find the most recent stamp of each type.
 			Dictionary<string, (int MsgId, int Order, PromptSupersedeStampBase Stamp)>? seenStamps = [];
+			int indexOfFirstSenderMessage = effectiveContext.EffectiveMessagesStartIndex;
+			for (int i = 0; i < effectiveContext.Messages.Count; i++)
+			{
+				var branchedMessage = effectiveContext.Messages[i].BranchedMessage;
+				if (branchedMessage.Message is Domain.AssistantMessage assistantMessage && assistantMessage.SenderAgentId == agent.Id)
+				{
+					indexOfFirstSenderMessage = branchedMessage.MessageIndex;
+					break;
+				}
+			}
+
 			// Clamp the start: an empty chat reports a start index of 0 with no messages behind it.
-			for (int i = Math.Min(effectiveContext.EffectiveMessagesStartIndex, chat.Messages.Count - 1); i >= 0; i--)
+			for (int i = Math.Min(indexOfFirstSenderMessage, chat.Messages.Count - 1); i >= 0; i--)
 			{
 				var branchedMessage = chat.Messages[i];
 
@@ -128,7 +139,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 
 				IEnumerable<IMessage> messages;
 				bool isPendingAssistant = false;
-				if (branchedMessage.Message is Domain.AssistantMessage assistantMessage && !assistantMessage.IsCompleted)
+				if (branchedMessage.Message is Domain.AssistantMessage _assistantMessage && !_assistantMessage.IsCompleted)
 				{
 					isPendingAssistant = true;
 					messages = [];
@@ -145,10 +156,11 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 						messages = editedMessages;
 				}
 
-				if (branchedMessage.Message is Domain.AssistantMessage)
+				if (branchedMessage.Message is Domain.AssistantMessage assistantMessage
+					&& assistantMessage.SenderAgentId == agent.Id)
 				{
-					var systemReminderSb = new StringBuilder();
-					systemReminderSb.Append($"<{systemReminderTag}>").Append('\n');
+					var scmAppendixSb = new StringBuilder();
+					scmAppendixSb.Append($"<{systemReminderTag}>").Append('\n');
 					int dataCounter = 0;
 
 					// Process SCM announcements carried by hidden messages (rendered at this message).
@@ -156,17 +168,18 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					{
 						foreach (var snapshot in hiddenSnapshots)
 						{
-							systemReminderSb.Append(snapshot).Append('\n');
+							scmAppendixSb.Append(snapshot).Append('\n');
 							dataCounter++;
 						}
 					}
 
 					// Process SCM anchor deltas.
-					if (anchor is not null && branchedMessage.Message.AdditionalData.TryGet<PromptStateDeltaMessageData>() is { } deltas)
+					if (anchor is not null && branchedMessage.Message.AdditionalData
+						.TryGet<PromptStateDeltaMessageData>() is { } deltas)
 					{
 						if (deltas.AnchorId == anchor.Id && !string.IsNullOrWhiteSpace(deltas.Snapshot))
 						{
-							systemReminderSb.Append(deltas.Snapshot).Append('\n');
+							scmAppendixSb.Append(deltas.Snapshot).Append('\n');
 							dataCounter++;
 						}
 					}
@@ -180,8 +193,11 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 							.OrderBy(s => s.MsgId)
 							.ThenBy(s => s.Order))
 						{
-							systemReminderSb.Append(stamp.Snapshot).Append('\n');
-							dataCounter++;
+							if (!string.IsNullOrWhiteSpace(stamp.Snapshot))
+							{
+								scmAppendixSb.Append(stamp.Snapshot).Append('\n');
+								dataCounter++;
+							}
 						}
 						seenStamps = null;
 					}
@@ -189,31 +205,58 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					{
 						foreach (var stamp in stamps.Stamps)
 						{
-							systemReminderSb.Append(stamp.Snapshot).Append('\n');
-							dataCounter++;
+							if (!string.IsNullOrWhiteSpace(stamp.Snapshot))
+							{
+								scmAppendixSb.Append(stamp.Snapshot).Append('\n');
+								dataCounter++;
+							}
 						}
 					}
 
 					// Process SCM live tails.
 					if (isPendingAssistant)
 					{
-						var liveContextProviders = promptContextProviders.LiveTails().ToArray();
-						if (liveContextProviders.Length > 0)
+						var liveContexts = promptContextInfos.Where(i => i.Provider is IPromptLiveTailContextProvider).ToArray();
+						if (liveContexts.Length > 0)
 						{
 							var sb = new StringBuilder();
-							foreach (var provider in liveContextProviders)
+							foreach (var promptContext in liveContexts)
 							{
-								var liveContext = provider.Provide(effectiveContext);
+								var liveProvider = (IPromptLiveTailContextProvider)promptContext.Provider;
+								var liveExecution = new PromptContextExecutionContext
+								{
+									Chat = effectiveContext.Chat,
+									Context = effectiveContext,
+									PromptContext = promptContext,
+									Services = services
+								};
+								var liveContext = await PromptContextBudget.RunAsync(liveExecution, token => liveProvider.ProvideAsync(liveExecution, token), cancellationToken);
 								if (!string.IsNullOrWhiteSpace(liveContext))
 								{
-									systemReminderSb.Append(liveContext).Append('\n');
+									scmAppendixSb.Append(liveContext).Append('\n');
 									dataCounter++;
 								}
 							}
 						}
 					}
 
-					systemReminderSb.Append($"</{systemReminderTag}>");
+					if (dataCounter == 0)
+						scmAppendixSb.Clear();
+					else
+						scmAppendixSb.Append($"</{systemReminderTag}>");
+
+					// Process SCM notifications.
+					if (branchedMessage.Message.AdditionalData.TryGet<PromptNotificationMessageData>() is { } notifications
+						&& !string.IsNullOrWhiteSpace(notifications.Snapshot))
+					{
+						if (dataCounter > 0)
+							scmAppendixSb.Append('\n');
+
+						scmAppendixSb.Append($"<{notificationTag}>").Append('\n');
+						scmAppendixSb.Append(notifications.Snapshot).Append('\n');
+						scmAppendixSb.Append($"</{notificationTag}>");
+						dataCounter++;
+					}
 
 					if (dataCounter > 0)
 					{
@@ -225,14 +268,14 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 							var replacedToolResult = new RCLargeLanguageModels.Tools.ToolResult(lastToolResult.Status,
 								$"""
 								{lastToolResult.Content}
-								{systemReminderSb}
+								{scmAppendixSb}
 								""", lastToolResult.Attachments);
 							result[^1] = new RCLargeLanguageModels.Messages.ToolMessage(replacedToolResult,
 								lastToolMessage.ToolCallId, lastToolMessage.ToolName);
 						}
 						else
 						{
-							result.Add(new RCLargeLanguageModels.Messages.UserMessage(systemReminderSb.ToString()));
+							result.Add(new RCLargeLanguageModels.Messages.UserMessage(scmAppendixSb.ToString()));
 						}
 					}
 				}
@@ -268,7 +311,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 						|| (toolCall.CanBeCompacted && affectedCheckpoints.HasFlag(ContextCheckpointKind.ToolCompaction));
 					var resultContent = toolCompacted
 						? GetCompactedToolResultContent(toolCall.Status)
-						: toolCall.ResultContent ?? string.Empty;
+						: AppendContentParts(toolCall);
 					var toolResult = new ToolResult(status, resultContent,
 						toolCompacted ? [] : toolCall.GetNativeAttachments());
 					messages.Add(new ToolMessage(toolResult, toolCall.ToolCallId, toolCall.ToolName));
@@ -291,6 +334,13 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 				renderedQuote.Content, renderedQuote.NativeAttachments)];
 		}
 
+		/// <summary>
+		/// Appends the text a tool wrote onto the call (user consent notes and any other content part) to
+		/// the call's result content. Compacted calls are replaced by their marker and contribute no text.
+		/// </summary>
+		private static string AppendContentParts(Domain.ToolCall toolCall) =>
+			ToolCallContentBuilder.Build(toolCall.ResultContent, toolCall.AdditionalData, toolCall.ModelFacingNotes);
+
 		private static ToolResultStatus ConvertToolStatus(ToolStatus status) => status switch
 		{
 			ToolStatus.None => ToolResultStatus.NoResult,
@@ -298,6 +348,9 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 			ToolStatus.Executing => ToolResultStatus.NoResult,
 			ToolStatus.Success => ToolResultStatus.Success,
 			ToolStatus.Error => ToolResultStatus.Error,
+			// The model-facing vocabulary has no "refused" member, and the rejection reason travels as the
+			// result text; the failure status is the closest thing the prompt can say.
+			ToolStatus.Rejected => ToolResultStatus.Error,
 			ToolStatus.Cancelled => ToolResultStatus.Cancelled,
 			_ => ToolResultStatus.NoResult
 		};
@@ -306,6 +359,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 		{
 			ToolStatus.Success => "[TOOL RESULT WAS COMPACTED, SUCCESSFUL BEFORE]",
 			ToolStatus.Error => "[TOOL RESULT WAS COMPACTED, FAULTED BEFORE]",
+			ToolStatus.Rejected => "[TOOL RESULT WAS COMPACTED, REJECTED BEFORE]",
 			ToolStatus.Cancelled => "[TOOL RESULT WAS COMPACTED, CANCELLED BEFORE]",
 			_ => "[TOOL RESULT WAS COMPACTED]"
 		};
@@ -353,11 +407,12 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					&& !string.IsNullOrWhiteSpace(deltas.Snapshot))
 					(snapshots ??= []).Add(deltas.Snapshot);
 
+				if (assistant.AdditionalData.TryGet<PromptNotificationMessageData>(out var notifications))
+					(snapshots ??= []).Add(notifications.Snapshot);
+
 				if (assistant.AdditionalData.TryGet<PromptSupersedeStampMessageData>(out var stamps))
-				{
 					foreach (var stamp in stamps.Stamps)
 						(snapshots ??= []).Add(stamp.Snapshot);
-				}
 
 				if (snapshots is null)
 					continue;

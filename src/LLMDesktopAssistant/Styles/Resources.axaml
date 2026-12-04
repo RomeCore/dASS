@@ -1,27 +1,69 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-					xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+										xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+										xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+										xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+										xmlns:theming="using:LLMDesktopAssistant.Styles.Theming"
+										mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+										x:Class="LLMDesktopAssistant.Styles.Resources">
 
-	<ResourceDictionary.ThemeDictionaries>
-		
-		<ResourceDictionary x:Key="Light">
-		
-			<Brush x:Key="DefaultForeground">Black</Brush>
-			<Brush x:Key="TopBarBackground">#FFE5E5E5</Brush>
-			<Brush x:Key="MessageBackground">#FFDEDEDE</Brush>
+  <ResourceDictionary.MergedDictionaries>
 
-		</ResourceDictionary>
-		
-		<ResourceDictionary x:Key="Dark">
-			
-			<Brush x:Key="DefaultForeground">White</Brush>
-			<Brush x:Key="TopBarBackground">#FF2F2F30</Brush>
-			<Brush x:Key="MessageBackground">#FF414141</Brush>
+		<!-- Resources -->
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Resources/Common.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Resources/Colors.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Resources/Markdown.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Resources/Metrics.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Resources/Motion.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Resources/Roles.axaml"/>
 
-		</ResourceDictionary>
-		
-	</ResourceDictionary.ThemeDictionaries>
+		<!-- Controls -->
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Button.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ToggleButton.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/CheckBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/RadioButton.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ToggleSwitch.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TextBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ComboBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ComboBoxItem.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ColorPicker.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/NumericUpDown.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ButtonSpinner.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/AutoCompleteBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ListBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ListBoxItem.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TreeView.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TreeViewItem.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TabControl.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TabItem.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Expander.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ToolTip.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Separator.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/GridSplitter.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/MenuItem.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Menu.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ContextMenu.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/MenuFlyoutPresenter.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/HyperlinkButton.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/GroupBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/SplitButton.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/DropDownButton.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/DataValidationErrors.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/DialogHost.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Thumb.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/RepeatButton.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Slider.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ProgressBar.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ScrollBar.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ScrollViewer.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ProgressRing.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/HighlightTextBox.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/SmoothScrollViewer.axaml"/>
 
-	<x:Double x:Key="TaskDialogMaxHeight">1080</x:Double>
-	<x:Double x:Key="TaskDialogMaxWidth">1920</x:Double>
+		<!-- Theming -->
+		<theming:PaletteProvider/>
+		<theming:TypographyProvider/>
+		<theming:RadiusProvider/>
+
+  </ResourceDictionary.MergedDictionaries>
 
 </ResourceDictionary>

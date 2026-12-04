@@ -1,0 +1,20 @@
+using LLMDesktopAssistant.Scripting;
+
+namespace LLMDesktopAssistant.Prompting.Context.Scripting
+{
+	/// <summary>
+	/// Defines a scripting engine that can run scriptable prompt context addons written in a specific language
+	/// (Lua, Python, Bash, ...). Mirrors <c>IScriptableToolEngine</c> and <c>IScriptableSlashCommandEngine</c>: the
+	/// engine builds the addon's provider, so the flags and the body stay on the addon instead of being threaded
+	/// through a per-invocation signature.
+	/// </summary>
+	public interface IScriptablePromptContextEngine : IScriptableAddonEngine
+	{
+		/// <summary>
+		/// Builds the provider that runs this context, choosing the live-tail or the supersede behaviour from
+		/// <see cref="PromptContextInfo.Kind"/>.
+		/// </summary>
+		/// <param name="context">The parsed context addon.</param>
+		IPromptContextProvider CreateProvider(PromptContextInfo context);
+	}
+}

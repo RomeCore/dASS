@@ -1,9 +1,12 @@
+using LLMDesktopAssistant.Hooks;
+using LLMDesktopAssistant.Hooks.Chat;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Scripting.Lua;
 using LLMDesktopAssistant.SlashCommands;
-using LLMDesktopAssistant.SlashCommands.Arguments;
 using LLMDesktopAssistant.SlashCommands.Execution;
-using LLMDesktopAssistant.SlashCommands.Resolution;
+using LLMDesktopAssistant.Users;
+using Serilog;
 
 namespace LLMDesktopAssistant.LLM.Services
 {
@@ -13,185 +16,198 @@ namespace LLMDesktopAssistant.LLM.Services
 		Chat chat,
 		IChatStorageService storage,
 		IChatSettingsService chatSettings,
-		ISlashCommandResolver resolver,
-		IChatExecutionTokenService tokens,
-		IChatExecutionService executor
+		IChatCommandInvocationService commands,
+		IUserManagementService users,
+		IHookDispatcher hookDispatcher
 	) : IChatMessageInsertionService
 	{
-		/// <summary>
-		/// The schema used when a command declares none (<see cref="SlashCommandInfo.ArgumentSchema"/> is
-		/// <see langword="null"/>): a command with no schema takes no arguments.
-		/// </summary>
-		private static readonly SlashCommandArgumentSchema EmptySchema = new();
-
 		/// <inheritdoc/>
-		public UserInputInsertionCheckResult CanInsertUserInput(UserInput input, bool generateIntent, int? editIndex = null)
+		public async Task<UserInputInsertionCheckResult> CanInsertUserInputAsync(UserInputState input,
+			UserSubmitKind kind, bool generate, CancellationToken ct = default)
 		{
-			// An edit runs its command too (see InsertUserInputAsync), so it is validated exactly like a new message.
-			// With commands off the whole command path is disabled.
-			if (!CommandsEnabled)
+			UserMessageHookPayload.UserMessageCommandInfo? command = null;
+
+			// With commands off, or with the permission denied, the whole command path is disabled.
+			if (CommandsEnabled && input.CanExecuteCommand &&
+				SlashCommandExtractor.TryExtractToken(input.Content, out var rawToken, out var rawArguments))
+			{
+				var resolution = commands.Resolve(rawToken, rawArguments);
+				if (resolution.Error is not null)
+					return UserInputInsertionCheckResult.Blocked(resolution.Error, resolution.ErrorPosition);
+
+				command = new UserMessageHookPayload.UserMessageCommandInfo
+				{
+					Token = rawToken,
+					Arguments = rawArguments,
+					Valid = true
+				};
+			}
+
+			var sender = users.FindByLogin(input.SenderLogin)?.Name;
+			var payload = UserMessageHookPayload.Create(chat.Id, input.SenderLogin, sender, input.Content,
+				input.Parts, input.Visibility, input.VisibleTo, input.IsVisibleToWhiteList,
+				isEdit: kind is UserSubmitKind.Edit, generate: generate, command: command);
+
+			var result = await hookDispatcher.ExecuteHooksAsync<ChatHookVerdict>(payload,
+				ChatHookEvents.ComposeUserSubmit(kind), ChatHookEvents.ComposeUserTarget(input.SenderLogin, sender),
+				HookExecutionFlow.Sequential, cancellationToken: ct);
+
+			// A hook that broke the chain itself - a blocking exit code - beats any verdict: there is none.
+			if (!string.IsNullOrEmpty(result.BlockingMessage))
+				return UserInputInsertionCheckResult.Blocked(Locale.GetConstKey(result.BlockingMessage));
+
+			if (result.Value is not { } verdict)
 				return UserInputInsertionCheckResult.Ok;
 
-			if (!SlashCommandExtractor.TryExtractToken(input.Content, out var rawToken, out var rawArguments))
-				return UserInputInsertionCheckResult.Ok;
+			var reason = string.IsNullOrWhiteSpace(verdict.Reason) ? null : verdict.Reason;
 
-			var resolution = Resolve(rawToken, rawArguments);
-			return resolution.Error is null
-				? UserInputInsertionCheckResult.Ok
-				: UserInputInsertionCheckResult.Blocked(resolution.Error, resolution.ErrorPosition);
+			return verdict.Decision switch
+			{
+				ChatHookDecision.Disallow => UserInputInsertionCheckResult.Blocked(
+					reason is null ? Locale.GetKey("chat.hook.submit.disallowed") : Locale.GetConstKey(reason)),
+				ChatHookDecision.Error => UserInputInsertionCheckResult.Blocked(
+					reason is null ? Locale.GetKey("chat.hook.submit.error") : Locale.GetConstKey(reason)),
+				_ => UserInputInsertionCheckResult.Ok
+			};
 		}
 
 		/// <inheritdoc/>
-		public async Task InsertUserInputAsync(UserInput input, bool generateIntent, int? editIndex = null,
+		public async Task<UserInputInsertion?> AppendUserInputAsync(UserInputState input, int? editIndex = null,
 			CancellationToken ct = default)
 		{
-			var commandsEnabled = CommandsEnabled;
+			// The permission is read here and only here, so the direct path and the queued path cannot diverge.
 			string rawToken = string.Empty;
 			string rawArguments = string.Empty;
-			var isCommand = commandsEnabled &&
+			var commandHandlingActive = input.CanExecuteCommand && CommandsEnabled;
+			var isCommand = commandHandlingActive &&
 				SlashCommandExtractor.TryExtractToken(input.Content, out rawToken, out rawArguments);
 
-			// A "//…" escape is undone only while command handling is active; with commands off the text is literal.
-			var content = commandsEnabled ? SlashCommandExtractor.UnescapeLeadingSlash(input.Content) : input.Content;
-
-			var resolution = isCommand ? Resolve(rawToken, rawArguments) : default;
+			// A "//..." escape is undone while command handling is active, even when the token after the escape does
+			// not resolve to a command; forbidden or off means verbatim.
+			var content = commandHandlingActive
+				? SlashCommandExtractor.UnescapeLeadingSlash(input.Content)
+				: input.Content;
 
 			var message = CreateUserMessage(input, content);
+
+			if (!await RunInsertHookAsync(input, message, editIndex, UserInsertPhase.Pre, ct))
+			{
+				Log.Warning("A hook refused the insertion of a message from {Sender}.", input.SenderLogin);
+				return null;
+			}
+
 			if (editIndex is not null)
 				storage.EditMessage(editIndex.Value, message);
 			else
 				storage.AppendMessage(message);
 
-			var generate = generateIntent;
+			// EditMessage creates a new branch and inserts the message to the end, so we can just get the final message.
+			var branched = chat.Messages[^1];
+			FireInsertedHook(message, branched, editIndex);
 
-			if (isCommand)
-			{
-				if (resolution.Error is not null || resolution.Command is null)
-				{
-					// Guard: inserted without a passing pre-flight (or a race). Attach the error and the failed trace,
-					// skip the command and the generation — but never drop the input.
-					var error = resolution.Error ?? Locale.GetKey("command.error.unknown");
-					message.Error = error;
-					message.AdditionalData.Add(SlashCommandFingerprint.Create(rawToken, resolution.Command,
-						arguments: null, generateIntent, generateOutcome: false, SlashCommandExecutionStatus.Failed, error));
-					generate = false;
-				}
-				else
-				{
-					var execution = await ExecuteCommandAsync(resolution.Command, resolution.Arguments!,
-						resolution.RawArguments, rawToken, message, generateIntent, ct);
+			if (!isCommand)
+				return new UserInputInsertion(message, null);
 
-					if (execution.Error is not null)
-						message.Error = execution.Error;
-
-					message.AdditionalData.Add(SlashCommandFingerprint.Create(rawToken, resolution.Command,
-						resolution.Arguments, generateIntent, execution.Generate, execution.Status, execution.Error,
-						execution.EffectSummary, execution.ModelFacingMode));
-
-					generate = execution.Generate;
-				}
-			}
-
-			if (generate)
-				await executor.GenerateResponseAsync(ct);
+			var resolution = commands.Resolve(rawToken, rawArguments);
+			return new UserInputInsertion(message,
+				new PendingCommand(rawToken, rawArguments, resolution));
 		}
 
-		private bool CommandsEnabled => chatSettings.Settings.Commands.EnableCommands;
-
-		private async Task<CommandExecution> ExecuteCommandAsync(SlashCommandInfo command,
-			SlashCommandBoundArguments arguments, string rawArguments, string rawToken, ChatMessage message,
-			bool generateIntent, CancellationToken ct)
+		/// <inheritdoc/>
+		public async Task<UserInputInsertionResult> RunInsertedCommandAsync(UserInputInsertion insertion,
+			bool generateIntent, CancellationToken ct = default)
 		{
-			var context = new SlashCommandExecutionContext
-			{
-				Chat = chat,
-				Message = message,
-				Command = command,
-				Token = command.CanonicalToken,
-				RawToken = rawToken,
-				RawText = message.Content,
-				RawArguments = rawArguments,
-				Arguments = arguments,
-				GenerateIntent = generateIntent,
-				Services = chat.Services
-			};
+			if (insertion.Command is not { } pending)
+				return new UserInputInsertionResult(generateIntent);
 
-			SlashCommandExecutionResult result;
-			try
+			var message = insertion.Message;
+			var resolution = pending.Resolution;
+
+			if (resolution.Error is not null || resolution.Command is null)
 			{
-				using var scope = tokens.WithToken(ChatExecutionLevel.Command, ct, out var commandToken);
-				result = await command.Executor.ExecuteAsync(context, commandToken);
-			}
-			catch (OperationCanceledException)
-			{
-				// A cancelled command is not a failure: no message error, no generation.
-				return new CommandExecution(false, SlashCommandExecutionStatus.Cancelled, null, null);
-			}
-			catch (Exception ex)
-			{
-				// The message is already in history, so a runtime failure is attached rather than thrown.
-				return new CommandExecution(false, SlashCommandExecutionStatus.Failed,
-					Locale.GetConstKey(ex.Message), null);
+				// Guard: inserted without a passing pre-flight (or a race). Attach the error and the failed trace,
+				// skip the command - but never drop the message.
+				var error = resolution.Error ?? Locale.GetKey("command.error.unknown");
+				message.Error = error;
+				message.AdditionalData.Add(SlashCommandFingerprint.Create(pending.RawToken, resolution.Command,
+					arguments: null, generateIntent, generateOutcome: false, SlashCommandExecutionStatus.Failed, error));
+				return new UserInputInsertionResult(false);
 			}
 
-			if (result.Error is not null)
-				return new CommandExecution(false, SlashCommandExecutionStatus.Failed, result.Error,
-					result.EffectSummary);
+			var execution = await commands.ExecuteAsync(resolution, pending.RawToken, message, generateIntent, ct);
 
-			return new CommandExecution(
-				SlashCommandIntent.Resolve(generateIntent, command.Generate, result.Generate),
-				SlashCommandExecutionStatus.Executed, null, result.EffectSummary, result.ModelFacingMode);
+			if (execution.Error is not null)
+				message.Error = execution.Error;
+
+			message.AdditionalData.Add(SlashCommandFingerprint.Create(pending.RawToken, resolution.Command,
+				resolution.Arguments, generateIntent, execution.Generate, execution.Status, execution.Error,
+				execution.EffectSummary, execution.ModelFacingMode));
+
+			return new UserInputInsertionResult(execution.Generate);
 		}
 
-		/// <summary>
-		/// Resolves the token, parses and binds its arguments. The resolved command and the bound arguments are carried
-		/// even when binding fails, so the fingerprint can describe the attempt.
-		/// </summary>
-		private CommandResolution Resolve(string rawToken, string rawArguments)
+		private bool CommandsEnabled => chatSettings.Settings.Commands.AddonsCategoryEnabled;
+
+		private async Task<bool> RunInsertHookAsync(UserInputState input, UserMessage message, int? editIndex,
+			UserInsertPhase phase, CancellationToken ct)
 		{
-			var resolution = resolver.Resolve(rawToken);
-			if (resolution.Command is null)
-				return new CommandResolution(null, null, rawArguments,
-					resolution.Error ?? Locale.GetKey("command.error.unknown"), -1);
+			var sender = users.FindByLogin(message.SenderLogin)?.Name;
+			var payload = UserMessageHookPayload.Create(chat.Id, message.SenderLogin, sender, message.Content,
+				message.AdditionalData, message.Visibility, message.VisibleTo, message.IsVisibleToWhiteList,
+				isEdit: editIndex is not null, generate: null, command: null,
+				messageId: null, index: editIndex + 1);
 
-			var command = resolution.Command;
-			var schema = command.Executor.ArgumentSchema ?? EmptySchema;
+			var result = await hookDispatcher.ExecuteHooksAsync<ChatHookVerdict>(payload,
+				ChatHookEvents.ComposeUserInsert(phase),
+				ChatHookEvents.ComposeUserTarget(message.SenderLogin, sender),
+				HookExecutionFlow.Sequential, cancellationToken: ct);
 
-			if (!SlashCommandArgumentParser.TryParse(schema, rawArguments, out var parsed))
-				return new CommandResolution(command, null, parsed.RawArguments,
-					parsed.Error ?? Locale.GetKey("command.error.parse_error"), parsed.ErrorPosition);
+			if (!string.IsNullOrEmpty(result.BlockingMessage))
+			{
+				Log.Warning("The insertion of a message from {Sender} was blocked with: {Reason}",
+					input.SenderLogin, result.BlockingMessage);
+				return false;
+			}
 
-			var bound = SlashCommandArgumentBinder.Bind(schema, parsed);
-			if (!bound.IsValid)
-				return new CommandResolution(command, null, parsed.RawArguments, bound.Error, bound.ErrorPosition);
+			if (result.Value is not { } verdict)
+				return true;
 
-			return new CommandResolution(command, bound, parsed.RawArguments, null, -1);
+			if (verdict.Decision is not (ChatHookDecision.Disallow or ChatHookDecision.Error))
+				return true;
+
+			Log.Warning("The insertion of a message from {Sender} was refused by a hook: {Reason}",
+				input.SenderLogin, verdict.Reason ?? "no reason given");
+			return false;
 		}
 
-		private static UserMessage CreateUserMessage(UserInput userInput, string content)
+		private void FireInsertedHook(UserMessage message, BranchedMessage branched,
+			int? editIndex)
+		{
+			LuaExecutionContext.Message = branched;
+			var sender = users.FindByLogin(message.SenderLogin)?.Name;
+			var payload = UserMessageHookPayload.Create(chat.Id, message.SenderLogin, sender, message.Content,
+				message.AdditionalData, message.Visibility, message.VisibleTo, message.IsVisibleToWhiteList,
+				isEdit: editIndex is not null, generate: null, command: null,
+				messageId: branched.MessageId, index: branched.MessageIndex + 1);
+
+			hookDispatcher.ExecuteHooksFnF(payload, ChatHookEvents.ComposeUserInsert(UserInsertPhase.Post),
+				ChatHookEvents.ComposeUserTarget(message.SenderLogin, sender));
+		}
+
+		private UserMessage CreateUserMessage(UserInputState userInput, string content)
 		{
 			var message = new UserMessage
 			{
 				CreatedAt = DateTime.Now,
-				Content = content,
+				Sender = users.FindByLogin(userInput.SenderLogin)?.Name ?? userInput.SenderLogin,
 				SenderLogin = userInput.SenderLogin,
+				Content = content,
 				Visibility = userInput.Visibility,
-				VisibleTo = userInput.VisibleTo,
+				VisibleTo = [..userInput.VisibleTo],
 				IsVisibleToWhiteList = userInput.IsVisibleToWhiteList
 			};
 			message.AdditionalData.Reset(userInput.Parts);
 			return message;
 		}
-
-		/// <summary>The outcome of resolving a command: the resolved command and bound arguments when it succeeded, or
-		/// the reason the send is blocked.</summary>
-		private readonly record struct CommandResolution(
-			SlashCommandInfo? Command, SlashCommandBoundArguments? Arguments, string RawArguments,
-			LocaleKeyBase? Error, int ErrorPosition);
-
-		/// <summary>The outcome of running a command: the final generation decision and what to record.</summary>
-		private readonly record struct CommandExecution(
-			bool Generate, SlashCommandExecutionStatus Status, LocaleKeyBase? Error, string? EffectSummary,
-			ModelFacingMode? ModelFacingMode = null);
 	}
 }

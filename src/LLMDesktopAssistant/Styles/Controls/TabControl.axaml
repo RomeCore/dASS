@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+										xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<!--
+		A segmented strip: the control draws the trough, the selected tab draws the card. Only the top
+		placement is supported - the app never asks for another one, and a vertical trough would need
+		different geometry, not different colours.
+	-->
+
+	<ControlTheme x:Key="{x:Type TabControl}" TargetType="TabControl">
+		<Setter Property="Background" Value="#00000000" />
+		<Setter Property="BorderThickness" Value="0" />
+		<Setter Property="Padding" Value="0,12,0,0" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<StackPanel Name="PART_Root">
+					<Border Name="PART_Trough"
+									Background="{DynamicResource PanelBackground}"
+									CornerRadius="{DynamicResource RadiusM}"
+									Padding="2"
+									HorizontalAlignment="Left">
+						<ItemsPresenter Name="PART_ItemsPresenter">
+							<ItemsPresenter.ItemsPanel>
+								<ItemsPanelTemplate>
+									<WrapPanel Orientation="Horizontal" ItemSpacing="2" LineSpacing="2" />
+								</ItemsPanelTemplate>
+							</ItemsPresenter.ItemsPanel>
+						</ItemsPresenter>
+					</Border>
+					<ContentPresenter Name="PART_SelectedContentHost"
+														Margin="{TemplateBinding Padding}"
+														HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+														VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+				</StackPanel>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
+</ResourceDictionary>

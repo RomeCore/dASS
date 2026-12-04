@@ -2,6 +2,7 @@ using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Scripting.Lua.API;
 using LLMDesktopAssistant.Tools;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Tools.Implementations;
 using RCLargeLanguageModels;
 
@@ -13,6 +14,25 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		/// The display name of the task to be launched. Used for identifying by the user in the dispatcher.
 		/// </summary>
 		public required string? TaskName { get; init; }
+
+		/// <summary>
+		/// The source of the task, indicating how it was initiated.
+		/// </summary>
+		public required AgentTaskLaunchSource Source { get; init; }
+
+		/// <summary>
+		/// The identifier of the source, which can be used to track or hook the task.
+		/// </summary>
+		public required string SourceId { get; init; }
+
+		/// <summary>
+		/// Whether the task is hidden from the message that triggered it and from the chat's task list.
+		/// </summary>
+		/// <remarks>
+		/// The application-wide dispatcher list ignores this flag: a hidden task is an internal step of a
+		/// longer job, not a secret.
+		/// </remarks>
+		public bool Hidden { get; init; }
 
 		/// <summary>
 		/// The message that this task is associated with.
@@ -61,14 +81,27 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public int MaxParallelToolCalls { get; init; } = 20;
 
 		/// <summary>
+		/// The total number of tool calls the task may run, or <see langword="null"/> for no limit. The
+		/// budget and <see cref="MaxToolRounds"/> compete: whichever is reached first stops the calls.
+		/// </summary>
+		public int? MaxToolCalls { get; init; }
+
+		/// <summary>
+		/// The number of assistant messages that may carry tool calls, or <see langword="null"/> for no
+		/// limit. The budget and <see cref="MaxToolCalls"/> compete: whichever is reached first stops the calls.
+		/// </summary>
+		public int? MaxToolRounds { get; init; }
+
+		/// <summary>
 		/// The initial set of chat messages to be used for the agent task.
 		/// </summary>
 		public required ImmutableList<AgentChatMessage> InitialMessages { get; init; }
 
 		/// <summary>
-		/// The list of tools available to the agent during the task.
+		/// The list of tools available to the agent during the task. A chat <see cref="ToolInfo"/> goes in
+		/// unchanged: both worlds implement <see cref="IToolDescriptor"/>.
 		/// </summary>
-		public ImmutableList<AgentTool> Tools { get; init; } = [];
+		public ImmutableList<IToolDescriptor> Tools { get; init; } = [];
 
 		/// <summary>
 		/// The list of skills available to the agent during the task.
@@ -89,6 +122,14 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		/// The behaviour of tools that are automatically approved.
 		/// </summary>
 		public ToolBehaviour AutoApproveBehaviours { get; init; }
+
+		/// <summary>
+		/// Whether the task's tool calls ignore the synchronization keys.
+		/// </summary>
+		/// <remarks>
+		/// The advisor's own reads set this: queueing behind the call they analyse would never end.
+		/// </remarks>
+		public bool SkipToolSynchronization { get; init; }
 
 		/// <summary>
 		/// The behaviour of tools that are disallowed.

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Agents.Tasks;
+using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Tools;
 
 namespace LLMDesktopAssistant.Scripting.Lua
@@ -15,6 +16,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public override string DisplayName { get; }
 		public override string Description { get; }
 		public override JsonObject ArgumentSchema { get; }
+		public override ToolSource Source => ToolSource.AdHoc;
 
 		/// <summary>
 		/// The calling context for the Lua script.
@@ -57,7 +59,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			try
 			{
-				var args = StructuredLuaConverter.JsonNodeToLuaValue(arguments);
+				var args = arguments.ToConstNodeValue().ToLuaValue();
 				var result = await Function.InvokeAsync(Context, args);
 				return new AgentToolCallResult
 				{

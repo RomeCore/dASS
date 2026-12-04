@@ -10,10 +10,14 @@ name.addon-list_available: Список доступных аддонов
 name.addon-search: Поиск аддонов
 name.agent-call: Вызвать агента
 name.agent-callsub: Вызвать суб-агента
-name.agent-describe_image: Описать изображение
+name.agent-task_list: Список агентных задач
+name.agent-task_wait: Дождаться агентной задачи
+name.agent-task_continue: Продолжить агентную задачу
+name.agent-task_cancel: Отменить агентную задачу
+name.attach-read_image: Прочитать изображение
+name.attach-describe_image: Описать изображение
 name.clipboard-copy: Скопировать в буфер обмена
 name.clipboard-read: Чтение из буфера обмена
-name.csx-execute: Выполнить C# скрипт
 name.db-execute: Выполнить SQL-запрос
 name.db-list: Получить список подключений к базам данных
 name.db-schema: Показать схему базы данных
@@ -58,9 +62,9 @@ name.memory-view_logs: Просмотреть логи памяти
 name.python-get_installed_packages_list: Получить список установленных пакетов Python
 name.random-check_chance: Проверка шанса
 name.random-coin_flip: Подкинуть монетку
-name.random-dice_roll: Бросить кубик
+name.random-dice: Бросить кубики
 name.random-float: Сгенерировать дробное число
-name.random-GUID: Сгенерировать GUID
+name.random-guid: Сгенерировать GUID
 name.random-integer: Сгенерировать целое число
 name.random-items_from_list: Выбрать случайные элементы из списка
 name.random-shuffle_list: Перемешать список
@@ -81,21 +85,25 @@ name.web-search_get_engines: Получить список доступных д
 name.web-status: Проверить веб-статус
 
 // Tool descriptions
-description.addon-info: Показывает детальную информацию об одном доступном аддоне по точному имени: вид, описание, теги, пак-источник, путь и специфичные для вида детали — схему аргументов инструмента, модель субагента, Lua-неймспейс и мануалы.
-description.addon-list_available: Выводит имена всех доступных аддонов (скиллы, субагенты, инструменты и Lua-скрипты), сгруппированные по видам, без каких-либо дополнительных деталей.
-description.addon-search: Ищет доступные аддоны (скиллы, субагенты, инструменты и Lua-скрипты) по произвольному запросу и возвращает лучшие совпадения с подсказками по использованию.
-description.agent-call: Запускает другого ИИ-агента с заданными инструкциями, сообщением пользователя и набором разрешённых инструментов, навыков, субагентов и блоков памяти.
-description.agent-callsub: Запускает другого предварительно сконфигурированного ИИ-агента с заданным сообщением пользователя.
-description.agent-describe_image: Описывает содержимое изображения с помощью отдельного ИИ-агента, способного работать с изображениями.
+description.addon-info: Показывает детальную информацию об одном доступном аддоне по точному имени: вид, описание, теги, пак-источник, путь и специфичные для вида детали - схему аргументов инструмента, модель субагента, Lua-неймспейс и мануалы, либо токен слеш-команды, форму аргументов, алиасы и путь к файлу команды.
+description.addon-list_available: Выводит имена всех доступных аддонов (скиллы, субагенты, инструменты, промпт-контексты, Lua-скрипты и слеш-команды), сгруппированные по видам, без каких-либо дополнительных деталей.
+description.addon-search: Ищет доступные аддоны (скиллы, субагенты, инструменты, промпт-контексты, Lua-скрипты и слеш-команды) по произвольному запросу и возвращает лучшие совпадения с подсказками по использованию. Слеш-команды и промпт-контексты - только каталог: первые набирает пользователь, вторые подставляются автоматически, агент может лишь описать их.
+description.agent-call: Запускает другого ИИ-агента с заданными инструкциями, сообщением пользователя и набором разрешённых инструментов, навыков, субагентов и блоков памяти. К сообщению можно приложить файлы изображений.
+description.agent-callsub: Запускает другого предварительно сконфигурированного ИИ-агента с заданным сообщением пользователя. К сообщению можно приложить файлы изображений.
+description.agent-task_list: Выводит агентные задачи, запущенные этим чатом в фоне через agent-call или agent-callsub: id, статус, прошедшее время и последнее сообщение.
+description.agent-task_wait: Ждёт завершения агентной задачи и возвращает её последнее сообщение и изображения. По истечении таймаута сообщает текущий статус, поэтому вызов можно повторить.
+description.agent-task_continue: Отправляет дополнительное сообщение в работающую или завершённую агентную задачу, при необходимости с файлами изображений, и при необходимости дожидается результата.
+description.agent-task_cancel: Отменяет агентную задачу вместе со всеми её подзадачами.
+description.attach-read_image: Читает изображение с файла на диске и возвращает его вызывающей видящей модели.
+description.attach-describe_image: Описывает содержимое изображения с помощью отдельного ИИ-агента, способного работать с изображениями.
 description.clipboard-copy: Копирует указанный текст в системный буфер обмена.
 description.clipboard-read: Считывает текущее содержимое системного буфера обмена.
-description.csx-execute: Выполняет код на C# с доступом к библиотекам .NET и возвращает результат выполнения.
 description.db-execute: Выполняет SQL-запрос к активной базе данных и возвращает результат.
 description.db-list: Показывает список подключений к базам данных, настроенных в чате, и отмечает активное.
 description.db-schema: Показывает схему активной базы данных: таблицы, представления и их колонки.
 description.db-switch: Активирует подключение к базе данных для текущего чата: по имени из настроек или по строке подключения.
 description.execute-python: Выполняет код Python в изолированном виртуальном окружении и показывает результат в терминале.
-description.execute-python_venv_shell: Выполняет команду внутри виртуального окружения Python — например, для установки пакетов через pip.
+description.execute-python_venv_shell: Выполняет команду внутри виртуального окружения Python - например, для установки пакетов через pip.
 description.forms-choice: Предлагает пользователю выбрать один или несколько вариантов из списка, при необходимости со своим ответом.
 description.forms-confirm: Запрашивает у пользователя подтверждение действия с кнопками подтверждения и отмены.
 description.forms-file_picker: Открывает диалог, чтобы пользователь указал файл, папку или место сохранения.
@@ -109,7 +117,7 @@ description.fs-delete_file: Удаляет указанный файл из ра
 description.fs-edit: Находит в файле фрагмент текста или регулярное выражение, а затем заменяет, вставляет или удаляет найденное содержимое.
 description.fs-get_file_info: Возвращает сведения о файле: имя, тип, размер, даты создания и изменения, атрибуты.
 description.fs-glob: Ищет файлы и папки, соответствующие заданному шаблону-глобу, в указанном каталоге.
-description.fs-grep: Ищет в файлах строки, соответствующие регулярному выражению.
+description.fs-grep: Ищет в содержимом файлов строки, соответствующие регулярному выражению.
 description.fs-move_directory: Перемещает папку и всё её содержимое в новое место.
 description.fs-open_file: Открывает файл в программе, назначенной для него по умолчанию.
 description.fs-open_in_explorer: Открывает файл или папку в системном проводнике, выделяя файл, если он существует.
@@ -132,10 +140,10 @@ description.memory-search_log: Ищет записи в журнале собы�
 description.memory-store_fact: Сохраняет факт в указанном блоке памяти с заданной степенью важности.
 description.memory-view_logs: Показывает записи журнала событий блоков памяти, сначала самые новые; можно задать временной диапазон.
 description.python-get_installed_packages_list: Показывает список пакетов, установленных в текущем виртуальном окружении Python.
-description.random-GUID: Создаёт новый глобально уникальный идентификатор (GUID), пригодный для обозначения или идентификации объектов.
+description.random-guid: Создаёт новый глобально уникальный идентификатор (GUID), пригодный для обозначения или идентификации объектов.
 description.random-check_chance: Проверяет, сработает ли указанный шанс (в процентах), и сообщает об успехе или неудаче.
 description.random-coin_flip: Подбрасывает виртуальную монету и возвращает результат: «Орёл» или «Решка».
-description.random-dice_roll: Бросает одну или несколько игральных костей с заданным числом граней и показывает каждый результат и сумму.
+description.random-dice: Бросает кубики в стандартной нотации (2d6, 1d20+5, 4d6kh3, 3d6!, 4d6r1) и возвращает сумму с детализацией по группам.
 description.random-float: Выдаёт случайное дробное число в заданном диапазоне от минимума до максимума.
 description.random-integer: Выдаёт случайное целое число в заданном диапазоне, включая оба его конца.
 description.random-items_from_list: Выбирает заданное количество случайных элементов из переданного списка.
@@ -159,6 +167,7 @@ description.web-status: Проверяет доступность сайта и 
 // Tool categories
 category.addons: Аддоны
 category.agents: Агенты
+category.attachments: Вложения
 category.database: Базы данных
 category.filesystem: Файловая система
 category.forms: Формы
@@ -214,8 +223,8 @@ behaviour.longrunningtask: Длительное выполнение
 behaviour.longrunningtask.hint: Инструмент может выполняться долго из-за сложных вычислений или сетевых задержек.
 behaviour.mcp: MCP (внешний сервер)
 behaviour.mcp.hint: Инструмент получен с внешнего MCP-сервера и может иметь непредсказуемое поведение.
-behaviour.meta: Мета-инструмент (создан LLM)
-behaviour.meta.hint: Инструмент создан во время выполнения LLM через Lua/Python скриптинг.
+behaviour.scriptable: Инструмент-скрипт (создан LLM)
+behaviour.scriptable.hint: Инструмент - скриптовый аддон: Lua-, Python- или shell-скрипт, созданный LLM во время выполнения.
 behaviour.none: Безопасно (нет специфического поведения)
 behaviour.none.hint: Вычислительные или информационные задачи (математика, случайные числа, время).
 behaviour.possiblyunexpected: Потенциально неожиданные действия
@@ -254,7 +263,7 @@ behaviour.category.performance: Производительность
 behaviour.category.execution: Выполнение
 behaviour.category.userinteraction: Взаимодействие с пользователем
 behaviour.category.agents: Агенты
-behaviour.category.meta: Мета
+behaviour.category.scriptable: Скриптовые
 behaviour.category.source: Источники
 
 // Specifiers
@@ -279,6 +288,55 @@ specifier.aggregation_mode.prioritized: По приоритету (запрет 
 arguments: Аргументы:
 call.action.approve: Подтвердить
 call.action.reject: Отклонить
+call.action.cancel: Отменить этот вызов
+call.action.restart: Выполнить вызов заново
+call.action.skip_sync_wait: Выполнить немедленно
+call.action.details: Аргументы и результат
+call.action.expand: Показать или скрыть тело
+call.action.menu: Действия вызова
+call.chip.needs_approval: Нужно ваше решение
+call.chip.rejected_by_user: Отклонено вами
+call.chip.rejected_by_hook: Отклонено хуком
+call.chip.rejected_by_advisor: Отклонено советником
+call.chip.denied_by_policy: Запрещено политикой
+
+// Agentic advisor
+advisor: Советник
+advisor.task: Советник
+advisor.hint: Советник анализирует ожидающее подтверждение. Он не решает за вас, если его режим это не разрешает.
+advisor.mode: Режим
+advisor.mode.default: По умолчанию
+advisor.mode.manual: По запросу
+advisor.mode.assistant: Советует
+advisor.mode.worker: Решает
+advisor.lead_delay: Задержка запуска, с
+advisor.settle_delay: Задержка применения, с
+advisor.extra_prompt: Дополнительный промпт
+advisor.extra_prompt.placeholder: Инструкции, добавляемые к промпту советника для этого инструмента...
+advisor.override_delays: Переопределить задержки тулсета
+advisor.override_prompt: Заменить промпт тулсета
+advisor.action.ask: Спросить советника
+advisor.action.decide: Реши за меня
+advisor.action.apply: Применить рекомендацию
+advisor.action.start_now: Начать сейчас
+advisor.action.busy: Советник работает
+advisor.action.decide.escalated: Советник не решил, решать вам
+advisor.action.cancel: Остановить советника
+advisor.strip.thinking: Советник думает
+advisor.strip.starts_in: Советник начнёт через {0} с
+advisor.strip.settles_in: Советник {0} через {1} с
+advisor.strip.failed: Советник не смог: {0}
+advisor.strip.recommends: Советник рекомендует {0}
+advisor.decision.approve: подтвердить
+advisor.decision.reject: отклонить
+advisor.decision.ask: решить вам
+advisor.decision.will.approve: подтвердит
+advisor.decision.will.reject: отклонит
+consent.editor.open: Редактировать аргументы
+consent.editor.persist: Заменить намерение модели
+consent.editor.apply: Применить
+consent.editor.cancel: Отмена
+consent.editor.invalid_json: Аргументы должны быть JSON-объектом.
 call.note.placeholder: Пояснение или вариант...
 call.note.wait: Подожди
 call.note.try_another_tool: Попробуй другой инструмент
@@ -301,6 +359,8 @@ call.status.confirming: Требуется подтверждение
 call.status.executing: Выполнение...
 call.status.failed: Ошибка
 call.status.pending: Ожидание
+call.status.queued: В очереди
+call.status.rejected: Отклонено
 call.status.pre_executing: Анализ...
 call.status.success: Успешно
 call.status.unknown: Неизвестно
@@ -312,9 +372,13 @@ name_suffix.hint: {0} инструментов
 result: Результат:
 settings: Настройки инструментов
 source.mcp: MCP
-source.meta: Мета
-status.agent-describe_image.status: Описываем... *{0} токенов*
+source.script: Скриптовый
+source.ad-hoc: Одноразовый
+status.attach-describe_image.status: Описываем... *{0} токенов*
 status.fs-apply_diff.changes_none: без изменений
+status.fs-delete_file.deleted: {0} <success:удалён>
+status.fs-delete_file.failed: {0} <error:не удалось удалить>
+status.fs-delete_file.missing: {0} <error:не существует>
 status.fs-diff.accepted: Принято
 status.fs-diff.confirm: Применить
 status.fs-diff.decline: Отклонить
@@ -325,10 +389,13 @@ status.fs-diff.toggle_chunk: Включить/выключить этот бло
 status.fs-edit.changes_none: {0} (без изменений)
 status.fs-glob.found_count: Найдено {0}...
 status.fs-glob.results: {0} результат(ов)
-status.fs-grep.collecting_files: Собираем файлы...
-status.fs-grep.collecting_files_count: Собираем файлы... ({0} найдено)
-status.fs-grep.completed: Найдено {0} совпадающих файлов
-status.fs-grep.scanning_files: Сканируем файлы...
+status.fs-grep.title: **{0}** → `{1}`
+status.fs-grep.title_include: **{0}** [`{1}`] → `{2}`
+status.fs-grep.title_path: **{0}**
+status.fs-grep.scanning: Сканируем... файлов: {0}, совпадений: {1}
+status.fs-grep.completed: Найдено {0} совпадающих файлов, совпадений: {1}
+status.fs-grep.missing: {0} <error:не найдено>
+status.fs-grep.failed: {0} <error:ошибка>
 status.fs-read_entry.secrets: {0} (содержит секреты/ключи)
 status.fs-write_file.streaming_status: {0} ({1} строк...)
 status.math-solve.no_roots: {0} *(без корней)*
@@ -339,9 +406,15 @@ status.random-check_chance.failure: неудача
 status.random-check_chance.success: успех
 status.random-coin_flip.heads: Орёл
 status.random-coin_flip.tails: Решка
-status.random-dice_roll.rolled: Прокрутили
+status.random-dice.rolled: Брошено
 status.random-shuffle_list.shuffled: Перемешан список из {0} элементов
 status.script.lines: {0} строк
+status.script.captioned: {0} ({1} строк)
+status.script.running: Выполняю скрипт
+script.preview.more: … ещё {0} строк
+script.preview.truncated: …
+status.sync.all_files: все файлы
+status.sync.waiting: Ожидание {0}
 status.time-wait.completed: Завершено ({0})
 status.time-wait.status: Ждём... {0} осталось
 status.web-search.results: {0} *({1} результатов)*

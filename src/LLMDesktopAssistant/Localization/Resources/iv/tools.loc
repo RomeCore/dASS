@@ -10,10 +10,14 @@ name.addon-list_available: List available addons
 name.addon-search: Search addons
 name.agent-call: Call agent
 name.agent-callsub: Call sub-agent
-name.agent-describe_image: Describe image
+name.agent-task_list: List agent tasks
+name.agent-task_wait: Wait for agent task
+name.agent-task_continue: Continue agent task
+name.agent-task_cancel: Cancel agent task
+name.attach-read_image: Read image
+name.attach-describe_image: Describe image
 name.clipboard-copy: Copy to clipboard
 name.clipboard-read: Read from clipboard
-name.csx-execute: Execute C# script
 name.db-execute: Execute a SQL statement
 name.db-list: List database connections
 name.db-schema: Show database schema
@@ -58,9 +62,9 @@ name.memory-view_logs: View memory logs
 name.python-get_installed_packages_list: Get Python installed packages
 name.random-check_chance: Check chance
 name.random-coin_flip: Flip a coin
-name.random-dice_roll: Roll dices
+name.random-dice: Roll dice
 name.random-float: Generate random decimal number
-name.random-GUID: Generate GUID
+name.random-guid: Generate GUID
 name.random-integer: Generate random integer
 name.random-items_from_list: Select random items from list
 name.random-shuffle_list: Shuffle list
@@ -81,15 +85,19 @@ name.web-search_get_engines: Get avaliable web-search engines
 name.web-status: Check web status
 
 // Tool descriptions
-description.addon-info: Shows the detailed information about one available addon, looked up by its exact name: kind, description, tags, source pack, path and kind-specific details such as the tool argument schema, the sub-agent model override and the Lua namespace and manuals.
-description.addon-list_available: Lists the names of all addons available to you (skills, sub-agents, tools and Lua scripts), grouped by kind and with no additional details.
-description.addon-search: Searches the available addons (skills, sub-agents, tools and Lua scripts) by a free-form query and returns the best matches with usage hints.
-description.agent-call: Runs another AI agent with a custom instruction, user message and a set of allowed tools, skills, sub-agents and memory blocks.
-description.agent-callsub: Runs a predefined sub-agent using its name and input.
-description.agent-describe_image: Describes the content of an image using a separate vision-capable AI agent.
+description.addon-info: Shows the detailed information about one available addon, looked up by its exact name: kind, description, tags, source pack, path and kind-specific details such as the tool argument schema, the sub-agent model override, the Lua namespace and manuals, or the slash-command token, argument shape, aliases and command file path.
+description.addon-list_available: Lists the names of all addons available to you (skills, sub-agents, tools, prompt contexts, Lua scripts and slash commands), grouped by kind and with no additional details.
+description.addon-search: Searches the available addons (skills, sub-agents, tools, prompt contexts, Lua scripts and slash commands) by a free-form query and returns the best matches with usage hints. Slash commands and prompt contexts are a read-only catalogue: the user types the former and the latter are injected automatically, an agent can only describe them.
+description.agent-call: Runs another AI agent with a custom instruction, user message and a set of allowed tools, skills, sub-agents and memory blocks. Image files can be attached to the user message.
+description.agent-callsub: Runs a predefined sub-agent using its name and input. Image files can be attached to the input.
+description.agent-task_list: Lists the agent tasks this chat launched in the background with agent-call or agent-callsub: id, status, elapsed time and last message.
+description.agent-task_wait: Waits for an agent task to finish and returns its last message and images. When the timeout is reached it reports the current status, so the call can be repeated.
+description.agent-task_continue: Sends a follow-up message to a running or a completed agent task, with optional image files, and optionally waits for the result.
+description.agent-task_cancel: Cancels an agent task together with all of its sub-tasks.
+description.attach-read_image: Reads image from file and puts its directly to the vision model that called this tool.
+description.attach-describe_image: Describes the content of an image using a separate vision-capable AI agent.
 description.clipboard-copy: Copies a piece of text to the system clipboard.
 description.clipboard-read: Reads the current text content of the system clipboard.
-description.csx-execute: Runs C# code with access to .NET APIs and returns the script result.
 description.db-execute: Executes a SQL statement against the active database and returns the result.
 description.db-list: Lists the database connections configured in the chat and highlights the currently active one.
 description.db-schema: Shows the schema of the active database: tables, views and their columns.
@@ -109,7 +117,7 @@ description.fs-delete_file: Deletes a specified file from the working directory.
 description.fs-edit: Finds a text fragment or a regular expression in a file and replaces, inserts, or deletes the matched content.
 description.fs-get_file_info: Returns file metadata: name, type, size, creation and modification dates, and attributes.
 description.fs-glob: Finds files and directories that match a glob pattern in the specified folder.
-description.fs-grep: Searches files for lines matching a regular expression pattern.
+description.fs-grep: Searches file contents for lines matching a regular expression.
 description.fs-move_directory: Moves a directory and all of its contents to a new location.
 description.fs-open_file: Opens a file with its default application on the system.
 description.fs-open_in_explorer: Opens a file or directory in the system file explorer, highlighting the file if it exists.
@@ -132,10 +140,10 @@ description.memory-search_log: Searches the event logs of memory blocks for entr
 description.memory-store_fact: Stores a fact in a memory block with a given importance rating.
 description.memory-view_logs: Shows event log entries from memory blocks, newest first, with optional time filtering.
 description.python-get_installed_packages_list: Lists the packages installed in the current Python virtual environment.
-description.random-GUID: Generates a new globally unique identifier (GUID) that can be used to label or identify objects.
+description.random-guid: Generates a new globally unique identifier (GUID) that can be used to label or identify objects.
 description.random-check_chance: Checks whether a given probability (as a percentage) comes true and returns success or failure.
 description.random-coin_flip: Simulates a coin toss and returns either 'Heads' or 'Tails'.
-description.random-dice_roll: Rolls one or more dice with a chosen number of sides and returns each result and the total.
+description.random-dice: Rolls dice written in standard dice notation (2d6, 1d20+5, 4d6kh3, 3d6!, 4d6r1) and returns the total with a per-group breakdown.
 description.random-float: Generates a random fractional number between the specified minimum and maximum values.
 description.random-integer: Generates a random whole number between the specified minimum and maximum values, inclusive.
 description.random-items_from_list: Picks the requested number of random items from a given list.
@@ -159,6 +167,7 @@ description.web-status: Checks whether a website is reachable and reports its HT
 // Tool categories
 category.addons: Addons
 category.agents: Agents
+category.attachments: Attachments
 category.database: Database
 category.filesystem: File system
 category.forms: Forms
@@ -214,8 +223,8 @@ behaviour.longrunningtask: Long-running task
 behaviour.longrunningtask.hint: The tool may run for an extended period due to heavy computation or network latency.
 behaviour.mcp: MCP (external server)
 behaviour.mcp.hint: The tool originates from an external MCP server and may have unpredictable behaviour.
-behaviour.meta: Meta-tool (LLM-created)
-behaviour.meta.hint: The tool is a meta-tool created at runtime by the LLM via Lua/Python scripting.
+behaviour.scriptable: Scriptable tool (created by the LLM)
+behaviour.scriptable.hint: The tool is a scriptable addon: a Lua, Python or shell script created at runtime by the LLM.
 behaviour.none: Safe (no specific behaviour)
 behaviour.none.hint: Purely computational or informational tasks (math, random, time).
 behaviour.possiblyunexpected: Potentially unexpected actions
@@ -254,7 +263,7 @@ behaviour.category.performance: Performance
 behaviour.category.execution: Execution
 behaviour.category.userinteraction: User interaction
 behaviour.category.agents: Agents
-behaviour.category.meta: Meta
+behaviour.category.scriptable: Scriptable
 behaviour.category.source: Sources
 
 // Specifiers
@@ -279,6 +288,8 @@ specifier.aggregation_mode.prioritized: Prioritized (deny > ask > allow)
 arguments: Tool arguments:
 call.action.approve: Approve
 call.action.reject: Reject
+call.action.cancel: Cancel this call
+call.action.restart: Run this call again
 call.note.placeholder: Note or option...
 call.note.wait: Wait
 call.note.try_another_tool: Try another tool
@@ -301,9 +312,20 @@ call.status.confirming: Confirmation needed
 call.status.executing: Executing...
 call.status.failed: Failed
 call.status.pending: Pending
+call.status.queued: Queued
+call.status.rejected: Rejected
 call.status.pre_executing: Analyzing...
 call.status.success: Success
 call.status.unknown: Unknown
+call.action.skip_sync_wait: Run immediately
+call.action.details: Arguments and result
+call.action.expand: Show or hide the body
+call.action.menu: Call actions
+call.chip.needs_approval: Needs your approval
+call.chip.rejected_by_user: Rejected by you
+call.chip.rejected_by_hook: Rejected by hook
+call.chip.rejected_by_advisor: Rejected by the advisor
+call.chip.denied_by_policy: Denied by policy
 copy_arguments: Copy arguments
 copy_result: Copy result
 fixed: Fixed tool
@@ -312,9 +334,13 @@ name_suffix.hint: {0} tools
 result: Tool result:
 settings: Tools settings
 source.mcp: MCP
-source.meta: Meta
-status.agent-describe_image.status: Describing... *{0} tokens*
+source.script: Scriptable
+source.ad-hoc: Ad-hoc
+status.attach-describe_image.status: Describing... *{0} tokens*
 status.fs-apply_diff.changes_none: no changes
+status.fs-delete_file.deleted: {0} <success:deleted>
+status.fs-delete_file.failed: {0} <error:delete failed>
+status.fs-delete_file.missing: {0} <error:not found>
 status.fs-diff.accepted: Accepted
 status.fs-diff.confirm: Confirm
 status.fs-diff.decline: Decline
@@ -325,10 +351,13 @@ status.fs-diff.toggle_chunk: Toggle this change chunk
 status.fs-edit.changes_none: {0} *(no changes)*
 status.fs-glob.found_count: Found {0} item(s)...
 status.fs-glob.results: {0} result(s)
-status.fs-grep.collecting_files: Collecting files...
-status.fs-grep.collecting_files_count: Collecting files... ({0} found)
-status.fs-grep.completed: Found {0} matching files
-status.fs-grep.scanning_files: Scanning files...
+status.fs-grep.title: **{0}** → `{1}`
+status.fs-grep.title_include: **{0}** [`{1}`] → `{2}`
+status.fs-grep.title_path: **{0}**
+status.fs-grep.scanning: Scanning... {0} files, {1} matches
+status.fs-grep.completed: Found {0} matching files, {1} matches
+status.fs-grep.missing: {0} <error:not found>
+status.fs-grep.failed: {0} <error:failed>
 status.fs-read_entry.secrets: {0} (contains secrets)
 status.fs-write_file.streaming_status: {0} ({1} lines...)
 status.math-solve.no_roots: {0} *(no roots)*
@@ -339,9 +368,53 @@ status.random-check_chance.failure: failure
 status.random-check_chance.success: success
 status.random-coin_flip.heads: Heads
 status.random-coin_flip.tails: Tails
-status.random-dice_roll.rolled: Rolled
+status.random-dice.rolled: Rolled
 status.random-shuffle_list.shuffled: Shuffled list of {0} items
 status.script.lines: {0} lines
+status.script.captioned: {0} ({1} lines)
+status.script.running: Running script
+script.preview.more: … {0} more lines
+script.preview.truncated: …
+status.sync.all_files: all files
+status.sync.waiting: Waiting for {0}
 status.time-wait.completed: Completed ({0})
 status.time-wait.status: Waiting... {0} remaining
 status.web-search.results: {0} *({1} results)*
+
+// Agentic advisor
+advisor: Advisor
+advisor.task: Advisor
+advisor.action.ask: Ask the advisor
+advisor.action.decide: Decide for me
+advisor.action.apply: Apply the recommendation
+advisor.action.start_now: Start now
+advisor.action.busy: The advisor is working
+advisor.action.decide.escalated: The advisor could not decide, it is up to you
+advisor.action.cancel: Stop the advisor
+advisor.strip.thinking: The advisor is thinking
+advisor.strip.starts_in: The advisor will start in {0} s
+advisor.strip.settles_in: The advisor will {0} in {1} s
+advisor.strip.failed: Advisor failed: {0}
+advisor.strip.recommends: The advisor recommends {0}
+advisor.decision.approve: approve
+advisor.decision.reject: reject
+advisor.decision.ask: leaving it to you
+advisor.decision.will.approve: approve
+advisor.decision.will.reject: reject
+consent.editor.open: Edit arguments
+consent.editor.persist: Replace the model's intent
+consent.editor.apply: Apply
+consent.editor.cancel: Cancel
+consent.editor.invalid_json: The arguments must be a JSON object.
+advisor.hint: The advisor reviews a pending confirmation. It never decides for you unless its mode allows it.
+advisor.mode: Mode
+advisor.mode.default: Default
+advisor.mode.manual: On demand
+advisor.mode.assistant: Advises
+advisor.mode.worker: Decides
+advisor.lead_delay: Start delay, s
+advisor.settle_delay: Apply delay, s
+advisor.extra_prompt: Extra prompt
+advisor.extra_prompt.placeholder: Instructions appended to the advisor prompt for this tool...
+advisor.override_delays: Override the toolset delays
+advisor.override_prompt: Replace the toolset prompt

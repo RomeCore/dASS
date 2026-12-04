@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using Serilog;
 
 namespace LLMDesktopAssistant.Controls
@@ -37,6 +38,19 @@ namespace LLMDesktopAssistant.Controls
 				control.RenderAxaml(args.GetNewValue<string?>()));
 		}
 
+		public static object CompileAxaml(string axaml)
+		{
+			var document = new RuntimeXamlLoaderDocument(
+				new Uri("avares://LLMDesktopAssistant/Controls/DynamicAxamlControl.axaml"),
+				axaml);
+			var configuration = new RuntimeXamlLoaderConfiguration
+			{
+				LocalAssembly = typeof(DynamicAxamlControl).Assembly,
+				UseCompiledBindingsByDefault = false,
+			};
+			return AvaloniaRuntimeXamlLoader.Load(document, configuration);
+		}
+
 		private void RenderAxaml(string? xaml)
 		{
 			if (string.IsNullOrWhiteSpace(xaml))
@@ -47,23 +61,18 @@ namespace LLMDesktopAssistant.Controls
 
 			try
 			{
-				var document = new RuntimeXamlLoaderDocument(
-					new Uri("avares://LLMDesktopAssistant/Controls/DynamicAxamlControl.axaml"),
-					xaml);
-				var configuration = new RuntimeXamlLoaderConfiguration
-				{
-					LocalAssembly = typeof(DynamicAxamlControl).Assembly,
-					UseCompiledBindingsByDefault = false,
-				};
-
-				Content = AvaloniaRuntimeXamlLoader.Load(document, configuration);
+				var control = CompileAxaml(xaml);
+				if (control is Visual visual && visual.IsAttachedToVisualTree())
+					throw new InvalidOperationException("Cannot render a control that is already attached to the visual tree " +
+						"(Window, or any other control that creates TopLevel).");
+				Content = control;
 			}
 			catch (Exception ex)
 			{
-				Log.Error(ex, "Failed to render dynamic AXAML");
+				Log.Error(ex, "Failed to render dynamic AXAML: {Error}", ex.Message);
 				Content = new TextBlock
 				{
-					Text = "Failed to render dynamic UI: " + ex.Message,
+					Text = "Failed to render dynamic AXAML: " + ex.Message,
 					TextWrapping = Avalonia.Media.TextWrapping.Wrap,
 				};
 			}

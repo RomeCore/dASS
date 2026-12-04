@@ -114,6 +114,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 
 			return new EffectiveChatContext
 			{
+				Chat = chat,
 				Agent = agent,
 				Messages = result,
 				Checkpoints = checkpoints,

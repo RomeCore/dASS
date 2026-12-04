@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -7,6 +7,7 @@
 						 xmlns:ag="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
 						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+												  xmlns:txt="using:LLMDesktopAssistant.Controls.Text"
 						 x:Class="LLMDesktopAssistant.Tools.MVVM.Elements.AddonCardToolSpecifiersView"
 						 x:DataType="vm:AddonCardToolSpecifiersViewModel">
 
@@ -78,15 +79,16 @@
 
 			<ItemsControl.ItemTemplate>
 				<DataTemplate x:DataType="vm:ToolSpecifierRuleRowViewModel">
-					<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4" Margin="0,2,0,2">
+					<Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="4" Margin="0,2,0,2">
 
 						<CheckBox Grid.Column="0"
 											IsChecked="{Binding Enabled, Mode=TwoWay}"/>
 
-						<TextBox Grid.Column="1"
-										 Text="{Binding Pattern, Mode=TwoWay}"
-										 PlaceholderText="{loc:Loc card.tools.specifiers.pattern}"
-										 FontSize="12"/>
+						<txt:HighlightTextBox Grid.Column="1"
+																	Text="{Binding Pattern, Mode=TwoWay}"
+																	HighlightTransformProvider="{Binding HighlightProvider}"
+																	PlaceholderText="{loc:Loc card.tools.specifiers.pattern}"
+																	FontSize="12"/>
 
 						<ComboBox Grid.Column="2"
 											ItemsSource="{Binding Decisions}"
@@ -105,7 +107,7 @@
 						</ComboBox>
 
 						<Button Grid.Column="3"
-										Classes="SmallIconButton"
+										Classes="icon small"
 										Command="{Binding RemoveCommand}"
 										VerticalAlignment="Center"
 										ToolTip.Tip="{loc:Loc common.delete}">
@@ -113,13 +115,21 @@
 							<ico:VisualIcon Kind="Close"/>
 						</Button>
 
+						<TextBlock Grid.Row="1"
+										 Grid.Column="1"
+										 Text="{Binding Error}"
+										 IsVisible="{Binding HasError}"
+										 TextWrapping="Wrap"
+										 FontSize="11"
+										 Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+
 					</Grid>
 				</DataTemplate>
 			</ItemsControl.ItemTemplate>
 
 		</ItemsControl>
 
-		<Button Classes="SmallIconButton"
+		<Button Classes="icon small"
 						Command="{Binding AddCommand}"
 						HorizontalAlignment="Left"
 						ToolTip.Tip="{loc:Loc tool.specifier.add}">

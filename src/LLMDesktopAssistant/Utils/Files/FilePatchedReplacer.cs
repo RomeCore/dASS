@@ -1,235 +1,359 @@
 using System.Text;
+using Markdig.Helpers;
 
 namespace LLMDesktopAssistant.Utils.Files;
 
 /// <summary>
-/// Applies plain-text replacement patches to file content with flexible whitespace handling.
-/// Matching ignores leading/trailing whitespace and common indentation; the replacement is
-/// re-indented to the file's own indentation, measured in columns with a configurable tab size.
+/// The outcome of applying one plain-text patch to a file's content.
 /// </summary>
+/// <param name="Content">The patched content, or <see langword="null"/> when nothing matched.</param>
+/// <param name="Occurrences">How many places the match was found in.</param>
+public readonly record struct PatchApplication(string? Content, int Occurrences)
+{
+	/// <summary>
+	/// Whether the match was found at least once.
+	/// </summary>
+	public bool Found => Occurrences > 0;
+}
+
+/// <summary>
+/// Applies plain-text replacement patches with lenient matching and file-relative indentation.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Matching is lenient: leading and trailing whitespace and common indentation of the patch are
+/// ignored, so a patch never has to reproduce the file's spacing. Text that surrounds the match is
+/// preserved.
+/// </para>
+/// <para>
+/// Writing is not verbatim, but it is one rule, and every line of a replacement moves by the same
+/// shift. A patch copied out of the file - its second line at the depth of the line it matched -
+/// lands verbatim; a patch that re-nests the matched block instead is relative to the match, so its
+/// lines keep their own offset from the first matched line. The first replacement line always lands
+/// on whatever preceded the match in the file.
+/// </para>
+/// <para>
+/// A match that ends with a line break reaches the end of its last line. That is load-bearing twice
+/// over. An empty replacement then deletes those lines together with their breaks, so no empty line
+/// is left where they used to be; a replacement is spliced in where they were, and whatever followed
+/// them continues on the line the replacement ended on, because the match took that break with it.
+/// A match that stops inside a line only ever deletes its own text and leaves the line in place.
+/// </para>
+/// </remarks>
 public static class FilePatchedReplacer
 {
 	/// <summary>
-	/// Replaces all occurrences of <paramref name="match"/> with <paramref name="replace"/> in
-	/// <paramref name="content"/>, preserving the file's indentation and any text surrounding
-	/// the match on the matched lines.
+	/// Replaces every occurrence of <paramref name="match"/> with <paramref name="replace"/> in
+	/// <paramref name="content"/>, re-basing the replacement onto the file's own indentation.
 	/// </summary>
 	/// <param name="content">The file content. Line endings are normalized internally.</param>
 	/// <param name="match">The literal text to search for (can span multiple lines).</param>
 	/// <param name="replace">The replacement text. An empty string deletes the match.</param>
 	/// <param name="tabSize">The number of columns a tab character occupies when measuring indentation.</param>
 	/// <param name="ignoreCase">Whether matching is case-insensitive.</param>
-	/// <returns>The modified content, or <see langword="null"/> if no occurrence was found.</returns>
-	public static string? Replace(string content, string match, string replace, int tabSize = 4, bool ignoreCase = false)
+	/// <returns>The patched content and the number of occurrences, or no content when nothing matched.</returns>
+	public static PatchApplication Replace(string content, string match, string replace, int tabSize = 4, bool ignoreCase = false)
 	{
 		var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-		var matchLines = SplitLines(match);
-		var replaceLines = SplitLines(replace);
-		if (matchLines.Count == 0)
-			return null;
+		var matchText = SplitLines(match);
+		var matchLines = matchText.Select(l => l.Trim()).ToList();
+		var matchIndents = matchText.Select(l => GetIndentation(l, tabSize)).ToList();
+		var matchEndsLine = TakeTrailingBreak(matchLines);
+		if (matchEndsLine)
+			matchIndents.RemoveAt(matchIndents.Count - 1);
+		if (matchLines.Count == 0 || matchLines.All(l => l.Length == 0))
+			return new PatchApplication(null, 0);
 
 		var fileLines = Normalize(content).Split('\n').ToList();
 
-		if (matchLines.Count == 1 && replaceLines.Count <= 1)
-			return ReplaceSingleLine(fileLines, matchLines[0].Trim(), replaceLines, comparison);
-
-		return ReplaceBlock(fileLines, matchLines, replaceLines, tabSize, comparison);
-	}
-
-	private static string? ReplaceSingleLine(
-		List<string> fileLines, string match, List<string> replaceLines, StringComparison comparison)
-	{
-		var foundAny = false;
-		for (int i = 0; i < fileLines.Count; i++)
+		// An empty replacement deletes. The raw text decides, not a line count: the empty string is
+		// one blank line once split, so counting could never tell deletion from a blank replacement.
+		if (replace.Length == 0)
 		{
-			var newLine = ReplaceOccurrencesInLine(fileLines[i], match, replaceLines, comparison);
-			if (newLine != fileLines[i])
-			{
-				foundAny = true;
-				fileLines[i] = newLine;
-			}
+			if (matchEndsLine && matchLines.Count == 1)
+				return ApplyLineDelete(fileLines, matchLines[0], comparison);
+
+			return matchLines.Count == 1
+				? ApplyInlineDelete(fileLines, matchLines[0], comparison)
+				: ApplyBlockDelete(fileLines, [.. matchLines], comparison);
 		}
 
-		return foundAny ? string.Join('\n', fileLines) : null;
+		var replaceLines = SplitLines(replace);
+		if (!matchEndsLine && matchLines.Count == 1 && replaceLines.Count == 1)
+			return ApplyInline(fileLines, matchLines[0], replaceLines[0], comparison);
+
+		return ApplyBlock(fileLines, [.. matchLines], matchIndents, replaceLines, matchEndsLine, tabSize, comparison);
 	}
 
-	private static string ReplaceOccurrencesInLine(
-		string line, string match, List<string> replacementLines, StringComparison comparison)
+	private static PatchApplication ApplyInline(
+		List<string> fileLines, string match, string replacement, StringComparison comparison)
+	{
+		var occurrences = 0;
+		for (var i = 0; i < fileLines.Count; i++)
+		{
+			var line = fileLines[i];
+			var updated = RewriteLine(line, match, replacement, comparison, ref occurrences);
+			if (updated != line)
+				fileLines[i] = updated;
+		}
+
+		return Result(fileLines, occurrences);
+	}
+
+	private static PatchApplication ApplyInlineDelete(
+		List<string> fileLines, string match, StringComparison comparison)
+	{
+		var occurrences = 0;
+		for (var i = 0; i < fileLines.Count; i++)
+		{
+			var line = fileLines[i];
+			var updated = RewriteLine(line, match, "", comparison, ref occurrences);
+			if (updated == line)
+				continue;
+
+			if (string.IsNullOrWhiteSpace(updated))
+			{
+				// A single-line match deletes content, not structure: the line stays, emptied, so the
+				// file keeps its shape and no indentation residue is left behind.
+				fileLines[i] = "";
+				continue;
+			}
+
+			fileLines[i] = updated;
+		}
+
+		return Result(fileLines, occurrences);
+	}
+
+	/// <summary>
+	/// Deletes every line the match covers entirely, together with its break. Used for a patch whose
+	/// match ends with a line break: it reaches the end of its line, so it means the line, not the
+	/// word, and leaving an empty line behind would cost the caller another turn to clean it up.
+	/// </summary>
+	private static PatchApplication ApplyLineDelete(
+		List<string> fileLines, string match, StringComparison comparison)
+	{
+		if (!fileLines.Any(l => string.Equals(l.Trim(), match, comparison)))
+			// The break-terminated match turned out to sit inside a line: delete the text instead.
+			return ApplyInlineDelete(fileLines, match, comparison);
+
+		var removed = fileLines.RemoveAll(l => string.Equals(l.Trim(), match, comparison));
+		return Result(fileLines, removed);
+	}
+
+	private static PatchApplication ApplyBlock(
+		List<string> fileLines, string[] matchLines, List<int> matchIndents, List<string> replaceLines,
+		bool matchEndsLine, int tabSize, StringComparison comparison)
+	{
+		if (fileLines.Count < matchLines.Length)
+			return new PatchApplication(null, 0);
+
+		var occurrences = 0;
+
+		for (var i = 0; i <= fileLines.Count - matchLines.Length; i++)
+		{
+			if (!TryMatchBlock(fileLines, i, matchLines, comparison, out var prefixes, out var suffixes))
+				continue;
+
+			occurrences++;
+
+			var anchor = fileLines[i];
+			var shift = GetShift(fileLines, i, matchLines, matchIndents, replaceLines, tabSize);
+			var replacement = BuildBlock(replaceLines, shift, anchor, tabSize, prefixes, suffixes);
+
+			fileLines.RemoveRange(i, matchLines.Length);
+			fileLines.InsertRange(i, replacement);
+
+			if (matchEndsLine && i + replacement.Count < fileLines.Count)
+			{
+				// The match took its line break with it, so whatever followed it continues on the line
+				// where the replacement ended. Its indentation goes: the line start it belonged to is
+				// gone, and the replacement already carries the file's own prefix.
+				var next = i + replacement.Count;
+				fileLines[next - 1] += fileLines[next].TrimStart();
+				fileLines.RemoveAt(next);
+			}
+
+			// Continue after the replaced block; the loop's i++ moves past it.
+			i += replacement.Count - 1;
+		}
+
+		return Result(fileLines, occurrences);
+	}
+
+	private static PatchApplication ApplyBlockDelete(
+		List<string> fileLines, string[] matchLines, StringComparison comparison)
+	{
+		if (fileLines.Count < matchLines.Length)
+			return new PatchApplication(null, 0);
+
+		var occurrences = 0;
+
+		for (var i = 0; i <= fileLines.Count - matchLines.Length; i++)
+		{
+			if (!TryMatchBlock(fileLines, i, matchLines, comparison, out var prefixes, out var suffixes))
+				continue;
+
+			occurrences++;
+
+			List<string> replacement;
+			if (prefixes.All(p => !HasNonWhitespace(p)) && suffixes.All(s => !HasNonWhitespace(s)))
+			{
+				// The match covered whole lines: they go away with their line breaks.
+				replacement = [];
+			}
+			else
+			{
+				// The match is a fragment: keep the text before it and after it, joined.
+				replacement = [prefixes[0] + suffixes[^1]];
+			}
+
+			fileLines.RemoveRange(i, matchLines.Length);
+			if (replacement.Count > 0)
+				fileLines.InsertRange(i, replacement);
+
+			i += replacement.Count - 1;
+		}
+
+		return Result(fileLines, occurrences);
+	}
+
+	/// <summary>
+	/// Reproduces the replacement block at one matched position: the first line lands on the file's
+	/// own prefix, the rest follow a single shift derived from the patch's base indentation.
+	/// </summary>
+	private static List<string> BuildBlock(
+		List<string> replaceLines, int shift, string anchor, int tabSize, string[] prefixes, string[] suffixes)
+	{
+		var block = new List<string>(replaceLines.Count);
+
+		for (var j = 0; j < replaceLines.Count; j++)
+		{
+			var line = replaceLines[j];
+			string rebuilt;
+
+			if (string.IsNullOrWhiteSpace(line))
+			{
+				rebuilt = "";
+			}
+			else if (j == 0)
+			{
+				var prefix = prefixes[0];
+				// The file already carries this line's indentation; a second one would be doubled.
+				rebuilt = prefix + (IsIndentation(prefix) ? line.TrimStart() : line);
+			}
+			else
+			{
+				rebuilt = MakeIndent(GetIndentation(line, tabSize) + shift, anchor, tabSize) + line.TrimStart();
+			}
+
+			// Text outside the match (e.g. a trailing comment) is never part of the match and must not
+			// be deleted. The last matched line's tail closes the block; a middle line's tail rides on
+			// the replacement line at the same offset, which is where the author saw it.
+			if (j == replaceLines.Count - 1)
+				rebuilt += suffixes[^1];
+			else if (j < suffixes.Length - 1 && HasNonWhitespace(suffixes[j]))
+				rebuilt += suffixes[j];
+
+			block.Add(rebuilt);
+		}
+
+		return block;
+	}
+
+	private static bool TryMatchBlock(
+		List<string> fileLines, int start, string[] matchLines, StringComparison comparison,
+		out string[] prefixes, out string[] suffixes)
+	{
+		prefixes = new string[matchLines.Length];
+		suffixes = new string[matchLines.Length];
+
+		for (var j = 0; j < matchLines.Length; j++)
+		{
+			var line = fileLines[start + j];
+
+			if (matchLines[j].Length == 0)
+			{
+				// A blank patch line stands for a blank file line - it must not swallow real content.
+				if (!string.IsNullOrWhiteSpace(line))
+					return false;
+
+				prefixes[j] = line;
+				suffixes[j] = "";
+				continue;
+			}
+
+			var index = line.IndexOf(matchLines[j], comparison);
+			if (index < 0)
+				return false;
+
+			var prefix = line[..index];
+			var suffix = line[(index + matchLines[j].Length)..];
+
+			// Non-whitespace on both sides of the match would make the replacement position ambiguous.
+			if (HasNonWhitespace(prefix) && HasNonWhitespace(suffix))
+				return false;
+
+			prefixes[j] = prefix;
+			suffixes[j] = suffix;
+		}
+
+		return true;
+	}
+
+	private static string RewriteLine(
+		string line, string match, string replacement, StringComparison comparison, ref int occurrences)
 	{
 		var result = new StringBuilder();
-		int pos = 0;
+		var position = 0;
+
 		while (true)
 		{
-			int index = line.IndexOf(match, pos, comparison);
+			var index = line.IndexOf(match, position, comparison);
 			if (index < 0)
 				break;
 
-			result.Append(line, pos, index - pos);
+			occurrences++;
+			result.Append(line, position, index - position);
 
-			var prefix = line[pos..index];
-			var firstLine = replacementLines.Count > 0 ? replacementLines[0] : "";
-			// If the text before the match is pure indentation, keep the file's indentation
-			// and strip the replacement's own leading whitespace to avoid doubling it
-			result.Append(IsIndentation(prefix) ? firstLine.TrimStart() : firstLine);
+			var prefix = line[position..index];
+			// If the text before the match is pure indentation, the file's indentation wins and the
+			// replacement's own leading whitespace is dropped to avoid doubling it.
+			result.Append(IsIndentation(prefix) ? replacement.TrimStart() : replacement);
 
-			for (int k = 1; k < replacementLines.Count; k++)
-			{
-				result.Append('\n');
-				result.Append(replacementLines[k]);
-			}
-
-			pos = index + match.Length;
+			position = index + match.Length;
 		}
 
-		if (pos == 0)
+		if (position == 0)
 			return line;
 
-		result.Append(line, pos, line.Length - pos);
+		result.Append(line, position, line.Length - position);
 		return result.ToString();
 	}
 
-	private static string? ReplaceBlock(
-		List<string> fileLines, List<string> matchLines, List<string> replaceLines, int tabSize, StringComparison comparison)
-	{
-		if (fileLines.Count < matchLines.Count)
-			return null;
+	private static PatchApplication Result(List<string> fileLines, int occurrences) =>
+		occurrences == 0
+			? new PatchApplication(null, 0)
+			: new PatchApplication(string.Join('\n', fileLines), occurrences);
 
-		var matchTrimmed = matchLines.Select(l => l.Trim()).ToArray();
-		var matchClean = CalculateIndents(matchLines, tabSize, out var matchMin);
-		var replaceClean = CalculateIndents(replaceLines, tabSize, out var replaceMin);
-		var columnMin = Math.Min(matchMin, replaceMin);
-		CleanIndents(matchLines, tabSize, matchClean, columnMin);
-		CleanIndents(replaceLines, tabSize, replaceClean, columnMin);
-		var foundAny = false;
-
-		for (int i = 0; i <= fileLines.Count - matchLines.Count; i++)
-		{
-			var prefixes = new string[matchLines.Count];
-			var suffixes = new string[matchLines.Count];
-			var blockMatched = true;
-			for (int j = 0; j < matchLines.Count; j++)
-			{
-				var line = fileLines[i + j];
-				var index = line.IndexOf(matchTrimmed[j], comparison);
-				if (index < 0)
-				{
-					blockMatched = false;
-					break;
-				}
-
-				prefixes[j] = line[..index];
-				suffixes[j] = line[(index + matchTrimmed[j].Length)..];
-
-				// The match must be aligned with the line: non-whitespace text on both
-				// sides of the match would make the replacement position ambiguous
-				if (HasNonWhitespace(prefixes[j]) && HasNonWhitespace(suffixes[j]))
-				{
-					blockMatched = false;
-					break;
-				}
-			}
-
-			if (!blockMatched)
-				continue;
-
-			foundAny = true;
-
-			List<string> newBlockLines;
-			if (replaceLines.Count == 0)
-			{
-				// Delete: keep the text before the match (first line) and after it (last line)
-				newBlockLines = [prefixes[0] + suffixes[^1]];
-			}
-			else
-			{
-				newBlockLines = BuildReplacement(fileLines, i, matchLines, replaceLines, matchClean, replaceClean, prefixes, suffixes, tabSize);
-			}
-
-			fileLines.RemoveRange(i, matchLines.Count);
-			fileLines.InsertRange(i, newBlockLines);
-
-			// Continue scanning after the replaced block; the for-loop's i++ moves past it
-			i += newBlockLines.Count - 1;
-		}
-
-		return foundAny ? string.Join('\n', fileLines) : null;
-	}
-
-	private static List<string> BuildReplacement(
-		List<string> fileLines, int start, List<string> matchLines, List<string> replaceLines,
-		int[] matchClean, int[] replaceClean, string[] prefixes, string[] suffixes, int tabSize)
-	{
-		var hasNonWhitespacePrefix = HasNonWhitespace(prefixes[0]);
-		// The vertical offset between the file's and the match's base indentation, measured
-		// on the first line. When it is zero the file and the patch use the same indentation
-		// and the replacement lines keep their own whitespace; otherwise they are re-aligned
-		// to the file line by line.
-		var shift = GetIndentation(fileLines[start], tabSize) - matchClean[0];
-		var result = new List<string>(replaceLines.Count);
-
-		for (int j = 0; j < replaceLines.Count; j++)
-		{
-			string line;
-			if (string.IsNullOrWhiteSpace(replaceLines[j]))
-			{
-				line = "";
-			}
-			else if (j == 0 && hasNonWhitespacePrefix)
-			{
-				// A non-whitespace prefix (text before the match on the first line) is kept
-				// as-is and the first replacement line follows it without any indentation
-				line = prefixes[0] + replaceLines[j].TrimStart();
-			}
-			else if (shift == 0)
-			{
-				line = replaceLines[j];
-			}
-			else
-			{
-				// Align each replacement line with the file: the file's indentation at the
-				// corresponding matched line plus the replacement's own depth relative to
-				// the match. The last replacement line is aligned with the last matched line
-				// (it usually closes the block); extra lines follow it too. Measured in
-				// columns so tabs and spaces can be mixed freely.
-				var mapped = j == replaceLines.Count - 1 ? matchLines.Count - 1 : Math.Min(j, matchLines.Count - 1);
-				string styleLine;
-				int targetColumns;
-				if (string.IsNullOrWhiteSpace(matchLines[mapped]))
-				{
-					// A blank matched line carries no indentation of its own; align the
-					// replacement line with the block's base indentation (the file's
-					// indentation of the first matched line) plus its own relative depth
-					styleLine = fileLines[start];
-					targetColumns = replaceClean[j] + shift;
-				}
-				else
-				{
-					styleLine = fileLines[start + mapped];
-					targetColumns = replaceClean[j] + GetIndentation(styleLine, tabSize) - matchClean[mapped];
-				}
-				line = MakeIndent(targetColumns, styleLine, tabSize) + replaceLines[j].TrimStart();
-			}
-
-			// Text outside the match on the matched lines (e.g. a trailing comment)
-			// is never part of the match and must not be deleted; whitespace-only
-			// tails (e.g. the indentation of a blank matched line) are dropped
-			if (j == replaceLines.Count - 1)
-				line += suffixes[^1];
-			else if (j < suffixes.Length - 1 && HasNonWhitespace(suffixes[j]))
-				line += suffixes[j];
-
-			result.Add(line);
-		}
-
-		return result;
-	}
-
+	/// <summary>
+	/// Splits the text into lines, keeping the empty element a terminating line break leaves behind:
+	/// that element is what records that the text reached the end of its last line.
+	/// </summary>
 	private static List<string> SplitLines(string text)
+		=> Normalize(text).Split('\n').ToList();
+
+	/// <summary>
+	/// Removes the empty element a terminating line break leaves behind and reports whether there was
+	/// one, so the caller knows the text ended at the end of its last line rather than inside it.
+	/// </summary>
+	private static bool TakeTrailingBreak(List<string> lines)
 	{
-		var lines = Normalize(text).Split('\n').ToList();
-		if (lines.Count > 0 && string.IsNullOrEmpty(lines[^1]))
-			lines.RemoveAt(lines.Count - 1);
-		return lines;
+		if (lines.Count <= 1 || lines[^1].Length != 0)
+			return false;
+
+		lines.RemoveAt(lines.Count - 1);
+		return true;
 	}
 
 	private static string Normalize(string text)
@@ -241,33 +365,34 @@ public static class FilePatchedReplacer
 	private static bool HasNonWhitespace(string text)
 		=> text.Any(c => c is not ' ' and not '\t');
 
-
-	private static int[] CalculateIndents(List<string> lines, int tabSize, out int min)
-	{
-		min = int.MaxValue;
-
-		var columns = new int[lines.Count];
-		for (int i = 0; i < lines.Count; i++)
-		{
-			columns[i] = GetIndentation(lines[i], tabSize);
-			if (!string.IsNullOrWhiteSpace(lines[i]))
-				min = Math.Min(min, columns[i]);
-		}
-
-		if (min == int.MaxValue)
-			min = 0;
-
-		return columns;
-	}
-
 	/// <summary>
-	/// Computes each line's indentation relative to the minimum indentation among non-blank
-	/// lines, in columns. Blank lines do not affect the minimum.
+	/// The column offset applied to every replacement line after the first.
 	/// </summary>
-	private static void CleanIndents(List<string> lines, int tabSize, int[] columns, int min)
+	/// <remarks>
+	/// <para>
+	/// When the replacement's second line sits at the depth of the second matched file line, the patch
+	/// was copied out of the file: it already carries the file's own columns, so the shift is zero and
+	/// the block lands verbatim. The witness is read from the replacement, not from the match - a match
+	/// written in the file's columns says nothing about how the replacement was written, and reading it
+	/// there shifted every patch that copied the match and re-nested it (AR-0024).
+	/// </para>
+	/// <para>
+	/// Otherwise the patch re-nested the matched block - a brace, a wrapper, a body line that moved a
+	/// level - and is read as relative to the match: the shift is the difference between the first
+	/// matched file line and the match's own first line, so every replacement line keeps its offset
+	/// from the match's first line.
+	/// </para>
+	/// </remarks>
+	private static int GetShift(
+		List<string> fileLines, int start, string[] matchLines, List<int> matchIndents,
+		List<string> replaceLines, int tabSize)
 	{
-		for (int i = 0; i < columns.Length; i++)
-			columns[i] = Math.Max(0, columns[i] - min);
+		if (matchLines.Length > 1 && replaceLines.Count > 1 && start + 1 < fileLines.Count
+			&& !string.IsNullOrWhiteSpace(replaceLines[1])
+			&& GetIndentation(replaceLines[1], tabSize) == GetIndentation(fileLines[start + 1], tabSize))
+			return 0;
+
+		return GetIndentation(fileLines[start], tabSize) - matchIndents[0];
 	}
 
 	private static int GetIndentation(string line, int tabSize)

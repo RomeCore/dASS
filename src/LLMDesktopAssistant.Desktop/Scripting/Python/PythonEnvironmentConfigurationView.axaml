@@ -1,17 +1,17 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 						 xmlns:local="using:LLMDesktopAssistant.Desktop.Scripting.Python"
 						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 xmlns:util="using:LLMDesktopAssistant.Utils"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-             x:Class="LLMDesktopAssistant.Desktop.Scripting.Python.PythonEnvironmentConfigurationView"
+						 x:Class="LLMDesktopAssistant.Desktop.Scripting.Python.PythonEnvironmentConfigurationView"
 						 x:DataType="local:PythonEnvironmentConfigurationViewModel"
 						 x:Name="VMRoot">
-  
-  <StackPanel Orientation="Vertical" Spacing="8">
+	
+	<StackPanel Orientation="Vertical" Spacing="8">
 		
 		<!-- ============================================================ -->
 		<!-- PYTHON ENVIRONMENTS -->
@@ -21,15 +21,12 @@
 							 FontWeight="Bold"/>
 
 		<TextBlock Text="{loc:Loc env.python.hint}"
-						Opacity="0.6"
-						TextWrapping="Wrap"
-						Margin="0,4,0,8"/>
+							 Opacity="0.6"
+							 TextWrapping="Wrap"
+							 Margin="0,4,0,8"/>
 
-		<!-- Python venv path -->
-		<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
-						BorderThickness="1"
-						CornerRadius="4"
-						Padding="8"
+		<!-- Native tools venv path -->
+		<Border Classes="card"
 						Margin="0,0,0,8">
 			<StackPanel Spacing="6">
 				<TextBlock Text="{loc:Loc env.python.venv_script}"
@@ -37,23 +34,23 @@
 									 Margin="0,0,0,2"/>
 				<Grid ColumnDefinitions="*,Auto,Auto">
 					<TextBox Grid.Column="0"
-									 Text="{Binding Configuration.PythonVenvActivateScriptPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+									 Text="{Binding Configuration.VenvActivateScriptPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
 									 PlaceholderText="{loc:Loc env.python.venv_hint}"
 									 UseFloatingPlaceholder="True"
 									 VerticalContentAlignment="Center"/>
 
 					<Button Grid.Column="1"
 									Margin="8,0,0,0"
-									Classes="IconButton"
-									Command="{Binding SelectPythonVenvActivateScriptPathCommand}"
+									Classes="icon"
+									Command="{Binding SelectVenvActivateScriptPathCommand}"
 									ToolTip.Tip="{loc:Loc env.select_script}">
 						<ico:VisualIcon Kind="FolderOpen"/>
 					</Button>
 
 					<Button Grid.Column="2"
 									Margin="8,0,0,0"
-									Classes="IconButton"
-									Command="{Binding OpenPythonVenvActivateScriptPathCommand}"
+									Classes="icon"
+									Command="{Binding OpenVenvActivateScriptPathCommand}"
 									ToolTip.Tip="{loc:Loc env.open_in_explorer}">
 						<ico:VisualIcon Kind="OpenInNew"/>
 					</Button>
@@ -61,35 +58,32 @@
 			</StackPanel>
 		</Border>
 
-		<!-- Python meta venv path -->
-		<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
-						BorderThickness="1"
-						CornerRadius="4"
-						Padding="8"
+		<!-- Scriptable addons venv path -->
+		<Border Classes="card"
 						Margin="0,0,0,8">
 			<StackPanel Spacing="6">
-				<TextBlock Text="{loc:Loc env.python.meta_venv_script}"
+				<TextBlock Text="{loc:Loc env.python.addon_venv_script}"
 									 FontWeight="Medium"
 									 Margin="0,0,0,2"/>
 				<Grid ColumnDefinitions="*,Auto,Auto">
 					<TextBox Grid.Column="0"
-									 Text="{Binding Configuration.PythonMetaVenvActivateScriptPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-									 PlaceholderText="{loc:Loc env.python.meta_venv_hint}"
+									 Text="{Binding Configuration.AddonVenvActivateScriptPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+									 PlaceholderText="{loc:Loc env.python.addon_venv_hint}"
 									 UseFloatingPlaceholder="True"
 									 VerticalContentAlignment="Center"/>
 
 					<Button Grid.Column="1"
 									Margin="8,0,0,0"
-									Classes="IconButton"
-									Command="{Binding SelectPythonMetaVenvActivateScriptPathCommand}"
+									Classes="icon"
+									Command="{Binding SelectAddonVenvActivateScriptPathCommand}"
 									ToolTip.Tip="{loc:Loc env.select_script}">
 						<ico:VisualIcon Kind="FolderOpen"/>
 					</Button>
 
 					<Button Grid.Column="2"
 									Margin="8,0,0,0"
-									Classes="IconButton"
-									Command="{Binding OpenPythonMetaVenvActivateScriptPathCommand}"
+									Classes="icon"
+									Command="{Binding OpenAddonVenvActivateScriptPathCommand}"
 									ToolTip.Tip="{loc:Loc env.open_in_explorer}">
 						<ico:VisualIcon Kind="OpenInNew"/>
 					</Button>
@@ -97,6 +91,6 @@
 			</StackPanel>
 		</Border>
 
-  </StackPanel>
+	</StackPanel>
 
 </UserControl>

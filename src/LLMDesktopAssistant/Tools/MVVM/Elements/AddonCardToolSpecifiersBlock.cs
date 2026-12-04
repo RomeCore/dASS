@@ -72,8 +72,8 @@ namespace LLMDesktopAssistant.Tools.MVVM.Elements
 		/// or <see langword="null"/> when the tool has no specifier parameters.
 		/// </summary>
 		public string? SpecifierParametersHint =>
-			_context.Addon.SpecifierParameters.Count > 0
-				? Locale.Format("tool.specifier.parameters", string.Join(", ", _context.Addon.SpecifierParameters))
+			_context.Addon.Arguments.SpecifierParameters.Select(argument => argument.Name).ToList() is { Count: > 0 } names
+				? Locale.Format("tool.specifier.parameters", string.Join(", ", names))
 				: null;
 
 		/// <summary>
@@ -194,7 +194,8 @@ namespace LLMDesktopAssistant.Tools.MVVM.Elements
 
 		private void AddRule()
 		{
-			Rules.Add(new ToolSpecifierRuleRowViewModel(this, true, string.Empty, SpecifierDecision.Allow));
+			Rules.Add(new ToolSpecifierRuleRowViewModel(this, _context.Addon.Arguments, true, string.Empty,
+				SpecifierDecision.Allow));
 			SyncSpecifiers();
 		}
 
@@ -204,7 +205,8 @@ namespace LLMDesktopAssistant.Tools.MVVM.Elements
 				? change.Specifiers
 				: _context.Addon.Specifiers;
 
-			Rules.Reset(source.Select(rule => new ToolSpecifierRuleRowViewModel(this, rule.Enabled, rule.Pattern, rule.Decision)));
+			Rules.Reset(source.Select(rule => new ToolSpecifierRuleRowViewModel(this, _context.Addon.Arguments,
+				rule.Enabled, rule.Pattern, rule.Decision)));
 		}
 
 		private void SubscribeChange()

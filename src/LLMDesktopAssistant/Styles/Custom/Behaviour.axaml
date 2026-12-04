@@ -1,0 +1,32 @@
+<Styles xmlns="https://github.com/avaloniaui"
+				xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+				xmlns:ico="using:LLMDesktopAssistant.Controls.Icons">
+
+	<!-- The ink of a tool behaviour, one tier per severity. Both the settings surfaces and the tool call card
+	     draw the flag through ToolBehaviourIcon, so the palette is decided once and follows the theme. -->
+
+	<Style Selector="ico|VisualIcon.behaviour.safe">
+		<Setter Property="Foreground" Value="{DynamicResource StatusSuccessBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.info">
+		<Setter Property="Foreground" Value="{DynamicResource StatusInfoBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.warning">
+		<Setter Property="Foreground" Value="{DynamicResource StatusWarningBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.error">
+		<Setter Property="Foreground" Value="{DynamicResource StatusErrorBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.danger">
+		<Setter Property="Foreground" Value="{DynamicResource StatusDangerBase}"/>
+	</Style>
+
+	<Style Selector="ico|VisualIcon.behaviour.external">
+		<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+	</Style>
+
+</Styles>

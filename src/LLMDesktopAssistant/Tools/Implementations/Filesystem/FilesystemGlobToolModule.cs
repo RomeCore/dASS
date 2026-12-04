@@ -3,17 +3,18 @@ using System.Text;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Utils;
 using LLMDesktopAssistant.Utils.Files;
+using LLMDesktopAssistant.Utils.Patterns;
 using Material.Icons;
-using Microsoft.Extensions.FileSystemGlobbing;
-using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
 
 namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 {
 	/// <summary>
-	/// Tool module that provides glob-based file and directory searching.
-	/// Uses Microsoft.Extensions.FileSystemGlobbing under the hood.
+	/// Tool module that provides glob-based file and directory searching on top of the shared
+	/// pattern layer, so a wildcard means the same thing here as it does in a name filter.
 	/// </summary>
 	[ToolModule]
 	public class FilesystemGlobToolModule : ToolModule
@@ -29,22 +30,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				Executor = Glob,
 				StreamingAnalyzer = GlobStreaming,
 				PreviewExecutor = GlobPreview,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzePathRead,
 				Name = "fs-glob",
 				Description = """
-					Finds files and directories matching a glob pattern.
-
-					Supported pattern syntax:
-					- `*`       Matches any characters except directory separator
-					- `**`      Matches any characters including directory separators (recursive)
-
-					Differences from bash's `glob`:
-					- NO one-character matching like [Aa]
-					- NO one-word matching like {abc,def}
-
-					Examples:
-					- `**/*.cs`               - all C# files recursively
-					- `*.txt`                 - all text files in root only
-					- `src/**/test*`          - files starting with 'test' in any subdirectory of 'src'
+					Finds files and directories by glob pattern.
+					Syntax: *, ?, [...], {...}, **. No backslash escaping; '**' must be a whole segment.
+					A leading directory in the pattern becomes the search root, so an absolute pattern works.
+					Syntax the dialect does not cover fails with a reason instead of returning no matches.
 					""",
 				NameKey = Locale.GetKey("tool.name.fs-glob"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-glob"),
@@ -53,232 +45,193 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			});
 		}
 
-		private StreamingToolArgumentsAnalysisResult GlobStreaming(
+		private StreamingToolAnalysisResult GlobStreaming(
+			IToolExecutionContext ctx,
 			string? path, string? pattern)
 		{
 			path ??= "?";
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.FileSearch,
-				StatusTitle = pattern != null ? $"**{path}** → **{pattern.MarkdownEscape()}**" : $"**{path}**"
-			};
+			ctx.Call.SetStatus(MaterialIconKind.FileSearch,
+				pattern != null ? $"**{path}** → **{pattern.MarkdownEscape()}**" : $"**{path}**");
+			return StreamingToolAnalysisResult.Continue;
 		}
 
 		private PreviewToolExecutionResult GlobPreview(
-			string path, string pattern, [SharedContext] out string fullPath)
+			IToolExecutionContext ctx,
+			string path, string pattern,
+			[SharedContext] out GlobSearch? search)
 		{
-			fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Read, out var isAccessed);
+			search = null;
 
-			if (!Directory.Exists(fullPath))
+			try
 			{
-				new PreviewToolExecutionResult
+				var (resolved, outside) = ResolveSearch(path, pattern);
+
+				search = resolved;
+				ctx.Call.SetStatus(MaterialIconKind.FolderSearch,
+					$"**{path.MarkdownEscape()}** → **{pattern.MarkdownEscape()}**");
+
+				if (!Directory.Exists(resolved.Root))
 				{
-					StatusIcon = MaterialIconKind.FolderSearch,
-					StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}**",
-					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"Directory not found: {path}"
+					ctx.Call.SetResult(
+						$"Search root does not exist: {resolved.Root}");
+					return new PreviewToolExecutionResult { InterruptingSuccess = false };
+				}
+
+				return new PreviewToolExecutionResult
+				{
+					ExpectedBehaviour = ToolBehaviour.DirectoryRead
+						| (outside ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
 				};
 			}
-
-			return new PreviewToolExecutionResult
+			catch (GlobException exception)
 			{
-				StatusIcon = MaterialIconKind.FolderSearch,
-				StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}**",
-				ExpectedBehaviour = ToolBehaviour.DirectoryRead |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
-			};
+				ctx.Call.SetStatus(null, null);
+				ctx.Call.SetResult(exception.Message);
+				return new PreviewToolExecutionResult { InterruptingSuccess = false };
+			}
 		}
 
-		private ReactiveToolResult Glob(
-			[SharedContext] string? fullPath,
+		private async Task<ToolExecutionResult> Glob(
+			IToolExecutionContext ctx,
+			[SharedContext] GlobSearch? search,
 			[Description("The glob pattern to search for, e.g. '**/*.cs' or '*.txt'")]
-			string pattern,
+			[MainArgument] string pattern,
 			[Description("The starting directory path. If empty or '.', uses the current working directory.")]
-			string path = ".",
+			[PathArgument(File = false, Directory = true)] string path = ".",
 			[Description("The maximum number of results to return. Use 0 for unlimited.")]
 			int limit = 100,
 			[Description("Include files in results.")]
 			bool files = true,
 			[Description("Include directories in results.")]
 			bool directories = false,
-			[Description("Whether to show hidden files and directories (those starting with dot).")]
-			bool showHidden = false,
-			[Description("Whether to return paths relative to the working directory.")]
-			bool relativePaths = true,
+			[Description("Names or single-segment patterns of entries to skip. A matching directory is not descended into. Pass an empty array to skip nothing.")]
+			string[]? ignore = null,
 			CancellationToken cancellationToken = default)
 		{
 			try
 			{
-				fullPath ??= _fileAccess.AccessPath(path, DirectoryAccessMode.Read);
-				var workingDirectory = _fileAccess.GetWorkingDirectory();
+				if (search is null)
+				{
+					var (resolved, _) = ResolveSearch(path, pattern);
+					search = resolved;
+				}
 
-				var result = new ReactiveToolResult();
+				var options = new GlobWalkOptions
+				{
+					Files = files,
+					Directories = directories,
+					Limit = limit,
+					Ignore = ignore is null
+						? GlobTextSet.DefaultIgnore
+						: GlobTextSet.ParseNames(ignore, GlobCase.PlatformDefault)
+				};
 
-				Task.Run(() =>
+				var current = search;
+				var workdir = _fileAccess.GetWorkingDirectory();
+
+				return await Task.Run(() =>
 				{
 					try
 					{
-						result.StatusIcon = MaterialIconKind.FolderSearch;
-						result.StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}**";
+						ctx.Call.SetStatus(MaterialIconKind.FolderSearch,
+							$"**{path.MarkdownEscape()}** → **{pattern.MarkdownEscape()}**");
+						int found = 0;
 
-						var matcher = new Matcher();
-						matcher.AddInclude(pattern);
-
-						var matchingFiles = new List<string>();
-						var matchingDirectories = new List<string>();
-
-						// Search files via Matcher
-						if (files)
+						foreach (var entry in GlobWalker.Enumerate(current, options, cancellationToken))
 						{
-							var globResult = matcher.Execute(new DirectoryInfoWrapper(new DirectoryInfo(fullPath)));
+							ctx.Call.AppendResultLine(Describe(current, entry, workdir));
+							found++;
 
-							foreach (var file in globResult.Files)
-							{
-								cancellationToken.ThrowIfCancellationRequested();
-
-								var filePath = Path.GetFullPath(Path.Combine(fullPath, file.Path));
-
-								if (!showHidden)
-								{
-									var fileName = Path.GetFileName(filePath);
-									if (fileName.StartsWith("."))
-										continue;
-								}
-
-								try
-								{
-									var metrics = FileUtils.GetFileMetrics(filePath);
-									var lines = metrics.LineCount != null ? $"{metrics.LineCount} lines" : "binary";
-
-									var displayPath = relativePaths
-										? Path.GetRelativePath(workingDirectory, filePath)
-										: filePath;
-
-									matchingFiles.Add($"[FILE] {displayPath} ({FileUtils.BytesToDisplaySize(metrics.Size)}, {lines}, {metrics.Modified:yyyy-MM-dd HH:mm})");
-
-									result.StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}** {LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.found_count", matchingFiles.Count + matchingDirectories.Count)}";
-
-									if (limit > 0 && matchingFiles.Count + matchingDirectories.Count >= limit)
-										break;
-								}
-								catch
-								{
-									// skip inaccessible files
-								}
-							}
+							ctx.Call.SetStatusTitle(
+								$"**{path.MarkdownEscape()}** → **{pattern.MarkdownEscape()}** "
+								+ LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.found_count", found));
 						}
 
-						// Search directories via Directory.GetDirectories + Matcher.Match
-						if (directories && (limit == 0 || matchingFiles.Count + matchingDirectories.Count < limit))
-						{
-							var allDirs = Directory.GetDirectories(fullPath, "*", SearchOption.AllDirectories);
+						if (limit > 0 && found >= limit)
+							ctx.Call.AppendResultLine($"(Limited to {limit} results)");
 
-							foreach (var dir in allDirs)
-							{
-								cancellationToken.ThrowIfCancellationRequested();
+						if (found == 0)
+							ctx.Call.AppendResultLine("No matches found.");
 
-								if (!showHidden)
-								{
-									var dirName = Path.GetFileName(dir);
-									if (dirName.StartsWith("."))
-										continue;
-								}
+						ctx.Call.SetStatus(MaterialIconKind.FolderMultiple,
+							$"**{path.MarkdownEscape()}** → **{pattern.MarkdownEscape()}** "
+							+ LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.results", found));
 
-								var relDir = Path.GetRelativePath(fullPath, dir);
-
-								// Check if directory matches the glob pattern using Matcher
-								var dirMatcher = new Matcher();
-								dirMatcher.AddInclude(pattern);
-								var dirMatchResult = dirMatcher.Match(fullPath, relDir);
-								if (!dirMatchResult.HasMatches)
-									continue;
-
-								try
-								{
-									var dirInfo = new DirectoryInfo(dir);
-									int items;
-									try
-									{
-										items = dirInfo.GetFileSystemInfos().Length;
-									}
-									catch
-									{
-										items = 0;
-									}
-
-									var displayPath = relativePaths
-										? Path.GetRelativePath(workingDirectory, dir)
-										: dir;
-
-									matchingDirectories.Add($"[DIR] {displayPath} ({items} items, {dirInfo.LastWriteTime:yyyy-MM-dd HH:mm})");
-
-									result.StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}** {LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.found_count", matchingFiles.Count + matchingDirectories.Count)}";
-
-									if (limit > 0 && matchingFiles.Count + matchingDirectories.Count >= limit)
-										break;
-								}
-								catch
-								{
-									// skip inaccessible directories
-								}
-							}
-						}
-
-						// Build output
-						var totalFiles = matchingFiles.Count;
-						var totalDirs = matchingDirectories.Count;
-						var total = totalFiles + totalDirs;
-
-						var sb = new StringBuilder();
-						sb.AppendLine("[GLOB RESULTS]");
-						sb.AppendLine($"Pattern: {pattern}");
-						sb.AppendLine($"Path: {path}");
-						sb.AppendLine($"Found: {total} item(s)");
-						if (limit > 0 && total >= limit)
-							sb.AppendLine($"(Limited to {limit} results)");
-						sb.AppendLine();
-
-						// Directories first, then files
-						foreach (var dir in matchingDirectories)
-							sb.AppendLine(dir);
-						foreach (var file in matchingFiles)
-							sb.AppendLine(file);
-
-						if (total == 0)
-						{
-							sb.AppendLine("No matches found.");
-							result.StatusIcon = MaterialIconKind.FolderOpen;
-							result.StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}** {LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.results", total)}";
-						}
-						else
-						{
-							result.StatusIcon = MaterialIconKind.FolderMultiple;
-							result.StatusTitle = $"**{path}** → **{pattern.MarkdownEscape()}** {LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.results", total)}";
-						}
-
-						result.ResultContent = sb.ToString();
-						result.Complete(true);
+						return ToolExecutionResult.Succeeded;
 					}
 					catch (OperationCanceledException)
 					{
-						result.ResultContent = "Glob search cancelled.";
-						result.Complete(false);
+						ctx.Call.AppendResultLine("Glob search cancelled.");
+						return ToolExecutionResult.Failed;
 					}
-					catch (Exception ex)
+					catch (GlobException exception)
 					{
-						result.StatusIcon = null;
-						result.StatusTitle = null;
-						result.ResultContent = $"Error during glob search: {ex.Message}";
-						result.Complete(false);
+						ctx.Call.SetStatus(null, null);
+						ctx.Call.AppendResultLine(exception.Message);
+						return ToolExecutionResult.Failed;
+					}
+					catch (Exception exception)
+					{
+						ctx.Call.SetStatus(null, null);
+						ctx.Call.AppendResultLine($"Error during glob search: {exception.Message}");
+						return ToolExecutionResult.Failed;
 					}
 				}, cancellationToken);
-
-				return result;
 			}
-			catch (Exception ex)
+			catch (GlobException exception)
 			{
-				return ReactiveToolResult.CreateError($"Glob error: {ex.Message}");
+				ctx.Call.AppendResultLine(exception.Message);
+				return ToolExecutionResult.Failed;
+			}
+			catch (Exception exception)
+			{
+				ctx.Call.AppendResultLine($"Glob error: {exception.Message}");
+				return ToolExecutionResult.Failed;
+			}
+		}
+
+		/// <summary>
+		/// Resolves the starting path and the pattern prefix into one root, and reports whether
+		/// either of the two paths the user named lies outside the working directory. Both are
+		/// checked: the pattern prefix can move the root anywhere, including outside the path.
+		/// </summary>
+		private (GlobSearch Search, bool Outside) ResolveSearch(string path, string pattern)
+		{
+			var startingPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Read,
+				out var isAccessed);
+
+			var resolved = GlobSearch.From(pattern, startingPath, GlobPathMatcher.DefaultOptions);
+
+			var root = _fileAccess.CheckedAccessPath(resolved.Root, DirectoryAccessMode.Read,
+				out var isRootAccessed);
+
+			return (resolved.WithRoot(root), !(isAccessed && isRootAccessed));
+		}
+
+		/// <summary>
+		/// Renders one result line. Metrics are read here, after the walk has already applied the
+		/// limit, so an entry that never reaches the output is never opened.
+		/// </summary>
+		private static string Describe(GlobSearch search, GlobEntry entry, string workdir)
+		{
+			var display = Path.GetRelativePath(workdir, entry.FullPath);
+
+			try
+			{
+				if (entry.IsDirectory)
+				{
+					var info = new DirectoryInfo(entry.FullPath);
+					return $"[DIR] {display} ({info.GetFileSystemInfos().Length} items, {info.LastWriteTime:yyyy-MM-dd HH:mm})";
+				}
+
+				var metrics = FileUtils.GetFileMetrics(entry.FullPath);
+				var lines = metrics.LineCount != null ? $"{metrics.LineCount} lines" : "binary";
+
+				return $"[FILE] {display} ({FileUtils.BytesToDisplaySize(metrics.Size)}, {lines}, {metrics.Modified:yyyy-MM-dd HH:mm})";
+			}
+			catch
+			{
+				return entry.IsDirectory ? $"[DIR] {display}" : $"[FILE] {display}";
 			}
 		}
 	}

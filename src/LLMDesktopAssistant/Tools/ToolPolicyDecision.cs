@@ -1,17 +1,17 @@
 namespace LLMDesktopAssistant.Tools;
 
 /// <summary>
-/// Defines how a tool handles the policy/approval decisions on preview stage.
-/// When set on <see cref="PreviewToolExecutionResult.SelfHandledDecisions"/>,
-/// the tool overrides the standard HITL (Human-In-The-Loop) pipeline and
-/// handles the decisions itself.
+/// Defines which policy/approval decisions a tool handles itself instead of the standard
+/// HITL (Human-In-The-Loop) pipeline.
+/// When set on <see cref="LLMDesktopAssistant.Tools.Execution.Domain.IToolDescriptor.HandledDecisions"/>,
+/// the tool overrides the standard pipeline and handles the decisions itself.
 /// </summary>
 [Flags]
 public enum ToolPolicyDecision
 {
 	/// <summary>
 	/// The tool does not override the standard HITL pipeline.
-	/// The <see cref="LLM.Services.Tools.ToolExecutionService"/> will use
+	/// The <see cref="LLMDesktopAssistant.Tools.Execution.Dispatch.IToolInvocationDispatcher"/> will use
 	/// the normal approval flow based on <see cref="ToolApprovalLevel"/>
 	/// and agent policy settings.
 	/// </summary>
@@ -29,9 +29,9 @@ public enum ToolPolicyDecision
 	/// <summary>
 	/// The tool requests user confirmation via its own UI flow
 	/// (e.g., <see cref="Forms.FormsToolModule"/> or a custom diff preview).
-	/// The <see cref="LLM.Services.Tools.ToolExecutionService"/> must wait
+	/// The <see cref="LLMDesktopAssistant.Tools.Execution.Dispatch.IToolInvocationDispatcher"/> must wait
 	/// for the tool's own confirmation mechanism before proceeding.
-	/// When <see cref="ToolExecutionContext.RunningInUI"/> is <see langword="false"/>,
+	/// When <see cref="LLMDesktopAssistant.Tools.Execution.Domain.IToolExecutionContext.RunningInUi"/> is <see langword="false"/>,
 	/// this should be treated as <see cref="Approve"/>.
 	/// </summary>
 	Ask = 1 << 1,
@@ -42,4 +42,10 @@ public enum ToolPolicyDecision
 	/// Useful for rejecting dangerous operations (e.g., deleting system files).
 	/// </summary>
 	Disallow = 1 << 2,
+
+	/// <summary>
+	/// Every decision bit combined. For the <c>HandledDecisions</c> mask this means
+	/// "the tool handles every decision itself"; it is never a valid pipeline decision.
+	/// </summary>
+	All = Approve | Ask | Disallow
 }

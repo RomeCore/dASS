@@ -1,4 +1,5 @@
 using LLMDesktopAssistant.Addons;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Tools.Specifiers;
 using LLMDesktopAssistant.Utils;
 
@@ -49,6 +50,17 @@ namespace LLMDesktopAssistant.Tools
 		{
 			get => _specifierUnionMode;
 			set => SetProperty(ref _specifierUnionMode, value);
+		}
+
+		private ToolAdvisorConfig? _advisor;
+		/// <summary>
+		/// Gets or sets the advisor override for the tool, or <see langword="null"/> to inherit the
+		/// toolset defaults.
+		/// </summary>
+		public ToolAdvisorConfig? Advisor
+		{
+			get => _advisor;
+			set => SetProperty(ref _advisor, value);
 		}
 
 		private readonly RangeObservableCollection<ToolSpecifierRule> _specifiers = [];

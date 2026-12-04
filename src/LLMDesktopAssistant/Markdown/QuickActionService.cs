@@ -30,10 +30,11 @@ namespace LLMDesktopAssistant.Markdown
 				if (@this._chat != chat)
 					return;
 
-				_ = @this._chatOperator.SendUserInputAsync(new UserInput
+				_ = @this._chatOperator.SendUserInputAsync(new UserInputState
 				{
 					Content = action,
-					SenderLogin = @this._userManager.GetLocalUsers().FirstOrDefault()?.Login ?? "user"
+					SenderLogin = @this._userManager.GetAvailableLocalUsers().FirstOrDefault()?.Login ??
+						@this._userManager.GetLocalUsers().FirstOrDefault()?.Login ?? "user"
 				}, generate: true);
 			}
 			QuickActionUiNode.OnActionClicked += OnActionClicked;

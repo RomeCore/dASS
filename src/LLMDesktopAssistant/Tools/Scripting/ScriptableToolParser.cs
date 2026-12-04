@@ -5,13 +5,13 @@
 //    Died:  superseded by addon-based scriptable tools       2026-09-12
 //    Lived: 156 days · 62 commits touched *MetaTool* paths · 37 commits name them in diffs
 //
-//    The name is gone, the idea is not: a file `tools/my-tool.lua` (`.alua`, `.py`, `.csx`) is
+//    The name is gone, the idea is not: a file `tools/my-tool.lua` (`.alua`, `.py`) is
 //    still a tool the LLM can call. It just stopped being a special-cased subsystem and became
 //    a first-class citizen of the generic addon infrastructure.
 //
 //    Spiritual successors (not literal renames; some bodies were absorbed by the addon core):
 //      Tools/Meta/IMetaToolEngine.cs              -> Tools/Scripting/IScriptableToolEngine.cs
-//      Tools/Meta/IMetaToolEngineDescriptor.cs    -> Tools/Scripting/IScriptableToolEngineDescriptor.cs
+//      Tools/Meta/IMetaToolEngineDescriptor.cs    -> Scripting/IScriptEngineDescriptor.cs
 //      Tools/Meta/MetaToolParser.cs               -> Tools/Scripting/ScriptableToolParser.cs   <- this file
 //      Tools/Meta/MetaToolInfo.cs                 -> Tools/ToolInfo.cs
 //      Tools/Meta/MetaToolLoader.cs               -> Addons/Loading/AddonFileCachedLoader.cs
@@ -33,95 +33,52 @@ using System.Text.Json.Nodes;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Parsers;
 using LLMDesktopAssistant.Addons.Parsers.Frontmatter;
-using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Scripting;
 using LLMDesktopAssistant.Services;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
+using LLMDesktopAssistant.StructuredValues.Parameterization;
 using RCLargeLanguageModels.Tools;
 
 namespace LLMDesktopAssistant.Tools.Scripting
 {
 	/// <summary>
 	/// The parser for scriptable tool addon files (e.g. <c>tools/my-tool.lua</c>, <c>tools/my-tool.py</c>,
-	/// <c>tools/my-tool.csx</c>, <c>tools/my-tool.alua</c>).
+	/// <c>tools/my-tool.alua</c>).
 	/// The scripting engine is selected by the file extension; it defines both the frontmatter syntax
-	/// (<see cref="IScriptableToolEngineDescriptor.FrontmatterStart"/> /
-	/// <see cref="IScriptableToolEngineDescriptor.FrontmatterEnd"/>) and the way the tool body is executed.
+	/// (<see cref="IScriptEngineDescriptor.FrontmatterStart"/> /
+	/// <see cref="IScriptEngineDescriptor.FrontmatterEnd"/>) and the way the tool body is executed.
 	/// </summary>
 	/// <remarks>
 	/// The tool body (everything except the frontmatter) is the execution code that is passed to
 	/// <see cref="IScriptableToolEngine.CreateExecutor"/>.
 	/// </remarks>
 	[Service(typeof(IAddonFileParser<ToolInfo>))]
-	public class ScriptableToolParser : FrontmatterBasedAddonParser<ToolInfo, ToolChange>
+	public class ScriptableToolParser : FrontmatterBasedAddonParser<ToolInfo, ToolChange, IScriptableToolEngine>
 	{
-		private static readonly StringComparer _extensionComparer =
-			OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-
-		private readonly Dictionary<string, IScriptableToolEngine> _enginesByExtension;
-
 		/// <summary>
 		/// Initializes a new instance of the <see cref="ScriptableToolParser"/> class.
 		/// </summary>
 		/// <param name="engines">The scripting engines that provide frontmatter syntax and executors.</param>
-		public ScriptableToolParser(IEnumerable<IScriptableToolEngine> engines)
+		public ScriptableToolParser(IParameterSchemaParserManager paramsSchemaParser, IEnumerable<IScriptableToolEngine> engines)
+			: base(paramsSchemaParser, engines)
 		{
-			_enginesByExtension = engines
-				.SelectMany(engine => engine.Descriptor.Extensions.Select(ext => (Extension: ext, Engine: engine)))
-				.ToDictionary(x => x.Extension, x => x.Engine, _extensionComparer);
-		}
-
-		/// <summary>
-		/// Gets the scripting engine that handles files with the given path extension.
-		/// </summary>
-		/// <exception cref="NotSupportedException">Thrown when no engine is registered for the extension.</exception>
-		private IScriptableToolEngine GetEngine(string path)
-		{
-			var extension = Path.GetExtension(path);
-			if (_enginesByExtension.TryGetValue(extension, out var engine))
-				return engine;
-
-			throw new NotSupportedException(
-				$"No scriptable tool engine is registered for the '{extension}' extension (file: '{path}'). " +
-				$"Supported extensions: {string.Join(", ", _enginesByExtension.Keys)}.");
 		}
 
 		/// <inheritdoc/>
-		protected override AddonParserDescriptor GetDescriptorFor(string content, AddonPathInfo fileInfo)
-		{
-			var descriptor = GetEngine(fileInfo.Path).Descriptor;
-
-			return new AddonParserDescriptor
-			{
-				FrontmatterStart = descriptor.FrontmatterStart,
-				FrontmatterEnd = descriptor.FrontmatterEnd,
-				// Scriptable tools are useless without metadata (description, argument schema, ...).
-				RequiresFrontmatter = true,
-				// The body is code, not markdown, so '#'-heading fallbacks must not be used here.
-				UseMarkdownFallback = false
-			};
-		}
+		protected override ScriptFeaturePolicy Features =>
+			ScriptFeaturePolicy.PlainOutput | ScriptFeaturePolicy.JsonOutput | ScriptFeaturePolicy.Terminal;
 
 		/// <inheritdoc/>
 		protected override void Populate(ToolInfo addon, AddonFrontmatterDocument frontmatter, ref AddonDiagnostic? diagnostic)
 		{
 			base.Populate(addon, frontmatter, ref diagnostic);
 
-			IScriptableToolEngine engine;
-			try
-			{
-				engine = GetEngine(addon.Path ?? throw new InvalidOperationException("The tool path is not set."));
-			}
-			catch (Exception ex)
-			{
-				diagnostic = diagnostic.Combine(new AddonDiagnostic
-				{
-					IsFatal = true,
-					Codes = AddonDiagnosticCode.GeneralParsingError,
-					Exceptions = [ex]
-				});
+			// A tool whose extension no engine owns was already reported as fatal by the base.
+			if (addon.ScriptLanguage is null)
 				return;
-			}
 
-			addon.ScriptLanguage = engine.Language;
+			var engine = Resolve(addon).Engine;
 
 			// === Tool-specific metadata ===
 
@@ -132,7 +89,13 @@ namespace LLMDesktopAssistant.Tools.Scripting
 				? parsedBehaviours
 				: ToolBehaviour.None;
 
-			addon.DefaultExpectedBehaviour = ToolBehaviour.Meta | behaviours;
+			addon.DefaultExpectedBehaviour = ToolBehaviour.Scriptable | behaviours;
+
+			// The script is opaque, so the lock is as honest as the declaration. An explicit `sync` wins over
+			// the behaviours: the author may know that the declared behaviour does not touch the disk.
+			addon.StaticSyncKeys = frontmatter.TryRequest("sync", ref diagnostic, out ToolSyncDeclaration sync)
+				? DeclaredSyncKeys(sync)
+				: DerivedSyncKeys(behaviours);
 
 			var argumentSchema = frontmatter.TryRequest("argument-schema", ref diagnostic, out JsonObject parsedArgumentSchema)
 				? parsedArgumentSchema
@@ -142,12 +105,77 @@ namespace LLMDesktopAssistant.Tools.Scripting
 					["additionalProperties"] = false
 				};
 
-			addon.ArgumentSchema = argumentSchema;
+			var arguments = ToolArgumentsDescriptor.FromSchema(argumentSchema);
+			addon.Arguments = arguments;
 
 			// === Execution ===
 
-			addon.ToolSource = ToolSource.Meta;
-			addon.Executor = engine.CreateExecutor(addon);
+			addon.ToolSource = ToolSource.Script;
+			addon.Main = engine.CreateExecutor(addon);
+			addon.Specifier = arguments.HasSpecifierTargets ? GeneratedSpecifierAnalyzer.Instance : null;
+		}
+
+		/// <summary>
+		/// The behaviours that may change files, or that cannot be predicted at all, and therefore exclude
+		/// every other file claim.
+		/// </summary>
+		private const ToolBehaviour MutatingBehaviours =
+			ToolBehaviour.FileDirectoryCreate | ToolBehaviour.FileEdit | ToolBehaviour.FileDelete |
+			ToolBehaviour.DirectoryEdit | ToolBehaviour.DirectoryDelete |
+			ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected |
+			ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit;
+
+		/// <summary>
+		/// The behaviours that only read, and therefore share the disk with every other reader.
+		/// </summary>
+		private const ToolBehaviour ReadingBehaviours =
+			ToolBehaviour.FileRead | ToolBehaviour.DirectoryRead | ToolBehaviour.ReadSecrets;
+
+		/// <summary>
+		/// Builds the keys of an explicit <c>sync</c> declaration.
+		/// </summary>
+		private static ImmutableList<ToolSyncKey> DeclaredSyncKeys(ToolSyncDeclaration declaration) =>
+			declaration switch
+			{
+				ToolSyncDeclaration.Read => [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Read)],
+				ToolSyncDeclaration.Write => [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
+				_ => []
+			};
+
+		/// <summary>
+		/// Builds the keys a tool's declared behaviours imply: a script that may write, or whose effect is
+		/// unknown, takes the whole disk; a script that only reads shares it.
+		/// </summary>
+		private static ImmutableList<ToolSyncKey> DerivedSyncKeys(ToolBehaviour behaviours)
+		{
+			if ((behaviours & MutatingBehaviours) != 0)
+				return [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)];
+
+			if ((behaviours & ReadingBehaviours) != 0)
+				return [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Read)];
+
+			return [];
+		}
+
+		/// <summary>
+		/// The value of the <c>sync</c> frontmatter key: the access a scriptable tool claims over the disk.
+		/// </summary>
+		private enum ToolSyncDeclaration
+		{
+			/// <summary>
+			/// The tool claims nothing at all.
+			/// </summary>
+			None,
+
+			/// <summary>
+			/// The tool only reads the disk.
+			/// </summary>
+			Read,
+
+			/// <summary>
+			/// The tool may change the disk; nothing else runs beside it.
+			/// </summary>
+			Write
 		}
 
 		/// <inheritdoc/>

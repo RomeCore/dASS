@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -8,6 +8,7 @@
 			 xmlns:loc="using:LLMDesktopAssistant.Localization"
 			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
 			 xmlns:beh="clr-namespace:LLMDesktopAssistant.Controls.Behaviours"
+			 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
 			 x:Class="LLMDesktopAssistant.LLM.MVVM.Messages.ToolCallFlyoutView"
 			 x:DataType="local:ToolCallFlyoutViewModel">
 
@@ -54,7 +55,7 @@
 
 					<!-- Copy Arguments button -->
 					<Button Grid.Column="2"
-									Classes="IconButton"
+									Classes="icon"
 									Command="{Binding CopyArgumentsCommand}"
 									IsVisible="{Binding Arguments, Converter={StaticResource StringNonEmptyToBooleanConverter}}"
 									ToolTip.Tip="{loc:Loc tool.copy_arguments}"
@@ -66,7 +67,7 @@
 
 					<!-- Copy Result button -->
 					<Button Grid.Column="3"
-									Classes="IconButton"
+									Classes="icon"
 									Command="{Binding CopyResultCommand}"
 									IsVisible="{Binding Result, Converter={StaticResource StringNonEmptyToBooleanConverter}}"
 									ToolTip.Tip="{loc:Loc tool.copy_result}"
@@ -80,18 +81,13 @@
 
 			</Border>
 
-			<!-- Separator -->
-			<Rectangle Grid.Row="1" Grid.RowSpan="2"
-									Fill="{DynamicResource PrimaryAccentBrush}"
-									Height="1"
-									VerticalAlignment="Top"/>
+			<Separator Classes="flush" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Top"/>
 
-			<ScrollViewer Grid.Row="1"
+			<scroll:SmoothScrollViewer Grid.Row="1"
 										VerticalScrollBarVisibility="Auto"
 										HorizontalScrollBarVisibility="Auto"
-										beh:SmoothScrollBehavior.FollowEndEnabled="True"
-										beh:SmoothScrollBehavior.SmoothScrollEnabled="True"
-										beh:SmoothScrollBehavior.Step="75">
+										FollowEnd="True"
+										Step="75">
 
 				<StackPanel Orientation="Vertical"
 										Spacing="20"
@@ -104,7 +100,7 @@
 											IsVisible="{Binding Arguments, Converter={StaticResource StringNonEmptyToBooleanConverter}}">
 
 						<Border DockPanel.Dock="Top"
-										BorderBrush="{DynamicResource DefaultForeground}"
+										BorderBrush="{DynamicResource BorderSubtle}"
 										BorderThickness="0,0,0,1"
 										Padding="8,6">
 							<TextBlock Text="{loc:Loc tool.arguments}"
@@ -113,7 +109,8 @@
 						</Border>
 
 						<ctrl:MarkdownControl MarkdownText="{Binding Arguments}"
-																	Background="Transparent"/>
+																	Background="Transparent"
+																	CompactCodeBlocks="True"/>
 
 					</StackPanel>
 
@@ -123,7 +120,7 @@
 											IsVisible="{Binding Result, Converter={StaticResource StringNonEmptyToBooleanConverter}}">
 
 						<Border DockPanel.Dock="Top"
-										BorderBrush="{DynamicResource DefaultForeground}"
+										BorderBrush="{DynamicResource BorderSubtle}"
 										BorderThickness="0,0,0,1"
 										Padding="8,6">
 							<TextBlock Text="{loc:Loc tool.result}"
@@ -134,13 +131,18 @@
 						<ctrl:MarkdownControl MarkdownText="{Binding Result}"
 																	UsePlaintext="{Binding !UseMarkdown}"
 																	AnimateBlocks="{Binding Parent.InProgress}"
+																	IsStreaming="{Binding Parent.InProgress}"
+																	SelectionProcessorsProvider="{Binding Parent.SelectionProcessorsProvider}"
+																	CodeBlockPreviewProviders="{Binding Parent.CodeBlockPreviewProviders}"
+																	CodeBlockActionProviders="{Binding Parent.CodeBlockActionProviders}"
+																	Owner="{Binding Parent.ToolCall}"
 																	Background="Transparent"/>
 
 					</StackPanel>
 
 				</StackPanel>
 
-			</ScrollViewer>
+			</scroll:SmoothScrollViewer>
 
 		</Grid>
 

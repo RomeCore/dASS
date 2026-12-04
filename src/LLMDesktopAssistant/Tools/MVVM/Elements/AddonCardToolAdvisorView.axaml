@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="220"
+						 xmlns:local="using:LLMDesktopAssistant.Tools.MVVM.Elements"
+						 xmlns:sett="using:LLMDesktopAssistant.LLM.MVVM.Settings"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 x:Class="LLMDesktopAssistant.Tools.MVVM.Elements.AddonCardToolAdvisorView"
+						 x:DataType="local:AddonCardToolAdvisorViewModel">
+
+	<StackPanel Orientation="Vertical" Spacing="6">
+
+		<StackPanel Orientation="Horizontal" Spacing="8">
+			<TextBlock Text="{loc:Loc tool.advisor.mode}"
+								 VerticalAlignment="Center"
+								 MinWidth="130"/>
+
+			<ComboBox ItemsSource="{Binding ModeItems}"
+								SelectedItem="{Binding Mode, Mode=TwoWay}"
+								MinWidth="180">
+
+				<ComboBox.ItemTemplate>
+					<DataTemplate x:DataType="sett:AdvisorModeItem">
+						<TextBlock Text="{loc:Loc {Binding DisplayName}}"/>
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+
+			</ComboBox>
+		</StackPanel>
+
+		<CheckBox IsChecked="{Binding OverrideDelays, Mode=TwoWay}"
+							Content="{loc:Loc tool.advisor.override_delays}"/>
+
+		<StackPanel Orientation="Horizontal" Spacing="8"
+								IsEnabled="{Binding OverrideDelays}">
+
+			<TextBlock Text="{loc:Loc tool.advisor.lead_delay}"
+								 VerticalAlignment="Center"
+								 MinWidth="130"/>
+
+			<NumericUpDown Value="{Binding LeadDelay, Mode=TwoWay}"
+									 Minimum="0"
+									 Increment="0.5"
+									 MinWidth="110"/>
+
+			<TextBlock Text="{loc:Loc tool.advisor.settle_delay}"
+								 VerticalAlignment="Center"
+								 MinWidth="130"
+								 Margin="16,0,0,0"/>
+
+			<NumericUpDown Value="{Binding SettleDelay, Mode=TwoWay}"
+									 Minimum="0"
+									 Increment="0.5"
+									 MinWidth="110"/>
+		</StackPanel>
+
+		<CheckBox IsChecked="{Binding OverridePrompt, Mode=TwoWay}"
+							Content="{loc:Loc tool.advisor.override_prompt}"/>
+
+		<TextBox Text="{Binding ExtraPrompt, Mode=TwoWay}"
+						 AcceptsReturn="True"
+						 TextWrapping="Wrap"
+						 MinHeight="70"
+						 PlaceholderText="{loc:Loc tool.advisor.extra_prompt.placeholder}"/>
+
+	</StackPanel>
+
+</UserControl>

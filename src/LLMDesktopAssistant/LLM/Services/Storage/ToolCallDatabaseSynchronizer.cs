@@ -23,7 +23,8 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 		/// </summary>
 		public ToolCall Target { get; }
 
-		public static ToolCallDatabaseSynchronizer FromTarget(ChatDatabase database, ToolCall target, int messageId)
+		public static ToolCallDatabaseSynchronizer FromTarget(ChatDatabase database, ToolCall target,
+			int messageId, IServiceProvider services)
 		{
 			var model = new ToolCallModel
 			{
@@ -31,14 +32,17 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 			};
 			CopyToModel(model, target);
 			database.ToolCalls.Insert(model);
-			var additionalDataSync = AdditionalChatDataCollectionSynchronizer.FromTarget(database, target, ChatDataParentKind.ToolCall, model.Id);
+			var additionalDataSync = AdditionalChatDataCollectionSynchronizer.FromTarget(database,
+				target, ChatDataParentKind.ToolCall, model.Id, services);
 			return new ToolCallDatabaseSynchronizer(database, target, model, additionalDataSync);
 		}
 
-		public static ToolCallDatabaseSynchronizer FromModel(ChatDatabase database, ToolCallModel model)
+		public static ToolCallDatabaseSynchronizer FromModel(ChatDatabase database, ToolCallModel model,
+			IServiceProvider services)
 		{
 			var target = CreateFromModel(model);
-			var additionalDataSync = AdditionalChatDataCollectionSynchronizer.FromOwnerModels(database, target, ChatDataParentKind.ToolCall, model.Id);
+			var additionalDataSync = AdditionalChatDataCollectionSynchronizer.FromOwnerModels(database,
+				target, ChatDataParentKind.ToolCall, model.Id, services);
 			return new ToolCallDatabaseSynchronizer(database, target, model, additionalDataSync);
 		}
 
@@ -88,17 +92,21 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 					: JsonNode.Parse(model.StructuredResult),
 				Status = model.Status switch
 				{
-					ToolStatusModel.NotExecuted => ToolStatus.None,
+					ToolStatusModel.NotExecuted => ToolStatus.ExecutionInterrupted,
 					ToolStatusModel.ExecutionBegin => ToolStatus.ExecutionInterrupted,
 					ToolStatusModel.Success => ToolStatus.Success,
 					ToolStatusModel.Cancelled => ToolStatus.Cancelled,
 					ToolStatusModel.Error => ToolStatus.Error,
+					ToolStatusModel.Rejected => ToolStatus.Rejected,
 					_ => ToolStatus.None
 				},
 				StatusIcon = model.StatusIcon,
 				StatusTitle = model.StatusTitle,
 				ExpectedBehaviour = model.ExpectedBehaviour,
-				CompletionToken = CompletionToken.Success
+				PolicyTriggerBehaviour = model.PolicyTriggerBehaviour,
+				PolicyReason = model.PolicyReason,
+				AdvisorVerdict = model.AdvisorVerdict,
+				ModelFacingNotes = model.ModelFacingNotes
 			};
 		}
 
@@ -114,12 +122,17 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 				ToolStatus.Executing => ToolStatusModel.ExecutionBegin,
 				ToolStatus.Success => ToolStatusModel.Success,
 				ToolStatus.Error => ToolStatusModel.Error,
+				ToolStatus.Rejected => ToolStatusModel.Rejected,
 				ToolStatus.Cancelled => ToolStatusModel.Cancelled,
 				_ => ToolStatusModel.NotExecuted,
 			};
 			model.StatusIcon = from.StatusIcon;
 			model.StatusTitle = from.StatusTitle;
 			model.ExpectedBehaviour = from.ExpectedBehaviour;
+			model.PolicyTriggerBehaviour = from.PolicyTriggerBehaviour;
+			model.PolicyReason = from.PolicyReason;
+			model.AdvisorVerdict = from.AdvisorVerdict;
+			model.ModelFacingNotes = from.ModelFacingNotes;
 			model.ResultContent = from.ResultContent;
 			model.CanBeCompacted = from.CanBeCompacted;
 			model.UseMarkdown = from.UseMarkdown;

@@ -16,6 +16,7 @@ public class HiddenScmAnnouncementTests
 {
 	private static EffectiveChatContext Effective(params BranchedMessage[] messages) => new()
 	{
+		Chat = PromptingTestHelpers.CreateChat(messages),
 		Agent = new ChatAgentDescriptor(),
 		Messages = [.. messages.Select(ToEffective)],
 		Checkpoints = [],

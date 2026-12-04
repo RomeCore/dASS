@@ -13,7 +13,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 	public override string? Namespace => "asynclua";
 
 	public override string? Manuals => """
-		--- AsyncLua — Extended Lua Syntax Manuals
+		--- AsyncLua - Extended Lua Syntax Manuals
 		
 		AsyncLua 5.5+$ASYNCLUA_VER is an extended Lua 5.5 interpreter with built-in async/await,
 		concurrency primitives, augmented assignments, and exception handling.
@@ -54,43 +54,76 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 
 		  local result1, result2 = await task1, await task2
 
-		Also functions can be NOT defined as `async` but have `await` statements inside,
-		these functions will be WAITED by the interpreter, so this:
-		
-		  local async function fetchData()
-		      await task.delay(100)
-			  return 'data received'
-		  end
-		  local result = await fetchData()
-		
-		Will work as same as this:
-		
-		  -- No async keyword
-		  local function fetchDataSync()
-		      await task.delay(100)
-			  return 'data received'
-		  end
-		  local result = fetchDataSync() -- Will be awaited by interpreter, the code will sleep at this moment
+		───────────────────────────────────────────────────────────────
+		ASYNC IS ABOUT THE CALL, NOT ABOUT THE BODY
+		───────────────────────────────────────────────────────────────
 
-		And if we deep dive to know how interpreter works, the code will run like:
+		An `async function` call does NOT run the body for you: it hands back a task
+		immediately and the caller keeps running. The value comes only from `await`.
+		A plain function returns its value directly even when its body contains `await`:
+		such a call blocks, and the interpreter resumes with the result. Nothing is
+		"waited for" on your behalf - in the second case there is no task at all.
 
-		  await task.delay(100)
-		  local result = 'data received'
+		The keyword decides what the CALL returns; the body decides whether the call can
+		suspend. The two are independent:
+
+		  declaration                       body WITHOUT await      body WITH await
+		  --------------------------------  ----------------------  ----------------------
+		  local function f() ... end        the value               the value, call blocks
+		  local async function f() ... end  a task, already done    a task, pending
+
+		`is_async(f)` reports the declaration and nothing else: a plain function that
+		awaits inside still answers false, while its calls really do suspend. Read it as
+		"does calling f give me a task", never as "can calling f block".
+
+		An async function without a single `await` is eager rather than useless: its body
+		has already run when the call returns, so the task arrives completed. `tostring`
+		prints the status - "task: pending", "task: completed (1 result(s))" or
+		"task: faulted". Every task is truthy, a faulted one included, and the error it
+		carries surfaces only when somebody awaits it.
+
+		WHO CALLS DECIDES WHAT YOU GET
+
+		The task wrapper appears only when LUA code calls the function. Whatever calls it
+		for you - the built-in table.* helpers, metamethods, timers, tool and skill
+		callbacks - receives the value, so the declaration is invisible there: both kinds
+		are interchangeable callbacks:
+
+		  table.filter(numbers, is_odd)
+		  table.sort(numbers, greater)
+		  setmetatable(t, { __tostring = formatter })
+		  time.set_timeout(100, callback)
+		  tools = { { name = "calc", callback = handler } }   -- dass.agent.execute_task callbacks
+
+		Those helpers run the callbacks one at a time, so a loop stays sequential no matter
+		how the callback is declared.
+
+		PRACTICAL RULES
+
+		- Declare `async` when LUA code is the caller and must keep working while the
+		  function runs, or when the function goes to task.run / task.pararun.
+		- Write a plain function for anything the application calls for you: table.*
+		  callbacks, metamethods, timers, tool and skill callbacks. The keyword there
+		  only adds a task that nobody unwraps.
+		- Never add `await` "just in case": awaiting the value of a plain call is a runtime
+		  error ("Cannot await a non-LuaTask..."), not a no-op.
+		- Never drop `await` at a Lua call site of an async function: you get a task where a
+		  value is expected, and the failure appears far from the missing keyword.
 
 		───────────────────────────────────────────────────────────────
 		DELAY
 		───────────────────────────────────────────────────────────────
 		
-		`task.delay(ms)` — returns a task that completes after the specified milliseconds:
+		`task.delay(ms)` - returns a task that completes after the specified milliseconds:
 
 		  await task.delay(500)  -- waits 500ms
-		  await task.delay(0.5) -- waits 500us
+		  -- pass whole milliseconds: a value below 1 is a no-op (0 ms)
 
 		───────────────────────────────────────────────────────────────
 		RUN (fire-and-forget)
 		───────────────────────────────────────────────────────────────
 		
-		`task.run(asyncFunc, args...)` — launches an sync/async function in another thread.
+		`task.run(asyncFunc, args...)` - launches an sync/async function in another thread.
 		Can be useful on synchronous functions that take a long time to complete
 		(long-running cycles and calculations without async features).
 		The function runs concurrently in the background:
@@ -104,7 +137,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		PARARUN (Parallel Run)
 		───────────────────────────────────────────────────────────────
 		
-		`task.pararun(table, transformer, [concurrency_level])` — iterates over a table
+		`task.pararun(table, transformer, [concurrency_level])` - iterates over a table
 		and applies the transformer function to each element concurrently:
 		
 		  local result = await task.pararun({1, 2, 3, 4}, function(item) return item * 2 end, 2)  -- note: pass function, NOT call it
@@ -114,7 +147,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		CREATE (TaskCompletionSource-like handle)
 		───────────────────────────────────────────────────────────────
 
-		`task.create()` — creates a pending task that behaves like a TaskCompletionSource:
+		`task.create()` - creates a pending task that behaves like a TaskCompletionSource:
 		it can be completed later with result values or with an error, and it is awaitable.
 		There is no cancellation.
 
@@ -143,14 +176,14 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		  local value = await t   -- suspends until set_result / set_error is called
 
 		METHODS:
-		  - t:set_result(...)      — completes the task with the given values (multiple results allowed)
-		  - t:set_error([message]) — completes the task with an error (default message: "Task failed.")
+		  - t:set_result(...)      - completes the task with the given values (multiple results allowed)
+		  - t:set_error([message]) - completes the task with an error (default message: "Task failed.")
 
 		───────────────────────────────────────────────────────────────
 		IS_ASYNC
 		───────────────────────────────────────────────────────────────
 		
-		`is_async(func)` — returns true if the given value is an async function:
+		`is_async(func)` - returns true if the given value is an async function:
 		
 		  print(is_async(syncFunc))   -- false
 		  print(is_async(asyncFunc))  -- true
@@ -160,7 +193,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		PCALL_ASYNC / XPCALL_ASYNC
 		───────────────────────────────────────────────────────────────
 		
-		`pcall_async(asyncFunc, ...)` — protected call for async functions.
+		`pcall_async(asyncFunc, ...)` - protected call for async functions.
 		Returns (ok, result...) like standard pcall, but works with async:
 		
 		  local ok, err = await pcall_async(dangerousAsyncFunc)
@@ -168,7 +201,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		      print('Error:', err)
 		  end
 		
-		`xpcall_async(asyncFunc, errHandler)` — async version of xpcall
+		`xpcall_async(asyncFunc, errHandler)` - async version of xpcall
 		with a custom error handler:
 		
 		  local function handler(err)
@@ -289,7 +322,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		ADDITIONAL OPERATORS
 		───────────────────────────────────────────────────────────────
 		
-		Standard Lua operators — all work as expected:
+		Standard Lua operators - all work as expected:
 		
 		  ^   Power:          2 ^ 3 = 8
 		  //  Floor division: 7 // 3 = 2
@@ -316,7 +349,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		  print('here')
 		
 		───────────────────────────────────────────────────────────────
-		EXAMPLES — FULL PATTERNS
+		EXAMPLES - FULL PATTERNS
 		───────────────────────────────────────────────────────────────
 		
 		-- Concurrent execution with lock

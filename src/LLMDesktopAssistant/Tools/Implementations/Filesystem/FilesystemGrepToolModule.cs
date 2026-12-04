@@ -1,15 +1,30 @@
 using System.ComponentModel;
-using System.Text.RegularExpressions;
+using System.Text;
+using System.Text.Json.Nodes;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
+using LLMDesktopAssistant.Tools.Execution.Support;
+using LLMDesktopAssistant.Utils;
+using LLMDesktopAssistant.Utils.Files;
+using LLMDesktopAssistant.Utils.Patterns;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 {
+	/// <summary>
+	/// Tool module that searches file contents with a regular expression. The path names a directory
+	/// (or one file), the include glob selects the files inside it, and the walk prunes directories by
+	/// name before anything is opened.
+	/// </summary>
 	[ToolModule]
 	public class FilesystemGrepToolModule : ToolModule
 	{
+		private const string defaultInclude = "**/*";
+		private const int progressFileInterval = 16;
+
 		private readonly IWorkingDirectoryAccessService _fileAccess;
 
 		public FilesystemGrepToolModule(IWorkingDirectoryAccessService fileAccess)
@@ -19,309 +34,368 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = Grep,
-				StreamingAnalyzer = GrepStreaming,
-				PreviewExecutor = GrepPreview,
+				StreamingAnalyzer = AnalyzePath,
+				Recomputer = AnalyzePath,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzePathRead,
+				Icon = MaterialIconKind.FileSearch,
 				Name = "fs-grep",
 				Description = """
-					Searches for pattern in files using regex.
+					Searches file contents for a regular expression.
+					'path' names a directory, or one file; inside a directory the 'include' glob selects the files (default '**/*').
+					'ignore' prunes directory names while walking (default: VCS, IDE state, caches, build output); 'exclude' drops files by a path glob.
+					'fixedStrings' searches a literal, 'wholeWord' requires word boundaries, 'onlyMatching' returns just the matched text.
+					Binary files are never searched and files over 'maxFileSize' megabytes are skipped.
 					Use this tool with care, as it can be slow and resource-intensive.
 					""",
 				NameKey = Locale.GetKey("tool.name.fs-grep"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-grep"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
-				DefaultExpectedBehaviour = ToolBehaviour.DirectoryRead | ToolBehaviour.FileRead | ToolBehaviour.AccessOutsideWorkdir
+				DefaultExpectedBehaviour = ToolBehaviour.FileRead,
+				PossibleBehaviour = ToolBehaviour.FileRead | ToolBehaviour.DirectoryRead |
+					ToolBehaviour.AccessOutsideWorkdir
 			});
 		}
 
-		private StreamingToolArgumentsAnalysisResult GrepStreaming(
-			string? path, string? pattern)
+		/// <summary>
+		/// The path resolution both the status and the gate are built from.
+		/// </summary>
+		private sealed class GrepContext
 		{
-			path ??= "?";
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.FileSearch,
-				StatusTitle = pattern != null ? $"**{path}** → `{pattern}`" : $"**{path}**"
-			};
+			public required string FullPath { get; init; }
+			public required bool IsDirectory { get; init; }
+			public required bool IsAccessed { get; init; }
 		}
 
-		private PreviewToolExecutionResult GrepPreview(
-			string path, string pattern, [SharedContext] out string fullPath)
+		/// <summary>
+		/// Streaming states what the arguments already show; recompute additionally resolves the path
+		/// and derives the behaviours from it, because a directory read is not implied by the tool itself.
+		/// </summary>
+		private object? AnalyzePath(ToolMethodCapability capability, IToolExecutionContext ctx,
+			string? path, string? pattern, string? include)
 		{
-			fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Read, out var isAccessed);
-			bool fileExists = File.Exists(fullPath);
-			bool dirExists = Directory.Exists(fullPath);
+			var title = BuildTitle(path, pattern, include);
 
-			if (!fileExists && !dirExists)
+			if (capability == ToolMethodCapability.Streaming)
 			{
-				return new PreviewToolExecutionResult
-				{
-					StatusIcon = MaterialIconKind.FileSearch,
-					StatusTitle = $"**{path}** → `{pattern}`",
-					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"File or directory not found: {path}"
-				};
+				ctx.Call.SetStatusTitle(title);
+				return StreamingToolAnalysisResult.Continue;
 			}
 
-			return new PreviewToolExecutionResult
+			if (path is null)
+				return null;
+
+			try
 			{
-				StatusIcon = MaterialIconKind.FileSearch,
-				StatusTitle = $"**{path}** → `{pattern}`",
-				ExpectedBehaviour = ToolBehaviour.FileRead |
-					(dirExists ? ToolBehaviour.DirectoryRead : ToolBehaviour.None) |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
-			};
+				var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Read, out var isAccessed);
+				var isDirectory = Directory.Exists(fullPath);
+
+				ctx.SharedContext = new GrepContext
+				{
+					FullPath = fullPath,
+					IsDirectory = isDirectory,
+					IsAccessed = isAccessed,
+				};
+
+				var flags = (isDirectory ? ToolBehaviour.DirectoryRead : ToolBehaviour.None)
+					| (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None);
+
+				ctx.Call.ExpectedBehaviour = ctx.DeclaredBehaviour.With(flags);
+				ctx.Call.SetStatusTitle(title);
+			}
+			catch (Exception)
+			{
+				ctx.Call.SetStatusTitle(title);
+			}
+
+			return null;
 		}
 
-		private ReactiveToolResult Grep(
-			[SharedContext] string? fullPath,
-			[Description("The path where to search, can be file or directory path.")]
-			string path,
-			[Description("The .NET regex pattern to search for.")]
+		private async Task<ToolExecutionResult> Grep(
+			IToolExecutionContext ctx,
+			[SharedContext] GrepContext? context,
+			[Description("A directory to search, or a single file. Inside a directory the 'include' glob selects the files.")]
+			[MainArgument] [PathArgument(File = true, Directory = true)] string path,
+			[Description("The .NET regex pattern to search for, or a literal string when 'fixedStrings' is true.")]
 			string pattern,
-			[Description("The file extensions to allow in search. Examples: [\".cs\", \".txt\"]")]
-			string[] allowedExtensions,
-			[Description("The maximum count of matched files to return.")]
-			int limitFiles = 20,
-			[Description("The maximum count of matched lines per file to return.")]
-			int limitLinesPerFile = 20,
+			[Description("A glob selecting the files inside 'path', relative to it. Default '**/*' searches every file recursively; '*.cs' stays in one directory; '**/*.cs' searches every .cs file recursively.")]
+			string include = defaultInclude,
+			[Description("Path globs, relative to 'path', whose files are skipped, e.g. '**/Generated/**'.")]
+			string[]? exclude = null,
+			[Description("Names or single-segment patterns of directories to skip while walking. The default set covers VCS, IDE state, caches and build output. Pass an empty array to walk everything.")]
+			string[]? ignore = null,
+			[Description("Treat 'pattern' as a literal string instead of a regular expression.")]
+			bool fixedStrings = false,
+			[Description("Match whole words only.")]
+			bool wholeWord = false,
 			[Description("Whether to ignore case when searching for the pattern.")]
 			bool ignoreCase = false,
-			[Description("Whether to return line numbers with the matched lines.")]
-			bool lineNumbers = true,
-			[Description("Whether to return non-matched lines instead of matched lines.")]
-			bool invert = false,
-			[Description("Whether to return only regex matches instead of entire lines.")]
+			[Description("Files larger than this many megabytes are skipped. Use 0 for no limit.")]
+			int maxFileSize = 2,
+			[Description("Return only the matched text instead of the whole line.")]
 			bool onlyMatching = false,
-			[Description("The number of lines to show before each match.")]
+			[Description("The number of lines to include before each match.")]
 			int beforeContext = 0,
-			[Description("The number of lines to show after each match.")]
+			[Description("The number of lines to include after each match.")]
 			int afterContext = 0,
-			[Description("Whether to search recursively through subdirectories.")]
-			bool recursive = true,
-			[Description("The maximum length of each line to return.")]
-			int maxLineLength = 2000,
+			[Description("The maximum length of each returned line. Use 0 for no truncation.")]
+			int maxLineLength = 500,
+			[Description("The maximum number of matching files. Use 0 for no limit.")]
+			int limitFiles = 50,
+			[Description("The maximum number of matching lines per file. Use 0 for no limit.")]
+			int limitLinesPerFile = 30,
 			CancellationToken cancellationToken = default)
 		{
-			var result = new ReactiveToolResult
-			{
-				StatusIcon = MaterialIconKind.FileSearch,
-				StatusTitle = $"**{path}** → `{pattern}`"
-			};
+			var title = BuildTitle(path, pattern, include);
 
 			try
 			{
+				var options = BuildOptions(pattern, exclude, ignore, fixedStrings, wholeWord, ignoreCase,
+					maxFileSize, onlyMatching, beforeContext, afterContext, maxLineLength, limitFiles,
+					limitLinesPerFile);
+
+				var fullPath = context?.FullPath
+					?? _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Read, out _);
+
 				var workingDirectory = _fileAccess.GetWorkingDirectory();
-				fullPath ??= _fileAccess.AccessPath(path, DirectoryAccessMode.Read);
-				var regexIgnoreCaseOptions = ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
-				var regex = new Regex(pattern, regexIgnoreCaseOptions | RegexOptions.Compiled);
+				ReportScanning(ctx, title, 0, 0);
 
-				var filesToSearch = new List<string>();
-				var results = new List<string>();
-				int totalFilesMatched = 0;
-
-				bool fileExists = File.Exists(fullPath);
-				bool dirExists = Directory.Exists(fullPath);
-
-				if (!fileExists && !dirExists)
+				var result = await Task.Run(() =>
 				{
-					result.ResultContent = $"File or directory not found: {path}";
-					return result.CompleteWithError();
-				}
+					if (File.Exists(fullPath))
+						return GrepSearch.SearchFile(fullPath, workingDirectory, options,
+							file => AppendFile(ctx, file, onlyMatching), cancellationToken);
 
-				if (dirExists && (allowedExtensions == null || allowedExtensions.Length == 0))
-				{
-					result.ResultContent = "Allowed extensions cannot be empty when searching inside directory.";
-					return result.CompleteWithError();
-				}
+					if (!Directory.Exists(fullPath))
+						return null;
 
-				Task.Run(() =>
-				{
-					try
-					{
-						result.StatusIcon = MaterialIconKind.FileMultiple;
-						result.StatusTitle = $"**{path}** → `{pattern}` " +
-							LocalizationManager.LocalizeStatic("tool.status.fs-grep.collecting_files");
+					var search = GlobSearch.From(include, fullPath, GlobPathMatcher.DefaultOptions);
 
-						if (fileExists)
+					// The include prefix can move the walk anywhere, so the root gets checked, not the path.
+					var root = _fileAccess.CheckedAccessPath(search.Root, DirectoryAccessMode.Read, out _);
+					search = search.WithRoot(root);
+
+					var lastMatched = -1;
+
+					return GrepSearch.Search(search, options, workingDirectory,
+						file => AppendFile(ctx, file, onlyMatching),
+						progress =>
 						{
-							filesToSearch.Add(fullPath);
-						}
-						else if (dirExists)
-						{
-							var searchOption = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
-							var allFiles = Directory.EnumerateFiles(fullPath, "*", searchOption);
+							if (progress.MatchedFiles == lastMatched &&
+								progress.ScannedFiles % progressFileInterval != 0)
+								return;
 
-							foreach (var file in allFiles)
-							{
-								cancellationToken.ThrowIfCancellationRequested();
-
-								var ext = Path.GetExtension(file);
-								if (!allowedExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-									continue;
-
-								filesToSearch.Add(file);
-								result.StatusTitle = $"**{path}** → `{pattern}` " + string.Format(
-									LocalizationManager.LocalizeStatic("tool.status.fs-grep.collecting_files_count"),
-									filesToSearch.Count);
-							}
-						}
-
-						result.StatusIcon = MaterialIconKind.FileSearch;
-						result.StatusTitle = $"**{path}** → `{pattern}` " +
-							LocalizationManager.LocalizeStatic("tool.status.fs-grep.scanning_files");
-						result.Progress = 0;
-						result.MaxProgress = filesToSearch.Count;
-
-						foreach (var file in filesToSearch)
-						{
-							result.Progress++;
-							cancellationToken.ThrowIfCancellationRequested();
-
-							var relativePath = Path.GetRelativePath(workingDirectory, file);
-							var fileMatches = SearchInFile(workingDirectory, file, regex, limitLinesPerFile, invert, onlyMatching,
-															lineNumbers, beforeContext, afterContext, cancellationToken);
-							if (fileMatches.Count > 0)
-							{
-								fileMatches = fileMatches.Select(m =>
-								{
-									if (m.Length > maxLineLength)
-										return string.Concat(m.AsSpan(0, maxLineLength), $"...truncated, {m.Length - maxLineLength} more characters");
-									return m;
-								}).ToList();
-
-								result.ResultContentLines.Add($"\n--- {relativePath} ---");
-								result.ResultContentLines.AddRange(fileMatches);
-
-								totalFilesMatched++;
-								if (totalFilesMatched >= limitFiles)
-									break;
-							}
-						}
-
-						if (result.ResultContentLines.Count == 0)
-							result.ResultContentLines.Add("No matches found.");
-
-						result.StatusIcon = MaterialIconKind.FileCheck;
-						result.StatusTitle = $"**{path}** → `{pattern}` " +
-							string.Format(LocalizationManager.LocalizeStatic("tool.status.fs-grep.completed"), totalFilesMatched);
-						result.CompleteWithSuccess();
-					}
-					catch (Exception ex)
-					{
-						result.ResultContentLines.Add("Error occured: " + ex.Message);
-						result.StatusIcon = MaterialIconKind.FileDocumentError;
-						result.StatusTitle = $"**{path}** → `{pattern}`";
-						result.CompleteWithError();
-					}
+							lastMatched = progress.MatchedFiles;
+							ReportScanning(ctx, title, progress.ScannedFiles, progress.MatchCount);
+						},
+						cancellationToken);
 				}, cancellationToken);
-			}
-			catch (Exception ex)
-			{
-				result.ResultContent = $"Grep error: {ex.Message}";
-				result.CompleteWithError();
-			}
 
-			return result;
+				if (result is null)
+				{
+					ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
+						Locale.Format("tool.status.fs-grep.missing", title));
+					ctx.Call.SetResult($"Path not found: {path}");
+					return ToolExecutionResult.Failed;
+				}
+
+				if (result.Files.Count == 0)
+					ctx.Call.SetResult("No matches found.");
+
+				AppendLimits(ctx, result);
+				ctx.Call.SetStructuredResult(BuildStructuredResult(result));
+
+				var found = result.MatchCount > 0;
+				ctx.Call.SetStatus(found ? MaterialIconKind.FileCheck : MaterialIconKind.FileQuestion,
+					title + " " + Locale.Format("tool.status.fs-grep.completed", result.Files.Count, result.MatchCount));
+
+				return ToolExecutionResult.Succeeded;
+			}
+			catch (OperationCanceledException)
+			{
+				ctx.Call.AppendResultLine("Search cancelled.");
+				return ToolExecutionResult.Failed;
+			}
+			catch (GlobException exception)
+			{
+				ctx.Call.SetStatus(MaterialIconKind.FileDocumentError,
+					Locale.Format("tool.status.fs-grep.failed", title));
+				ctx.Call.SetResult(exception.Message);
+				return ToolExecutionResult.Failed;
+			}
+			catch (ArgumentException exception)
+			{
+				ctx.Call.SetStatus(MaterialIconKind.FileDocumentError,
+					Locale.Format("tool.status.fs-grep.failed", title));
+				ctx.Call.SetResult($"Invalid pattern: {exception.Message}");
+				return ToolExecutionResult.Failed;
+			}
+			catch (Exception exception)
+			{
+				ctx.Call.SetStatus(MaterialIconKind.FileDocumentError,
+					Locale.Format("tool.status.fs-grep.failed", title));
+				ctx.Call.SetResult($"Grep error: {exception.Message}");
+				return ToolExecutionResult.Failed;
+			}
 		}
 
-		private List<string> SearchInFile(
-			string workDir,
-			string filePath,
-			Regex regex,
-			int limitLinesPerFile,
-			bool invert,
-			bool onlyMatching,
-			bool showLineNumbers,
-			int beforeContext,
-			int afterContext,
-			CancellationToken cancellationToken = default)
+		/// <summary>
+		/// Builds the option set from the arguments, clamping the values a model can get wrong instead
+		/// of failing the call over them.
+		/// </summary>
+		private static GrepOptions BuildOptions(string pattern, string[]? exclude, string[]? ignore,
+			bool fixedStrings, bool wholeWord, bool ignoreCase, int maxFileSize, bool onlyMatching,
+			int beforeContext, int afterContext, int maxLineLength, int limitFiles, int limitLinesPerFile)
 		{
-			string[] lines = File.ReadAllLines(filePath);
-			try
+			return new GrepOptions
 			{
-				lines = File.ReadAllLines(filePath);
-			}
-			catch
+				Pattern = pattern,
+				FixedStrings = fixedStrings,
+				WholeWord = wholeWord,
+				IgnoreCase = ignoreCase,
+				OnlyMatching = onlyMatching,
+				BeforeContext = Math.Max(0, beforeContext),
+				AfterContext = Math.Max(0, afterContext),
+				MaxLineLength = Math.Max(0, maxLineLength),
+				MaxFileSizeBytes = Math.Max(0, maxFileSize) * 1024L * 1024L,
+				LimitFiles = Math.Max(0, limitFiles),
+				LimitLinesPerFile = Math.Max(0, limitLinesPerFile),
+				Exclude = exclude is null
+					? []
+					: [.. exclude.Select(pattern => GlobPattern.Parse(pattern, GlobPathMatcher.DefaultOptions))],
+				Ignore = ignore is null
+					? GlobTextSet.DefaultIgnore
+					: GlobTextSet.ParseNames(ignore, GlobCase.PlatformDefault),
+			};
+		}
+
+		/// <summary>
+		/// Appends one file the moment the search produced it, keeping the result readable while the walk
+		/// is still running: a file is the unit the output is grouped by, so it is also the unit of streaming.
+		/// </summary>
+		private static void AppendFile(IToolExecutionContext ctx, GrepFileMatch file, bool onlyMatching)
+		{
+			var block = new StringBuilder();
+			block.Append("--- ").Append(file.RelativePath).Append(" ---");
+
+			foreach (var line in file.Lines)
 			{
-				var relativePath = Path.GetRelativePath(workDir, filePath);
-				return [$"Cannot read file {relativePath}: it may be corrupted or taken by another process."];
-			}
+				// A match is shown as the matched text only when the caller asked for that; the
+				// structured model keeps the whole line either way.
+				var text = onlyMatching && line.Match is not null ? line.Match : line.Text;
 
-			var matches = new List<string>();
-			int count = 0;
+				block.AppendLine()
+					.Append(line.Number)
+					.Append(line.IsContext ? "- " : ": ")
+					.Append(text);
 
-			for (int i = 0; i < lines.Length; i++)
-			{
-				cancellationToken.ThrowIfCancellationRequested();
-
-				var line = lines[i];
-				var isMatch = regex.IsMatch(line);
-
-				if (invert)
-					isMatch = !isMatch;
-
-				if (!isMatch)
-					continue;
-
-				// Add context lines before
-				if (beforeContext > 0)
-				{
-					int contextStart = Math.Max(0, i - beforeContext);
-					for (int ctx = contextStart; ctx < i; ctx++)
-					{
-						if (!matches.Contains($"{ctx + 1}: {lines[ctx]}"))
-						{
-							if (showLineNumbers)
-								matches.Add($"{ctx + 1}: {lines[ctx]}");
-							else
-								matches.Add(lines[ctx]);
-						}
-					}
-				}
-
-				// Add the matching line
-				if (onlyMatching)
-				{
-					var matchesCollection = regex.Matches(line);
-					foreach (Match m in matchesCollection)
-					{
-						if (showLineNumbers)
-							matches.Add($"{i + 1}: {m.Value}");
-						else
-							matches.Add(m.Value);
-					}
-				}
-				else
-				{
-					if (showLineNumbers)
-						matches.Add($"{i + 1}: {line}");
-					else
-						matches.Add(line);
-				}
-
-				// Add context lines after
-				if (afterContext > 0)
-				{
-					int contextEnd = Math.Min(lines.Length, i + afterContext + 1);
-					for (int ctx = i + 1; ctx < contextEnd; ctx++)
-					{
-						if (!matches.Contains($"{ctx + 1}: {lines[ctx]}"))
-						{
-							if (showLineNumbers)
-								matches.Add($"{ctx + 1}: {lines[ctx]}");
-							else
-								matches.Add(lines[ctx]);
-						}
-					}
-				}
-
-				count++;
-				if (count >= limitLinesPerFile)
-					break;
+				if (line.IsTruncated)
+					block.Append("...");
 			}
 
-			return matches;
+			if (!string.IsNullOrEmpty(ctx.Call.ResultContent))
+				ctx.Call.AppendResultLine(string.Empty);
+
+			ctx.Call.AppendResultLine(block.ToString());
+		}
+
+		/// <summary>
+		/// A silent cut reads as "nothing else was there", so the limits and the skipped files are named
+		/// after the results instead of only living in the structured payload.
+		/// </summary>
+		private static void AppendLimits(IToolExecutionContext ctx, GrepResult result)
+		{
+			if (result.Truncated)
+				ctx.Call.AppendResultLine("(results truncated by the configured limits)");
+
+			var skipped = new List<string>();
+
+			if (result.SkippedBinaryFiles > 0)
+				skipped.Add($"{result.SkippedBinaryFiles} binary");
+
+			if (result.SkippedLargeFiles > 0)
+				skipped.Add($"{result.SkippedLargeFiles} over the size limit");
+
+			if (result.UnreadableFiles > 0)
+				skipped.Add($"{result.UnreadableFiles} unreadable");
+
+			if (skipped.Count > 0)
+				ctx.Call.AppendResultLine($"(skipped {string.Join(", ", skipped)} files)");
+		}
+
+		private static void ReportScanning(IToolExecutionContext ctx, string title, int scanned, int matches)
+		{
+			ctx.Call.SetStatus(MaterialIconKind.FileSearch,
+				title + " " + Locale.Format("tool.status.fs-grep.scanning", scanned, matches));
+		}
+
+		/// <summary>
+		/// The message is built from what the arguments already show, so a partial call still reads.
+		/// </summary>
+		private static string BuildTitle(string? path, string? pattern, string? include)
+		{
+			var safePath = (path ?? "?").MarkupEscape();
+
+			if (pattern is null)
+				return Locale.Format("tool.status.fs-grep.title_path", safePath);
+
+			var safePattern = pattern.MarkupEscape();
+
+			return !string.IsNullOrEmpty(include) && include != defaultInclude
+				? Locale.Format("tool.status.fs-grep.title_include", safePath, include.MarkupEscape(), safePattern)
+				: Locale.Format("tool.status.fs-grep.title", safePath, safePattern);
+		}
+
+		/// <summary>
+		/// The same model the chat result is rendered from, for callers that consume tools
+		/// programmatically instead of reading the text.
+		/// </summary>
+		private static JsonNode BuildStructuredResult(GrepResult result)
+		{
+			var files = new JsonArray();
+
+			foreach (var file in result.Files)
+			{
+				var lines = new JsonArray();
+
+				foreach (var line in file.Lines)
+				{
+					var node = new JsonObject
+					{
+						["line"] = line.Number,
+						["text"] = line.Text,
+						["isContext"] = line.IsContext,
+						["isTruncated"] = line.IsTruncated,
+					};
+
+					if (!line.IsContext && line.Column is { } column)
+					{
+						node["column"] = column;
+						node["match"] = line.Match;
+					}
+
+					lines.Add(node);
+				}
+
+				files.Add(new JsonObject
+				{
+					["path"] = file.FullPath,
+					["relative"] = file.RelativePath,
+					["matches"] = file.MatchCount,
+					["truncated"] = file.Truncated,
+					["lines"] = lines,
+				});
+			}
+
+			return new JsonObject
+			{
+				["files"] = files,
+				["matches"] = result.MatchCount,
+				["contextLines"] = result.ContextLineCount,
+				["truncated"] = result.Truncated,
+				["skippedBinary"] = result.SkippedBinaryFiles,
+				["skippedLarge"] = result.SkippedLargeFiles,
+				["skippedUnreadable"] = result.UnreadableFiles,
+			};
 		}
 	}
 }

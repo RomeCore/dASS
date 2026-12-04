@@ -68,9 +68,11 @@ sub_agents.tools.disallowed: Disallowed for the sub-agent
 sub_agents.skills: Available skills
 sub_agents.sub_agents: Available sub-agents
 sub_agents.memory_blocks: Memory blocks
+sub_agents.links.tool: Tool {0} does not exist
 sub_agents.links.skill: Skill {0} does not exist
 sub_agents.links.sub_agent: Sub-agent {0} does not exist
 sub_agents.links.memory_block: Memory block {0} does not exist
+sub_agents.links.unknown: Unknown link: {0}
 
 // =====================================================
 // === Scripts                                      ===
@@ -92,6 +94,17 @@ commands.source.subagent: Sub-agent
 commands.source.tool: Tool
 
 // =====================================================
+// === Hooks                                        ===
+// =====================================================
+hooks.type: Hook type (glob pattern)
+hooks.target: Hook target filter (glob pattern)
+hooks.flow: Execution flow
+hooks.flow.default: Caller's default
+hooks.flow.fireandforget: Fire and forget
+hooks.flow.parallel: Parallel
+hooks.flow.sequential: Sequential
+
+// =====================================================
 // === Tools                                        ===
 // =====================================================
 tools.policy_mask: Policy mask
@@ -100,5 +113,16 @@ tools.specifiers.toggle: Show specifier rules
 tools.specifiers.union_mode: Union mode
 tools.specifiers.aggregation_mode: Aggregation mode
 tools.specifiers.pattern: Pattern
+tools.specifiers.error.empty: The rule is empty.
+tools.specifiers.error.syntax: The expression cannot be parsed at position {0}.
+tools.specifiers.error.no_target: The tool has no main argument, so an unnamed literal can never match. Name the argument instead.
+tools.specifiers.error.too_long: The pattern is too long.
+tools.specifiers.error.too_many_alternatives: Too many alternatives in the braces.
+tools.specifiers.error.too_many_units: The pattern has too many elements.
+tools.specifiers.error.invalid_class_range: The character range in the brackets is reversed.
+tools.specifiers.error.double_star_not_whole_segment: '**' must occupy a whole segment.
+tools.specifiers.error.double_star: '**' is not supported here; use '*'.
+tools.specifiers.error.argument_tail: ':*' is only allowed at the end of the pattern.
+tools.specifiers.error.generic: Invalid pattern: {0}
 tools.arguments: Tool arguments
 tools.arguments.toggle: Show tool arguments

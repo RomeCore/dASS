@@ -1,3 +1,6 @@
+using System.Text.Json.Nodes;
+using LLMDesktopAssistant.Hooks;
+using LLMDesktopAssistant.Hooks.Chat;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.Localization;
@@ -5,6 +8,8 @@ using LLMDesktopAssistant.SlashCommands;
 using LLMDesktopAssistant.SlashCommands.Arguments;
 using LLMDesktopAssistant.SlashCommands.Execution;
 using LLMDesktopAssistant.SlashCommands.Resolution;
+using LLMDesktopAssistant.StructuredValues.Converters;
+using LLMDesktopAssistant.Tests.Fakes;
 using LLMDesktopAssistant.Tests.Storage;
 
 namespace LLMDesktopAssistant.Tests.SlashCommands
@@ -43,40 +48,43 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			}
 		}
 
-		private sealed class RecordingExecutionService : IChatExecutionService
-		{
-			public int GenerateCalls { get; private set; }
-
-			public Task GenerateResponseAsync(CancellationToken cancellationToken = default)
-			{
-				GenerateCalls++;
-				return Task.CompletedTask;
-			}
-
-			public Task GenerateResponseWithAgentAsync(Guid agentId, Guid agentStageId,
-				CancellationToken cancellationToken = default) => Task.CompletedTask;
-		}
-
 		private sealed class Harness : IDisposable
 		{
 			public ChatStorageTestContext Storage { get; } = new();
 			public FakeChatSettingsService Settings { get; } = new();
 			public FakeResolver Resolver { get; } = new();
-			public RecordingExecutionService Executor { get; } = new();
+			public FakeHookDispatcher Hooks { get; } = new();
 			public ChatMessageInsertionService Service { get; }
 
 			public Harness()
 			{
 				Service = new ChatMessageInsertionService(
-					Storage.Chat, Storage.Service, Settings, Resolver, new ChatExecutionTokenService(), Executor);
+					Storage.Chat,
+					Storage.Service,
+					Settings,
+					new ChatCommandInvocationService(Storage.Chat, Resolver, new ChatExecutionTokenService()),
+					new FakeUserManagementService(),
+					Hooks);
 			}
 
 			public UserMessage LastMessage => (UserMessage)Storage.Chat.Messages[^1].Message;
 
+			/// <summary>
+			/// Appends the input and runs the command it carries, which is what the production caller does in two
+			/// steps so that the queue can drop an entry in between.
+			/// </summary>
+			public async Task<UserInputInsertionResult> InsertAsync(UserInputState input, bool generateIntent,
+				int? editIndex = null)
+			{
+				var insertion = await Service.AppendUserInputAsync(input, editIndex);
+				Assert.NotNull(insertion);
+				return await Service.RunInsertedCommandAsync(insertion!, generateIntent);
+			}
+
 			public void Dispose() => Storage.Dispose();
 		}
 
-		private static UserInput Input(string content) => new() { Content = content, SenderLogin = "user" };
+		private static UserInputState Input(string content) => new() { Content = content, SenderLogin = "user" };
 
 		private static SlashCommandInfo Command(string name, ISlashCommandExecutor executor, bool generate = true) => new()
 		{
@@ -92,11 +100,11 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		};
 
 		[Fact]
-		public void CanInsertUserInput_APlainMessage_IsAccepted_AndHasNoSideEffect()
+		public async Task CanInsertUserInputAsync_APlainMessage_IsAccepted_AndHasNoSideEffect()
 		{
 			using var harness = new Harness();
 
-			var check = harness.Service.CanInsertUserInput(Input("hello there"), generateIntent: true);
+			var check = await harness.Service.CanInsertUserInputAsync(Input("hello there"), UserSubmitKind.Direct, generate: true);
 
 			Assert.True(check.Success);
 			Assert.Null(check.Error);
@@ -104,11 +112,11 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		}
 
 		[Fact]
-		public void CanInsertUserInput_AnUnknownCommand_IsRefused()
+		public async Task CanInsertUserInputAsync_AnUnknownCommand_IsRefused()
 		{
 			using var harness = new Harness();
 
-			var check = harness.Service.CanInsertUserInput(Input("/nope"), generateIntent: true);
+			var check = await harness.Service.CanInsertUserInputAsync(Input("/nope"), UserSubmitKind.Direct, generate: true);
 
 			Assert.False(check.Success);
 			Assert.Equal("command.error.unknown", check.Error!.Key);
@@ -117,7 +125,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		}
 
 		[Fact]
-		public void CanInsertUserInput_ACommandWithBadArguments_IsRefused()
+		public async Task CanInsertUserInputAsync_ACommandWithBadArguments_IsRefused()
 		{
 			using var harness = new Harness();
 			var schema = new SlashCommandArgumentSchema
@@ -126,42 +134,42 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			};
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor() { ArgumentSchema = schema }));
 
-			var check = harness.Service.CanInsertUserInput(Input("/grilling"), generateIntent: true);
+			var check = await harness.Service.CanInsertUserInputAsync(Input("/grilling"), UserSubmitKind.Direct, generate: true);
 
 			Assert.False(check.Success);
 			Assert.Equal("command.error.missing_argument", check.Error!.Key);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_AValidCommand_IsAccepted()
+		public async Task CanInsertUserInputAsync_AValidCommand_IsAccepted()
 		{
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor() { ArgumentSchema = RestSchema() }));
 
-			Assert.True(harness.Service.CanInsertUserInput(Input("/grilling do it"), generateIntent: true).Success);
+			Assert.True((await harness.Service.CanInsertUserInputAsync(Input("/grilling do it"), UserSubmitKind.Direct, generate: true)).Success);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_APlainEdit_IsAccepted()
+		public async Task CanInsertUserInputAsync_APlainEdit_IsAccepted()
 		{
 			using var harness = new Harness();
 
-			Assert.True(harness.Service.CanInsertUserInput(Input("hello there"), generateIntent: true, editIndex: 0).Success);
+			Assert.True((await harness.Service.CanInsertUserInputAsync(Input("hello there"), UserSubmitKind.Direct, generate: true)).Success);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_AnEditWithAnUnknownCommand_IsRefused()
+		public async Task CanInsertUserInputAsync_AnEditWithAnUnknownCommand_IsRefused()
 		{
 			using var harness = new Harness();
 
-			var check = harness.Service.CanInsertUserInput(Input("/nope"), generateIntent: true, editIndex: 0);
+			var check = await harness.Service.CanInsertUserInputAsync(Input("/nope"), UserSubmitKind.Direct, generate: true);
 
 			Assert.False(check.Success);
 			Assert.Equal("command.error.unknown", check.Error!.Key);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_AnEditWithBadArguments_IsRefused()
+		public async Task CanInsertUserInputAsync_AnEditWithBadArguments_IsRefused()
 		{
 			using var harness = new Harness();
 			var schema = new SlashCommandArgumentSchema
@@ -170,37 +178,37 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			};
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor() { ArgumentSchema = schema }));
 
-			var check = harness.Service.CanInsertUserInput(Input("/grilling"), generateIntent: true, editIndex: 0);
+			var check = await harness.Service.CanInsertUserInputAsync(Input("/grilling"), UserSubmitKind.Direct, generate: true);
 
 			Assert.False(check.Success);
 			Assert.Equal("command.error.missing_argument", check.Error!.Key);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_AValidEditCommand_IsAccepted()
+		public async Task CanInsertUserInputAsync_AValidEditCommand_IsAccepted()
 		{
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor() { ArgumentSchema = RestSchema() }));
 
-			Assert.True(harness.Service.CanInsertUserInput(Input("/grilling do it"), generateIntent: true, editIndex: 0).Success);
+			Assert.True((await harness.Service.CanInsertUserInputAsync(Input("/grilling do it"), UserSubmitKind.Direct, generate: true)).Success);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_AnEdit_WhenCommandsAreDisabled_IsAccepted()
+		public async Task CanInsertUserInputAsync_AnEdit_WhenCommandsAreDisabled_IsAccepted()
 		{
 			using var harness = new Harness();
-			harness.Settings.Settings.Commands.EnableCommands = false;
+			harness.Settings.Settings.Commands.AddonsCategoryEnabled = false;
 
-			Assert.True(harness.Service.CanInsertUserInput(Input("/nope"), generateIntent: true, editIndex: 0).Success);
+			Assert.True((await harness.Service.CanInsertUserInputAsync(Input("/nope"), UserSubmitKind.Direct, generate: true)).Success);
 		}
 
 		[Fact]
-		public void CanInsertUserInput_WhenCommandsAreDisabled_IsAccepted()
+		public async Task CanInsertUserInputAsync_WhenCommandsAreDisabled_IsAccepted()
 		{
 			using var harness = new Harness();
-			harness.Settings.Settings.Commands.EnableCommands = false;
+			harness.Settings.Settings.Commands.AddonsCategoryEnabled = false;
 
-			Assert.True(harness.Service.CanInsertUserInput(Input("/nope"), generateIntent: true).Success);
+			Assert.True((await harness.Service.CanInsertUserInputAsync(Input("/nope"), UserSubmitKind.Direct, generate: true)).Success);
 		}
 
 		[Fact]
@@ -208,11 +216,11 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		{
 			using var harness = new Harness();
 
-			await harness.Service.InsertUserInputAsync(Input("/nope"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/nope"), generateIntent: true);
 
 			Assert.Equal("/nope", harness.LastMessage.Content);
 			Assert.Equal("command.error.unknown", harness.LastMessage.Error!.Key);
-			Assert.Equal(0, harness.Executor.GenerateCalls);
+			Assert.False(result.Generate);
 		}
 
 		[Fact]
@@ -225,12 +233,12 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			};
 			harness.Resolver.Add(Command("grilling", executor));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling do it"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/grilling do it"), generateIntent: true);
 
 			Assert.Equal("/grilling do it", harness.LastMessage.Content);
 			Assert.Null(harness.LastMessage.Error);
 			Assert.Equal(1, executor.Calls);
-			Assert.Equal(1, harness.Executor.GenerateCalls);
+			Assert.True(result.Generate);
 
 			var context = executor.LastContext!;
 			Assert.Equal("skill:grilling", context.Token);
@@ -245,9 +253,9 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor { Result = SlashCommandExecutionResult.Ok(generate: false) }));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/grilling"), generateIntent: true);
 
-			Assert.Equal(0, harness.Executor.GenerateCalls);
+			Assert.False(result.Generate);
 		}
 
 		[Fact]
@@ -256,9 +264,9 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor(), generate: false));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/grilling"), generateIntent: true);
 
-			Assert.Equal(0, harness.Executor.GenerateCalls);
+			Assert.False(result.Generate);
 		}
 
 		[Fact]
@@ -266,10 +274,10 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		{
 			using var harness = new Harness();
 
-			await harness.Service.InsertUserInputAsync(Input("hello"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("hello"), generateIntent: true);
 
 			Assert.Equal("hello", harness.LastMessage.Content);
-			Assert.Equal(1, harness.Executor.GenerateCalls);
+			Assert.True(result.Generate);
 		}
 
 		[Fact]
@@ -277,7 +285,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		{
 			using var harness = new Harness();
 
-			await harness.Service.InsertUserInputAsync(Input("//hello"), generateIntent: false);
+			await harness.InsertAsync(Input("//hello"), generateIntent: false);
 
 			Assert.Equal("/hello", harness.LastMessage.Content);
 		}
@@ -286,9 +294,9 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		public async Task Insert_WhenCommandsAreDisabled_SendsTheMessageLiterally()
 		{
 			using var harness = new Harness();
-			harness.Settings.Settings.Commands.EnableCommands = false;
+			harness.Settings.Settings.Commands.AddonsCategoryEnabled = false;
 
-			await harness.Service.InsertUserInputAsync(Input("/nope"), generateIntent: false);
+			await harness.InsertAsync(Input("/nope"), generateIntent: false);
 
 			Assert.Equal("/nope", harness.LastMessage.Content);
 			Assert.Null(harness.LastMessage.Error);
@@ -300,11 +308,11 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor { Throws = new InvalidOperationException("boom") }));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/grilling"), generateIntent: true);
 
 			Assert.NotNull(harness.LastMessage.Error);
 			Assert.Equal("boom", harness.LastMessage.Error!.Value);
-			Assert.Equal(0, harness.Executor.GenerateCalls);
+			Assert.False(result.Generate);
 		}
 
 		[Fact]
@@ -313,7 +321,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor() { ArgumentSchema = RestSchema() }));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling do it"), generateIntent: true);
+			await harness.InsertAsync(Input("/grilling do it"), generateIntent: true);
 
 			var fingerprint = harness.LastMessage.AdditionalData.TryGet<SlashCommandFingerprint>();
 			Assert.NotNull(fingerprint);
@@ -332,7 +340,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 		{
 			using var harness = new Harness();
 
-			await harness.Service.InsertUserInputAsync(Input("/nope"), generateIntent: true);
+			await harness.InsertAsync(Input("/nope"), generateIntent: true);
 
 			var fingerprint = harness.LastMessage.AdditionalData.TryGet<SlashCommandFingerprint>();
 			Assert.NotNull(fingerprint);
@@ -350,13 +358,13 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 				Result = new SlashCommandExecutionResult(true, Locale.GetKey("command.error.invalid_argument"))
 			}));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/grilling"), generateIntent: true);
 
 			var fingerprint = harness.LastMessage.AdditionalData.TryGet<SlashCommandFingerprint>();
 			Assert.Equal(SlashCommandExecutionStatus.Failed, fingerprint!.Status);
 			Assert.Equal("command.error.invalid_argument", fingerprint.Error!.Key);
 			Assert.False(fingerprint.GenerateOutcome);
-			Assert.Equal(0, harness.Executor.GenerateCalls);
+			Assert.False(result.Generate);
 		}
 
 		[Fact]
@@ -365,13 +373,13 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			using var harness = new Harness();
 			harness.Resolver.Add(Command("grilling", new RecordingExecutor { Throws = new OperationCanceledException() }));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: true);
+			var result = await harness.InsertAsync(Input("/grilling"), generateIntent: true);
 
 			var fingerprint = harness.LastMessage.AdditionalData.TryGet<SlashCommandFingerprint>();
 			Assert.Equal(SlashCommandExecutionStatus.Cancelled, fingerprint!.Status);
 			Assert.Null(fingerprint.Error);
 			Assert.Null(harness.LastMessage.Error);
-			Assert.Equal(0, harness.Executor.GenerateCalls);
+			Assert.False(result.Generate);
 		}
 
 		[Fact]
@@ -383,7 +391,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 				Result = SlashCommandExecutionResult.Ok(modelFacingMode: ModelFacingMode.Neutral)
 			}));
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: false);
+			await harness.InsertAsync(Input("/grilling"), generateIntent: false);
 
 			var fingerprint = harness.LastMessage.AdditionalData.TryGet<SlashCommandFingerprint>();
 			Assert.Equal(ModelFacingMode.Neutral, fingerprint!.ModelFacingMode);
@@ -397,10 +405,86 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			command.ModelFacingMode = ModelFacingMode.Neutral;
 			harness.Resolver.Add(command);
 
-			await harness.Service.InsertUserInputAsync(Input("/grilling"), generateIntent: false);
+			await harness.InsertAsync(Input("/grilling"), generateIntent: false);
 
 			var fingerprint = harness.LastMessage.AdditionalData.TryGet<SlashCommandFingerprint>();
 			Assert.Equal(ModelFacingMode.Neutral, fingerprint!.ModelFacingMode);
+		}
+
+		/// <summary>
+		/// Builds the answer a dispatcher gives: a verdict document exactly as a hook would return it.
+		/// </summary>
+		private static HookExecutionResult Verdict(string json) =>
+			new(JsonNode.Parse(json).ToConstNodeValue(), null);
+
+		[Fact]
+		public async Task CanInsertUserInputAsync_AHookRefusal_RefusesTheSendWithTheReason()
+		{
+			using var harness = new Harness();
+			harness.Hooks.Result = Verdict("""{ "decision": "disallow", "reason": "not now" }""");
+
+			var check = await harness.Service.CanInsertUserInputAsync(Input("hello"), UserSubmitKind.Direct,
+				generate: true);
+
+			Assert.False(check.Success);
+			Assert.Equal("not now", check.Error!.Value);
+			Assert.Empty(harness.Storage.Chat.Messages);
+			Assert.Equal("message.user.submit.direct", harness.Hooks.Calls[0].HookType);
+			Assert.Equal("user", harness.Hooks.Calls[0].HookTarget);
+		}
+
+		[Fact]
+		public async Task CanInsertUserInputAsync_AHookRefusalWithoutAReason_UsesTheDefaultText()
+		{
+			using var harness = new Harness();
+			harness.Hooks.Result = Verdict("""{ "decision": "error" }""");
+
+			var check = await harness.Service.CanInsertUserInputAsync(Input("hello"), UserSubmitKind.Queue,
+				generate: false);
+
+			Assert.False(check.Success);
+			Assert.Equal("chat.hook.submit.error", check.Error!.Key);
+			Assert.Equal("message.user.submit.queue", harness.Hooks.Calls[0].HookType);
+		}
+
+		[Fact]
+		public async Task CanInsertUserInputAsync_AHookAllow_AcceptsTheSend()
+		{
+			using var harness = new Harness();
+			harness.Hooks.Result = Verdict("""{ "decision": "allow" }""");
+
+			var check = await harness.Service.CanInsertUserInputAsync(Input("hello"), UserSubmitKind.Edit,
+				generate: true);
+
+			Assert.True(check.Success);
+			Assert.Equal("message.user.submit.edit", harness.Hooks.Calls[0].HookType);
+		}
+
+		[Fact]
+		public async Task Insert_AHookRefusal_WritesNothing_AndSkipsTheCommand()
+		{
+			using var harness = new Harness();
+			var executor = new RecordingExecutor();
+			harness.Resolver.Add(Command("grilling", executor));
+			harness.Hooks.Result = Verdict("""{ "decision": "disallow", "reason": "no" }""");
+
+			var insertion = await harness.Service.AppendUserInputAsync(Input("/grilling"));
+
+			Assert.Null(insertion);
+			Assert.Empty(harness.Storage.Chat.Messages);
+			Assert.Equal(0, executor.Calls);
+			Assert.Equal("message.user.insert.pre", harness.Hooks.Calls[0].HookType);
+		}
+
+		[Fact]
+		public async Task Insert_APlainMessage_FiresTheInsertHooksAroundTheWrite()
+		{
+			using var harness = new Harness();
+
+			await harness.InsertAsync(Input("hello"), generateIntent: false);
+
+			var events = harness.Hooks.Calls.Select(call => call.HookType).ToArray();
+			Assert.Equal(["message.user.insert.pre", "message.user.insert.post"], events);
 		}
 	}
 

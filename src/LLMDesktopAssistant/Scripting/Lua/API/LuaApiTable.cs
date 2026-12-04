@@ -13,120 +13,130 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string? Namespace => "table";
 
 		public override string? Manuals => """
-			--- table — extended table utilities
+			--- table - extended table utilities
 
 			Supplements the built-in Lua table library.
 
 			FUNCTIONS:
+			
+			--- table.empty_array()
+			  Creates an empty array table. This table will be encoded as an array in JSON
+			  or other structured formats, instead of an objects.
+			  Returns: table
 
+			--- table.is_array(t)
+			  Checks if a table is an array (i.e., has sequential numeric indices starting from 1 without string keys).
+			  Also accepts empty tables serialized from JSON (see json.* and rpc.* namespaces) or created from table.empty_array().
+			  Returns: boolean
+			
 			--- table.contains(t, value)
 			  Checks if a value exists in the table (shallow comparison).
 			  Parameters:
-			    - t: table — table to search
-			    - value: any — value to find
+			    - t: table - table to search
+			    - value: any - value to find
 			  Returns: boolean
 
 			--- table.find(t, value)
 			  Returns the first key/index where the value is found, or nil.
 			  Parameters:
-			    - t: table — table to search
-			    - value: any — value to find
+			    - t: table - table to search
+			    - value: any - value to find
 			  Returns: key or nil
 
 			--- table.map(t, func)
 			  Returns a new table where each element is transformed by func(value, key).
 			  Parameters:
-			    - t: table — source table
+			    - t: table - source table
 			    - func: function(value, key) -> new_value
 			  Returns: table
 
 			--- table.filter(t, func)
 			  Returns a new table with elements where func(value, key) returns true.
 			  Parameters:
-			    - t: table — source table
+			    - t: table - source table
 			    - func: function(value, key) -> boolean
 			  Returns: table
 
 			--- table.reduce(t, func, initial)
 			  Reduces the table to a single value using a binary function.
 			  Parameters:
-			    - t: table — source table
+			    - t: table - source table
 			    - func: function(accumulator, value, key) -> new_accumulator
-			    - initial: any — initial accumulator value
-			  Returns: any — final accumulator
+			    - initial: any - initial accumulator value
+			  Returns: any - final accumulator
 
 			--- table.slice(t, start, [end])
 			  Returns a slice of the array (1-based inclusive).
 			  Parameters:
-			    - t: table — array table
-			    - start: number — start index (1-based)
-			    - end: number (optional) — end index (inclusive), default: #t
-			  Returns: table — new array
+			    - t: table - array table
+			    - start: number - start index (1-based)
+			    - end: number (optional) - end index (inclusive), default: #t
+			  Returns: table - new array
 
 			--- table.keys(t)
 			  Returns an array of all keys in the table.
 			  Parameters:
-			    - t: table — source table
-			  Returns: table — array of keys
+			    - t: table - source table
+			  Returns: table - array of keys
 
 			--- table.values(t)
 			  Returns an array of all values in the table.
 			  Parameters:
-			    - t: table — source table
-			  Returns: table — array of values
+			    - t: table - source table
+			  Returns: table - array of values
 
 			--- table.merge(t1, t2)
 			  Merges t2 into t1. For arrays, appends elements.
 			  For objects, overwrites/replaces keys from t2.
 			  Parameters:
-			    - t1: table — target table
-			    - t2: table — source table
+			    - t1: table - target table
+			    - t2: table - source table
 			  Returns: new merged table
 
 			--- table.clone(t)
 			  Returns a shallow copy of the table.
 			  Parameters:
-			    - t: table — source table
-			  Returns: table — copy
+			    - t: table - source table
+			  Returns: table - copy
 			
 			--- table.deep_clone(t)
 			  Returns a deep copy of the table.
 			  Parameters:
-			    - t: table — source table
-			  Returns: table — copy
+			    - t: table - source table
+			  Returns: table - copy
 			
 			--- table.is_empty(t)
 			  Returns true if the table has no elements (array part and hash part).
 			  Parameters:
-			    - t: table — source table
+			    - t: table - source table
 			  Returns: boolean
 
 			--- table.size(t)
 			  Returns the total number of elements in the table (all keys).
 			  Parameters:
-			    - t: table — source table
+			    - t: table - source table
 			  Returns: number
 
 			--- table.first(t)
 			--- table.last(t)
 			  Returns the first/last element of an array table, or nil if empty.
 			  Parameters:
-			    - t: table — array table
+			    - t: table - array table
 			  Returns: element or nil
 
 			--- table.each(t, func)
 			  Iterates over all elements, calling func(value, key) for each.
 			  Parameters:
-			    - t: table — source table
+			    - t: table - source table
 			    - func: function(value, key)
 			  Returns: nil
 			
 			--- table.times(element, count)
 			  Creates a new array table by repeating the given element `count` times.
 			  Parameters:
-			    - element: any — the value to repeat
-			    - count: number — number of repetitions (must be >= 0)
-			  Returns: table — array with `count` copies of `element`
+			    - element: any - the value to repeat
+			    - count: number - number of repetitions (must be >= 0)
+			  Returns: table - array with `count` copies of `element`
 			  Example: table.times("hello", 3) -> {"hello", "hello", "hello"}
 			
 			EXAMPLES:
@@ -144,6 +154,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
+			ns["empty_array"] = new LuaCallbackFunction(EmptyArray);
+			ns["is_array"] = new LuaCallbackFunction(IsArray);
 			ns["contains"] = new LuaCallbackFunction(Contains);
 			ns["find"] = new LuaCallbackFunction(Find);
 			ns["map"] = new LuaCallbackFunction(Map);
@@ -152,6 +164,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["slice"] = new LuaCallbackFunction(Slice);
 			ns["keys"] = new LuaCallbackFunction(Keys);
 			ns["values"] = new LuaCallbackFunction(Values);
+			// TODO: table.merge runs through DeepMergeWith, which overwrites array elements by index
+			// instead of appending them, while the manual promises "For arrays, appends elements"
+			// and says nothing about the deep merge. Decide the semantics here or fix the manual.
 			ns["merge"] = new LuaCallbackFunction(Merge);
 			ns["clone"] = new LuaCallbackFunction(Clone);
 			ns["deep_clone"] = new LuaCallbackFunction(DeepClone);
@@ -164,12 +179,26 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
+		private static LuaTuple EmptyArray(LuaCallingContext ctx, LuaValue[] args)
+		{
+			return new LuaTuple(LuaExtensions.CreateArrayTable());
+		}
+
+		private static LuaTuple IsArray(LuaCallingContext ctx, LuaValue[] args)
+		{
+			if (args.Length < 1)
+				throw new LuaRuntimeException("table.is_array(t): at least 1 argument expected.");
+			if (args[0] is not LuaTable t)
+				throw new LuaRuntimeException("table.is_array(t): first argument must be a table.");
+			return new LuaTuple(LuaBoolean.FromBoolean(LuaExtensions.IsArrayTable(t)));
+		}
+
 		private static LuaTuple Contains(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.contains(t, value): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.contains(): first argument must be a table.");
+				throw new LuaRuntimeException("table.contains(t, value): first argument must be a table.");
 			var value = args[1];
 
 			foreach (var kv in t.Entries)
@@ -185,7 +214,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.find(t, value): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.find(): first argument must be a table.");
+				throw new LuaRuntimeException("table.find(t, value): first argument must be a table.");
 			var value = args[1];
 
 			foreach (var kv in t.Entries)
@@ -201,9 +230,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.map(t, func): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.map(): first argument must be a table.");
+				throw new LuaRuntimeException("table.map(t, func): first argument must be a table.");
 			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.map(): second argument must be a function.");
+				throw new LuaRuntimeException("table.map(t, func): second argument must be a function.");
 
 			var result = new LuaTable();
 			foreach (var kv in t.Entries)
@@ -219,9 +248,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.filter(t, func): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.filter(): first argument must be a table.");
+				throw new LuaRuntimeException("table.filter(t, func): first argument must be a table.");
 			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.filter(): second argument must be a function.");
+				throw new LuaRuntimeException("table.filter(t, func): second argument must be a function.");
 
 			var isArray = IsArray(t);
 			var result = new LuaTable();
@@ -280,9 +309,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 3)
 				throw new LuaRuntimeException("table.reduce(t, func, initial): at least 3 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.reduce(): first argument must be a table.");
+				throw new LuaRuntimeException("table.reduce(t, func, initial): first argument must be a table.");
 			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.reduce(): second argument must be a function.");
+				throw new LuaRuntimeException("table.reduce(t, func, initial): second argument must be a function.");
 			var acc = args[2];
 
 			foreach (var kv in t.Entries)
@@ -298,9 +327,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.slice(t, start, [end]): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.slice(): first argument must be a table.");
+				throw new LuaRuntimeException("table.slice(t, start, [end]): first argument must be a table.");
 			if (args[1] is not LuaNumber startVal)
-				throw new LuaRuntimeException("table.slice(): start must be a number.");
+				throw new LuaRuntimeException("table.slice(t, start, [end]): start must be a number.");
 			int start = (int)startVal.Value;
 
 			int len = t.Length;
@@ -308,7 +337,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length > 2 && args[2] is not LuaNil)
 			{
 				if (args[2] is not LuaNumber endVal)
-					throw new LuaRuntimeException("table.slice(): end must be a number.");
+					throw new LuaRuntimeException("table.slice(t, start, [end]): end must be a number.");
 				end = (int)endVal.Value;
 			}
 
@@ -333,7 +362,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.keys(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.keys(): first argument must be a table.");
+				throw new LuaRuntimeException("table.keys(t): first argument must be a table.");
 
 			var result = new LuaTable();
 			int idx = 1;
@@ -350,7 +379,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.values(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.values(): first argument must be a table.");
+				throw new LuaRuntimeException("table.values(t): first argument must be a table.");
 
 			var result = new LuaTable();
 			int idx = 1;
@@ -367,7 +396,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.merge(t1, t2): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t1 || args[1] is not LuaTable t2)
-				throw new LuaRuntimeException("table.merge(): both arguments must be tables.");
+				throw new LuaRuntimeException("table.merge(t1, t2): both arguments must be tables.");
 
 			return new LuaTuple(t1.DeepMergeWith(t2));
 		}
@@ -377,7 +406,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.clone(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.clone(): first argument must be a table.");
+				throw new LuaRuntimeException("table.clone(t): first argument must be a table.");
 
 			return new LuaTuple(t.ShallowClone());
 		}
@@ -387,7 +416,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.deep_clone(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.deep_clone(): first argument must be a table.");
+				throw new LuaRuntimeException("table.deep_clone(t): first argument must be a table.");
 
 			return new LuaTuple(t.DeepClone());
 		}
@@ -397,7 +426,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.is_empty(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.is_empty(): first argument must be a table.");
+				throw new LuaRuntimeException("table.is_empty(t): first argument must be a table.");
 
 			foreach (var _ in t.Entries)
 				return new LuaTuple(LuaBoolean.False);
@@ -409,7 +438,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.size(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.size(): first argument must be a table.");
+				throw new LuaRuntimeException("table.size(t): first argument must be a table.");
 
 			int count = 0;
 			foreach (var _ in t.Entries)
@@ -422,7 +451,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.first(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.first(): first argument must be a table.");
+				throw new LuaRuntimeException("table.first(t): first argument must be a table.");
 			if (t.Length == 0)
 				return new LuaTuple(LuaNil.Instance);
 			return new LuaTuple(t.Get(1));
@@ -433,7 +462,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 1)
 				throw new LuaRuntimeException("table.last(t): at least 1 argument expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.last(): first argument must be a table.");
+				throw new LuaRuntimeException("table.last(t): first argument must be a table.");
 			int len = t.Length;
 			if (len == 0)
 				return new LuaTuple(LuaNil.Instance);
@@ -445,9 +474,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (args.Length < 2)
 				throw new LuaRuntimeException("table.each(t, func): at least 2 arguments expected.");
 			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.each(): first argument must be a table.");
+				throw new LuaRuntimeException("table.each(t, func): first argument must be a table.");
 			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.each(): second argument must be a function.");
+				throw new LuaRuntimeException("table.each(t, func): second argument must be a function.");
 
 			foreach (var kv in t.Entries)
 				func.Invoke(ctx, kv.Value, kv.Key);
@@ -460,11 +489,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				throw new LuaRuntimeException("table.repeat(element, count): at least 2 arguments expected.");
 			
 			if (args[1] is not LuaNumber countVal)
-				throw new LuaRuntimeException("table.repeat(): count must be a number.");
+				throw new LuaRuntimeException("table.repeat(element, count): count must be a number.");
 			
 			int count = (int)countVal.Value;
 			if (count < 0)
-				throw new LuaRuntimeException("table.repeat(): count must be >= 0.");
+				throw new LuaRuntimeException("table.repeat(element, count): count must be >= 0.");
 
 			var element = args[0];
 			var result = new LuaTable();

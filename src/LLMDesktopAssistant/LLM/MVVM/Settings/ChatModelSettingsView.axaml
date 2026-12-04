@@ -48,15 +48,35 @@
 
 		<TextBlock Text="{loc:Loc settings.chat.model.router.hint}"
 				   Margin="0,2"/>
-		<ctrl:ModelSelectorControl SelectedModel="{Binding EffectiveSelection.AgenticRouterModel, Mode=TwoWay}"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding RouterModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.tools.hint}"
 				   Margin="0,2"/>
-		<ctrl:ModelSelectorControl SelectedModel="{Binding EffectiveSelection.AgenticToolsModel, Mode=TwoWay}"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding ToolsModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.vision.hint}"
 				   Margin="0,2"/>
-		<ctrl:ModelSelectorControl SelectedModel="{Binding EffectiveSelection.VisionModel, Mode=TwoWay}"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding VisionModel, Mode=TwoWay}"/>
+
+		<TextBlock Text="{loc:Loc settings.chat.model.advisor.hint}"
+				   Margin="0,2"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding AdvisorModel, Mode=TwoWay}"/>
+
+		<TextBlock Text="{loc:Loc settings.chat.model.summarization.hint}"
+				   Margin="0,2"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding SummarizationModel, Mode=TwoWay}"/>
+
+		<TextBlock Text="{loc:Loc settings.chat.model.naming.hint}"
+				   Margin="0,2"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding NamingModel, Mode=TwoWay}"/>
+
+		<TextBlock Text="{loc:Loc settings.chat.model.memory_retrieval.hint}"
+				   Margin="0,2"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding MemoryRetrievalModel, Mode=TwoWay}"/>
+
+		<TextBlock Text="{loc:Loc settings.chat.model.memory_recording.hint}"
+				   Margin="0,2"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding MemoryRecordingModel, Mode=TwoWay}"/>
 
 	</StackPanel>
 

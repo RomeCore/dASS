@@ -35,10 +35,8 @@ namespace LLMDesktopAssistant.Tools.MVVM
 		/// <summary>
 		/// Initializes a new instance of the <see cref="ToolAddonCardFactory"/> class.
 		/// </summary>
-		/// <param name="explorerOpener">The service used by the "show in explorer" action.</param>
-		/// <param name="toastService">The service used to report failures of the file actions.</param>
-		public ToolAddonCardFactory(IExplorerOpener explorerOpener, IToastService toastService)
-			: base(explorerOpener, toastService)
+		public ToolAddonCardFactory(IServiceProvider services)
+			: base(services)
 		{
 		}
 
@@ -50,7 +48,8 @@ namespace LLMDesktopAssistant.Tools.MVVM
 			context.Addon.ToolSource switch
 			{
 				ToolSource.MCP => (Locale.GetKey("tool.source.mcp"), Brushes.LightGreen),
-				ToolSource.Meta => (Locale.GetKey("tool.source.meta"), Brushes.Magenta),
+				ToolSource.Script => (Locale.GetKey("tool.source.script"), Brushes.Magenta),
+				ToolSource.AdHoc => (Locale.GetKey("tool.source.ad-hoc"), Brushes.Gray),
 				_ => (null, null)
 			};
 
@@ -67,6 +66,8 @@ namespace LLMDesktopAssistant.Tools.MVVM
 
 			elements.Add(new AddonCardToolPolicyMaskBlock(context) { Order = BlockOrder + 10 });
 
+			elements.Add(new AddonCardToolAdvisorBlock(context) { Order = BlockOrder + 12 });
+
 			elements.Add(new AddonCardBlock
 			{
 				Order = BlockOrder + 15,
@@ -77,7 +78,7 @@ namespace LLMDesktopAssistant.Tools.MVVM
 				Content = new AddonCardBodyTextViewModel(context.Addon.ArgumentSchema.ToJsonString(_argumentSchemaSerializationOptions))
 			});
 
-			if (context.Addon.SpecifierAnalyzer is not null)
+			if (context.Addon.Specifier is not null)
 				elements.Add(new AddonCardToolSpecifiersBlock(context) { Order = BlockOrder + 20 });
 		}
 

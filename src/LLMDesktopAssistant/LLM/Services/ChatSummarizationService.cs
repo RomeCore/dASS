@@ -1,13 +1,14 @@
 using System.ComponentModel;
 using System.Text;
-using Avalonia.Threading;
 using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.LLM.Domain;
 
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Providers;
+using LLMDesktopAssistant.Utils;
 using RCLargeLanguageModels.Metadata;
 using Serilog;
 
@@ -37,7 +38,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		public async Task TrySummarizeChatAsync(IUsageMetadata lastUsageMetadata, CancellationToken cancellationToken = default)
 		{
 			var effectiveOptions = chatSettings.Settings.Memory.GetEffectiveSummarization();
-			var summarizationLLM = modelManager.TryGetModel(effectiveOptions.SummarizerModel);
+			var summarizationLLM = modelManager.TryGetModel(
+							chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Summarization));
 
 			try
 			{
@@ -121,7 +123,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		public async Task<SummarizationOutcome> SummarizeMessageWithPreviousMessagesAsync(ChatMessage message, CancellationToken cancellationToken = default)
 		{
 			var effectiveOptions = chatSettings.Settings.Memory.GetEffectiveSummarization();
-			var summarizationLLM = modelManager.TryGetModel(effectiveOptions.SummarizerModel);
+			var summarizationLLM = modelManager.TryGetModel(
+							chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Summarization));
 
 			// If the summarization LLM is not available, do not summarize
 			if (summarizationLLM == null)
@@ -145,6 +148,8 @@ namespace LLMDesktopAssistant.LLM.Services
 				var summarizationTask = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 				{
 					TaskName = LocalizationManager.LocalizeStatic("chat.summarization.task"),
+					Source = AgentTaskLaunchSource.Internal,
+					SourceId = "chat-summarization",
 					TriggeredChat = chat,
 					Model = summarizationLLM,
 					InitialMessages = [
@@ -167,7 +172,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				PropertyChangedEventHandler summaryChanged = (s, e) =>
 				{
 					if (e.PropertyName is nameof(summarizationTask.LastGeneratedContent))
-						Dispatcher.UIThread.Post(() =>
+						UIDispatcher.Post(() =>
 						{
 							checkpoint.Context = summarizationTask.LastGeneratedContent ?? string.Empty;
 						});

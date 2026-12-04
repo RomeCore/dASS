@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -20,16 +20,17 @@
 		<DockPanel Grid.Row="0"
 							 Margin="0,0,0,10">
 
-			<ico:VisualIcon Kind="Paperclip" FontSize="28"/>
+			<ico:VisualIcon Kind="Paperclip" Width="24" Height="24"
+											Foreground="{DynamicResource TextSecondary}"/>
 
 			<TextBlock Text="{loc:Loc attachment.manager.title}"
 								 Margin="8,0,0,0"
-								 FontWeight="Bold"
-								 FontSize="20"
+								 FontWeight="SemiBold"
+								 FontSize="{DynamicResource FontSizeXl}"
 								 VerticalAlignment="Center"/>
 			
 			<Button DockPanel.Dock="Right"
-							Classes="IconButton"
+							Classes="icon"
 							IsVisible="{Binding OpenedInDialog}"
 							VerticalAlignment="Center"
 							HorizontalAlignment="Right"
@@ -56,7 +57,7 @@
 			<Button Grid.Column="1"
 							Margin="8,0,0,0"
 							Command="{Binding AddUrlCommand}"
-							Classes="BigIconButton"
+							Classes="icon large"
 							ToolTip.Tip="{loc:Loc attachment.add_url.hint}">
 
 				<ico:VisualIcon Kind="Link" />
@@ -65,7 +66,7 @@
 			<Button Grid.Column="2"
 							Margin="8,0,0,0"
 							Command="{Binding AttachFilesCommand}"
-							Classes="BigIconButton"
+							Classes="icon large"
 							ToolTip.Tip="{loc:Loc attachment.attach_files.hint}">
 
 				<ico:VisualIcon Kind="FolderOpen" />
@@ -84,12 +85,17 @@
 			<ItemsControl.ItemTemplate>
 				<DataTemplate>
 
-					<Border Margin="5" Padding="10">
+					<Border Margin="0,0,0,8"
+									Padding="12,10"
+									Background="{DynamicResource CardBackground}"
+									BorderBrush="{DynamicResource BorderSubtle}"
+									BorderThickness="1"
+									CornerRadius="{DynamicResource RadiusM}">
 
 						<StackPanel>
 
 							<TextBlock Text="{Binding Title}"
-												 FontWeight="Bold"
+												 FontWeight="SemiBold"
 												 TextTrimming="CharacterEllipsis"/>
 
 							<CheckBox IsChecked="{Binding CopyToWorkingDirectory}"
@@ -117,18 +123,18 @@
 		<Border x:Name="DropOverlay"
 						Grid.Row="1"
 						Grid.RowSpan="2"
-						Background="#2000BCD4"
-						BorderBrush="#6000BCD4"
-						BorderThickness="3"
-						CornerRadius="8"
+						Background="{DynamicResource PrimarySubtle}"
+						BorderBrush="{DynamicResource PrimaryBorder}"
+						BorderThickness="2"
+						CornerRadius="{DynamicResource RadiusM}"
 						IsVisible="False"
 						IsHitTestVisible="False">
-			
+
 			<TextBlock Text="{loc:Loc attachment.drop_files_here}"
 								 HorizontalAlignment="Center"
 								 VerticalAlignment="Center"
-								 FontSize="18"
-								 Foreground="#FF00BCD4"/>
+								 FontSize="{DynamicResource FontSizeL}"
+								 Foreground="{DynamicResource PrimaryBase}"/>
 		</Border>
 
 	</Grid>

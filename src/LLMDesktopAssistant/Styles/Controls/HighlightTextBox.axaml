@@ -1,0 +1,123 @@
+﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
+										xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+										xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
+										xmlns:txt="using:LLMDesktopAssistant.Controls.Text">
+
+	<!--
+		The same field as TextBox, but PART_TextPresenter is a HighlightTextPresenter: that replacement
+		is the control's contract, the rest is the shared field look.
+	-->
+
+	<ControlTheme x:Key="{x:Type txt:HighlightTextBox}" TargetType="txt:HighlightTextBox">
+		<Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+		<Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+		<Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
+		<Setter Property="BorderThickness" Value="1" />
+		<Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+		<Setter Property="Padding" Value="10,6" />
+		<Setter Property="FontSize" Value="{DynamicResource FontSizeM}" />
+		<Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
+		<Setter Property="SelectionBrush" Value="{DynamicResource SelectionBackground}" />
+		<Setter Property="SelectionForegroundBrush" Value="{DynamicResource SelectionForeground}" />
+		<Setter Property="Cursor" Value="IBeam" />
+		<Setter Property="FocusAdorner" Value="{x:Null}" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Name="PART_BorderElement"
+								Background="{TemplateBinding Background}"
+								BorderBrush="{TemplateBinding BorderBrush}"
+								BorderThickness="{TemplateBinding BorderThickness}"
+								CornerRadius="{TemplateBinding CornerRadius}">
+					<Border.Transitions>
+						<Transitions>
+							<BrushTransition Property="Background" Duration="0:0:0.14" Easing="CubicEaseOut" />
+							<BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="CubicEaseOut" />
+						</Transitions>
+					</Border.Transitions>
+					<Grid ColumnDefinitions="Auto,*,Auto">
+						<ContentPresenter Grid.Column="0"
+												 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+												 Content="{TemplateBinding InnerLeftContent}" />
+						<DockPanel Grid.Column="1" Name="PART_InnerDockPanel" Margin="{TemplateBinding Padding}">
+							<TextBlock Name="PART_FloatingPlaceholder"
+											 DockPanel.Dock="Top"
+											 Margin="0,0,0,2"
+											 FontSize="{DynamicResource FontSizeS}"
+											 Foreground="{DynamicResource TextTertiary}"
+											 IsVisible="False"
+											 Text="{TemplateBinding PlaceholderText}" />
+							<scroll:SmoothScrollViewer Name="PART_ScrollViewer"
+																				 HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+																				 VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+								<Panel>
+									<TextBlock Name="PART_Placeholder"
+														 Text="{TemplateBinding PlaceholderText}"
+														 Foreground="{DynamicResource TextTertiary}"
+														 IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+									<txt:HighlightTextPresenter Name="PART_TextPresenter"
+																							Text="{TemplateBinding Text, Mode=TwoWay}"
+																							CaretIndex="{TemplateBinding CaretIndex}"
+																							SelectionStart="{TemplateBinding SelectionStart}"
+																							SelectionEnd="{TemplateBinding SelectionEnd}"
+																							TextAlignment="{TemplateBinding TextAlignment}"
+																							TextWrapping="{TemplateBinding TextWrapping}"
+																							LineHeight="{TemplateBinding LineHeight}"
+																							LetterSpacing="{TemplateBinding LetterSpacing}"
+																							PasswordChar="{TemplateBinding PasswordChar}"
+																							RevealPassword="{TemplateBinding RevealPassword}"
+																							SelectionBrush="{TemplateBinding SelectionBrush}"
+																							SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+																							CaretBrush="{TemplateBinding CaretBrush}" />
+								</Panel>
+							</scroll:SmoothScrollViewer>
+						</DockPanel>
+					<ContentPresenter Grid.Column="2"
+														VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+														Content="{TemplateBinding InnerRightContent}" />
+				</Grid>
+				</Border>
+			</ControlTemplate>
+		</Setter>
+
+		<Style Selector="^:pointerover /template/ Border#PART_BorderElement">
+			<Setter Property="BorderBrush" Value="{DynamicResource BorderStrong}" />
+		</Style>
+		<Style Selector="^:focus /template/ Border#PART_BorderElement">
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="BorderBrush" Value="{DynamicResource FocusRing}" />
+		</Style>
+		<Style Selector="^:error /template/ Border#PART_BorderElement">
+			<Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBase}" />
+		</Style>
+
+		<!-- A floating placeholder is a caption inside the field: hidden until the field has content. -->
+		<Style Selector="^ /template/ TextBlock#PART_FloatingPlaceholder">
+			<Setter Property="Cursor" Value="IBeam" />
+		</Style>
+		<Style Selector="^[UseFloatingPlaceholder=true]:not(:empty) /template/ TextBlock#PART_FloatingPlaceholder">
+			<Setter Property="IsVisible" Value="True" />
+		</Style>
+		<Style Selector="^:disabled">
+			<Setter Property="Opacity" Value="0.45" />
+		</Style>
+
+		<!-- A field that carries no chrome of its own: the host (ComboBox, NumericUpDown, an inline editor) owns the frame. -->
+		<Style Selector="^.nochrome">
+			<Setter Property="Background" Value="#00000000" />
+			<Setter Property="BorderThickness" Value="0" />
+		</Style>
+		<Style Selector="^.nochrome /template/ Border#PART_BorderElement">
+			<Setter Property="Background" Value="#00000000" />
+			<Setter Property="BorderBrush" Value="#00000000" />
+			<Setter Property="BorderThickness" Value="0" />
+		</Style>
+		<Style Selector="^.nochrome:pointerover /template/ Border#PART_BorderElement">
+			<Setter Property="BorderBrush" Value="#00000000" />
+		</Style>
+		<Style Selector="^.nochrome:focus /template/ Border#PART_BorderElement">
+			<Setter Property="BorderBrush" Value="#00000000" />
+			<Setter Property="BorderThickness" Value="0" />
+		</Style>
+	</ControlTheme>
+
+</ResourceDictionary>

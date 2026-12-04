@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -16,10 +16,20 @@
 	<UserControl.Styles>
 
 		<Style Selector="Border.addonCard">
-			<Setter Property="BorderBrush" Value="{DynamicResource SecondaryAccentBrush}"/>
-			<Setter Property="BorderThickness" Value="0,1"/>
-			<Setter Property="CornerRadius" Value="4"/>
+			<Setter Property="Background" Value="{DynamicResource CardBackground}" />
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="CornerRadius" Value="{DynamicResource RadiusM}"/>
 			<Setter Property="Padding" Value="4"/>
+			<Setter Property="Transitions">
+				<Transitions>
+					<BrushTransition Property="Background"
+													 Duration="{StaticResource DurationNormal}"
+													 Easing="{StaticResource EasingOut}" />
+				</Transitions>
+			</Setter>
+			<Style Selector="^:pointerover">
+				<Setter Property="Background" Value="{DynamicResource ControlBackground}" />
+			</Style>
 		</Style>
 
 		<!-- Display chip: a plain bordered label with an optional icon. -->
@@ -63,7 +73,7 @@
 
 		<!-- A card that holds child cards: the border is emphasized. -->
 		<Style Selector="Border.addonCard.group">
-			<Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource PrimaryBase}"/>
 		</Style>
 
 		<!-- The borderless chevron that toggles the children of a group card. -->
@@ -103,21 +113,27 @@
 												IsVisible="{Binding Content, Converter={StaticResource NotnullToBooleanConverter}}"/>
 
 				<ico:VisualIcon Kind="{Binding Icon}"
-												  IsVisible="{Binding Icon, Converter={StaticResource NotnullToBooleanConverter}}"
-												  Width="12" Height="12"
-												  VerticalAlignment="Center"
-												  Foreground="{Binding Brush, TargetNullValue={StaticResource SecondaryAccentBrush}}"/>
+												IsVisible="{Binding Icon, Converter={StaticResource NotnullToBooleanConverter}}"
+												Width="12" Height="12"
+												VerticalAlignment="Center">
+					<ico:VisualIcon.Foreground>
+						<MultiBinding Converter="{StaticResource FallbackMultiConverter}">
+							<Binding Path="Brush" Converter="{StaticResource ColorToBrushConverter}"/>
+							<DynamicResource ResourceKey="PrimaryBorder"/>
+						</MultiBinding>
+					</ico:VisualIcon.Foreground>
+				</ico:VisualIcon>
 
 				<TextBlock Classes="cardChipText"
-									   Text="{loc:Loc {Binding Label}}"
-									   IsVisible="{Binding Label, Converter={StaticResource NotnullToBooleanConverter}}"
-									   VerticalAlignment="Center"/>
+									 Text="{loc:Loc {Binding Label}}"
+									 IsVisible="{Binding Label, Converter={StaticResource NotnullToBooleanConverter}}"
+									 VerticalAlignment="Center"/>
 			</StackPanel>
 		</DataTemplate>
 
 		<!-- Toggle button of a collapsible block, rendered in the card action row. -->
 		<DataTemplate x:Key="AddonCardCollapsibleToggleTemplate" x:DataType="cards:IAddonCardBlock">
-			<ToggleButton Classes="SmallIconButton"
+			<ToggleButton Classes="icon small"
 										IsChecked="{Binding IsExpanded, Mode=TwoWay}"
 										ToolTip.Tip="{loc:Loc {Binding ToggleToolTip}}"
 										IsVisible="{Binding ToggleIcon, Converter={StaticResource NotnullToBooleanConverter}}">
@@ -170,8 +186,8 @@
 		<DataTemplate x:DataType="cards:IAddonCardHeaderChange">
 			<Grid ColumnDefinitions="3,Auto" ColumnSpacing="2" VerticalAlignment="Center">
 				<Button Grid.Column="0"
-									 BorderBrush="{DynamicResource PrimaryAccentBrush}"
-									 Background="{DynamicResource PrimaryAccentBrush}"
+									 BorderBrush="{DynamicResource PrimaryBase}"
+									 Background="{DynamicResource PrimaryBase}"
 									 CornerRadius="1"
 									 Command="{Binding ResetCommand}"
 									 IsEnabled="{Binding IsChanged}"/>
@@ -194,8 +210,13 @@
 							Opacity="{Binding Opacity}"
 							Command="{Binding Command}"
 							CommandParameter="{Binding CommandParameter}"
-							BorderBrush="{Binding Brush, TargetNullValue={StaticResource SecondaryAccentBrush}}"
 							ToolTip.Tip="{loc:Loc {Binding ToolTip}}">
+				<Button.BorderBrush>
+					<MultiBinding Converter="{StaticResource FallbackMultiConverter}">
+						<Binding Path="Brush" Converter="{StaticResource ColorToBrushConverter}"/>
+						<DynamicResource ResourceKey="PrimaryBorder"/>
+					</MultiBinding>
+				</Button.BorderBrush>
 				<ContentControl Content="{Binding}" ContentTemplate="{StaticResource AddonCardChipBodyTemplate}"/>
 			</Button>
 		</DataTemplate>
@@ -205,8 +226,13 @@
 			<Border Classes="cardChip"
 							Classes.noBorder="{Binding !HasBorder}"
 							Opacity="{Binding Opacity}"
-							BorderBrush="{Binding Brush, TargetNullValue={StaticResource SecondaryAccentBrush}}"
 							ToolTip.Tip="{loc:Loc {Binding ToolTip}}">
+				<Border.BorderBrush>
+					<MultiBinding Converter="{StaticResource FallbackMultiConverter}">
+						<Binding Path="Brush" Converter="{StaticResource ColorToBrushConverter}"/>
+						<DynamicResource ResourceKey="PrimaryBorder"/>
+					</MultiBinding>
+				</Border.BorderBrush>
 				<ContentControl Content="{Binding}" ContentTemplate="{StaticResource AddonCardChipBodyTemplate}"/>
 			</Border>
 		</DataTemplate>
@@ -223,8 +249,8 @@
 			<Grid ColumnDefinitions="3,Auto" ColumnSpacing="6"
 						IsVisible="{Binding IsExpanded}">
 				<Button Grid.Column="0"
-								BorderBrush="{DynamicResource PrimaryAccentBrush}"
-								Background="{DynamicResource PrimaryAccentBrush}"
+								BorderBrush="{DynamicResource PrimaryBase}"
+								Background="{DynamicResource PrimaryBase}"
 								CornerRadius="1"
 								VerticalAlignment="Stretch"
 								Margin="0,2"
@@ -244,7 +270,7 @@
 
 		<!-- Action button. IsEnabled is driven by Command.CanExecute. -->
 		<DataTemplate x:DataType="cards:IAddonCardAction">
-			<Button Classes="SmallIconButton"
+			<Button Classes="icon small"
 							Command="{Binding Command}"
 							CommandParameter="{Binding CommandParameter}"
 							ToolTip.Tip="{loc:Loc {Binding ToolTip}}">
@@ -295,7 +321,7 @@
 				<!-- Name + optional subtitle -->
 				<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 					<ico:VisualIcon Kind="{Binding Icon}"
-													  Foreground="{DynamicResource PrimaryAccentBrush}"
+													  Foreground="{DynamicResource PrimaryBase}"
 													  Width="20" Height="20"
 													  VerticalAlignment="Center"/>
 					<TextBlock Text="{loc:Loc {Binding NamePrefix}}"
@@ -331,7 +357,7 @@
 				<Button Grid.Column="4"
 								Command="{Binding ResetCommand}"
 								HorizontalAlignment="Center"
-								Classes="IconButton"
+								Classes="icon small"
 								Margin="4,0,0,0"
 								ToolTip.Tip="{loc:Loc common.reset}"
 								IsEnabled="{Binding HasChanges}">
@@ -409,7 +435,7 @@
 					</ItemsControl>
 
 					<!-- Details toggle (shown only when there are detail blocks). -->
-					<ToggleButton Classes="SmallIconButton"
+					<ToggleButton Classes="icon small"
 												IsVisible="{Binding HasDetails}"
 												IsChecked="{Binding IsDetailsVisible, Mode=TwoWay}"
 												ToolTip.Tip="{loc:Loc card.details}">
@@ -438,9 +464,8 @@
 			<!-- ============================================================ -->
 			<Border IsVisible="{Binding IsChildrenExpanded}"
 							Margin="28,4,0,0"
-							Padding="0,2,0,2"
 							BorderThickness="2,0,0,0"
-							BorderBrush="{DynamicResource SecondaryAccentBrush}">
+							BorderBrush="{DynamicResource PrimaryBorder}">
 				<ItemsControl ItemsSource="{Binding Children}">
 					<ItemsControl.ItemsPanel>
 						<ItemsPanelTemplate>
@@ -449,7 +474,7 @@
 					</ItemsControl.ItemsPanel>
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
-							<ContentControl Content="{Binding}" IsVisible="{Binding IsVisible}"/>
+							<ContentControl Content="{Binding}" IsVisible="{Binding IsVisible}" Margin="2,2,0,2"/>
 						</DataTemplate>
 					</ItemsControl.ItemTemplate>
 				</ItemsControl>

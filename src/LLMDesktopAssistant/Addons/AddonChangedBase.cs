@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LiteDB;
 using LLMDesktopAssistant.Agents;
+using LLMDesktopAssistant.StructuredValues;
 using LLMDesktopAssistant.StructuredValues.Parameterization;
 using YamlDotNet.Serialization;
 
@@ -10,27 +11,6 @@ namespace LLMDesktopAssistant.Addons
 		where Self : AddonBase<Self>
 		where TChange : AddonChangeBase
 	{
-		/// <summary>
-		/// The key that identifies the addon for deduplication and change resolution: addons that share a
-		/// <see cref="Key"/> are one logical addon (the collector collapses them into <see cref="Overrides"/>), and a
-		/// per-chat change is stored under it. Defaults to the addon name; an addon whose name is not unique across its
-		/// namespaces (a command, for example) overrides it.
-		/// </summary>
-		[JsonIgnore]
-		[BsonIgnore]
-		[YamlIgnore]
-		public virtual string Key => Name;
-
-		/// <summary>
-		/// The order that used when addons with same name is conflicting.
-		/// The addon with the higher <see cref="OverrideOrder"/> wins, others puts to <see cref="Overrides"/>.
-		/// </summary>
-		public int OverrideOrder
-		{
-			get;
-			set => SetProperty(ref field, value);
-		} = 0;
-
 		// ===================================
 		// === Variable state              ===
 		// ===================================
@@ -127,5 +107,21 @@ namespace LLMDesktopAssistant.Addons
 			get;
 			set => SetProperty(ref field, value);
 		} = [];
+
+		/// <summary>
+		/// Resolves the parameters for this addon instance using the parameter schema and the current change configuration.
+		/// </summary>
+		/// <returns>The resolved parameters as an <see cref="INodeValue"/> object, or <see langword="null"/> if the addon has no parameters.</returns>
+		public INodeValue? ResolveParams()
+		{
+			if (ParameterSchema is null)
+				return null;
+
+			var value = ParameterSchema.Root.CreateOrFixValue(Change?.Parameters, []);
+			if (Change is not null)
+				Change.Parameters = value;
+
+			return value;
+		}
 	}
 }

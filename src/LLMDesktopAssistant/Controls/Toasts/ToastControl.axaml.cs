@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using LLMDesktopAssistant.Utils;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Controls.Toasts;
@@ -142,9 +142,9 @@ public partial class ToastControl : UserControl
 
 	public void Dismiss(long toastId)
 	{
-		if (!Dispatcher.UIThread.CheckAccess())
+		if (!UIDispatcher.IsUIThread)
 		{
-			Dispatcher.UIThread.Post(() => Dismiss(toastId));
+			UIDispatcher.Post(() => Dismiss(toastId));
 			return;
 		}
 
@@ -197,33 +197,33 @@ public partial class ToastControl : UserControl
 			case ToastType.Info:
 				icon.Kind = MaterialIconKind.InformationOutline;
 				if (iconBorder != null)
-					iconBorder.Background = this.TryFindResource("PrimaryAccentBrush", out var accentBrush)
+					iconBorder.Background = this.TryFindResource("PrimaryBase", out var accentBrush)
 						? accentBrush as IBrush
-						: new SolidColorBrush(Color.Parse("#6C5CE7"));
+						: Brushes.Transparent;
 				break;
 
 			case ToastType.Warning:
 				icon.Kind = MaterialIconKind.AlertOutline;
 				if (iconBorder != null)
-					iconBorder.Background = this.TryFindResource("WarningBrush", out var warningBrush)
+					iconBorder.Background = this.TryFindResource("StatusWarningBase", out var warningBrush)
 						? warningBrush as IBrush
-						: new SolidColorBrush(Color.Parse("#D4A017"));
+						: Brushes.Transparent;
 				break;
 
 			case ToastType.Error:
 				icon.Kind = MaterialIconKind.AlertCircleOutline;
 				if (iconBorder != null)
-					iconBorder.Background = this.TryFindResource("ErrorBrush", out var errorBrush)
+					iconBorder.Background = this.TryFindResource("StatusErrorBase", out var errorBrush)
 						? errorBrush as IBrush
-						: new SolidColorBrush(Color.Parse("#FF4444"));
+						: Brushes.Transparent;
 				break;
 
 			case ToastType.Success:
 				icon.Kind = MaterialIconKind.CheckCircleOutline;
 				if (iconBorder != null)
-					iconBorder.Background = this.TryFindResource("SuccessBrush", out var successBrush)
+					iconBorder.Background = this.TryFindResource("StatusSuccessBase", out var successBrush)
 						? successBrush as IBrush
-						: new SolidColorBrush(Color.Parse("#2ECC71"));
+						: Brushes.Transparent;
 				break;
 		}
 	}
@@ -245,7 +245,7 @@ public partial class ToastControl : UserControl
 				await Task.Delay(delay, cts.Token);
 				if (!cts.Token.IsCancellationRequested)
 				{
-					Dispatcher.UIThread.Post(() => Dismiss(toastId));
+					UIDispatcher.Post(() => Dismiss(toastId));
 				}
 			}
 			catch (OperationCanceledException) { }
@@ -276,7 +276,7 @@ public partial class ToastControl : UserControl
 
 	/// <summary>
 	/// Plays the entrance animation (slide + fade in) for a newly added toast.
-	/// Only the new toast is animated — existing toasts are NOT touched.
+	/// Only the new toast is animated - existing toasts are NOT touched.
 	/// </summary>
 	private void PlaySlideIn(long toastId, Control container)
 	{
@@ -331,7 +331,7 @@ public partial class ToastControl : UserControl
 		_ = Task.Run(async () =>
 		{
 			await Task.Delay(SlideOutDuration + TimeSpan.FromMilliseconds(50));
-			Dispatcher.UIThread.Post(onComplete);
+			UIDispatcher.Post(onComplete);
 		});
 	}
 

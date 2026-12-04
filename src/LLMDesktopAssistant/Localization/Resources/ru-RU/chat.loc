@@ -3,20 +3,86 @@
 %locale: ru-RU
 %namespace: chat
 
+agent.unknown: Неизвестный агент
+follow_up.chip: Сообщений в очереди: {0}
+follow_up.clear: Очистить очередь
+follow_up.clear.action: Очистить
+follow_up.clear.description: Все сообщения в очереди будут потеряны. Отменить это нельзя.
+follow_up.clear.title: Очистить очередь?
+follow_up.close: Закрыть
+follow_up.dialog.empty: В очереди пусто
+follow_up.dialog.title: Сообщения в очереди
+follow_up.edit_chip: Редактирование сообщения
+follow_up.edit_reveal: Показать редактируемое сообщение
+follow_up.item.remove: Убрать из очереди
+follow_up.item.sender: от {0}
+follow_up.level.agent: После агента
+follow_up.level.agent_sequence: После всей цепочки
+follow_up.level.hint: Когда вставлять сообщение из очереди
+follow_up.level.immediate: Сразу
+follow_up.level.message: После ответа
+follow_up.open: Открыть очередь
+header.untitled: Без названия
+hook.submit.disallowed: Сообщение заблокировано хуком.
+hook.submit.error: Хук сломался при проверке сообщения, поэтому оно не отправлено.
+hook.turn.disallowed: Ответ заблокирован хуком.
+hook.turn.error: Хук сломался при проверке ответа, поэтому он не начат.
 input.attach_file.hint: Прикрепить файл...
 input.cancel_edit.hint: Отменить редактирование
 input.hint: Введите сообщение...
+input.hint.answer_last: Последнее сообщение без ответа - Enter сгенерирует ответ
+input.hint.edit: Правка сообщения - Enter сохранит изменения и сгенерирует ответ
+input.hint.edit_empty: Правка сообщения - введите текст
+input.hint.first: Начните разговор - напишите первое сообщение
+input.hint.flush: Enter - отправить сообщения из очереди
+input.hint.queue: Enter - в очередь, ответ после текущего хода
+input.hint.send: Enter - отправить и сгенерировать ответ
+input.hint.stop: Enter - остановить генерацию
+input.hint.stop_flush: Enter - остановить и отправить очередь · Ctrl+Enter - только остановить
 input.send_button.hint: Отправить сообщение · Ctrl+Enter
-input.send_generate_button.hint: Отправить сообщение и запустить генерацию
-input.stop_button.hint: Остановить генерацию
+input.send_generate_button.hint: Отправить и запустить генерацию · Enter
+input.stop_button.hint: Остановить генерацию · Ctrl+Enter
+delete.description: Чат и все его сообщения будут удалены безвозвратно.
+delete.title: Удалить чат?
+edit.header: Изменить чат
+edit.subtopic: Подтема
+edit.title: Название
+edit.topic: Тема
 list.title: Чаты
+list.open_in_background: Открыть чат, не выделяя его в списке
+list.favorite: Занести в избранное
+list.pin: Закрепить чат - при следующем запуске приложения чат загрузится автоматически (максимум закрепленных чатов: 10)
+list.temporary: Временный
+list.will_be_deleted: Будет удален, так как он не закреплен, не содержит сообщений и не содержит черновик ввода
+list.has_user_input_draft: Содержит черновик ввода
+list.message_count: Общее количество сообщений
+list.collapse: Свернуть список чатов
+list.expand: Развернуть список чатов
+list.open: Открытые
+list.search: Поиск по названиям/темам
+list.filter_favorites: Только избранные
+list.pinned: Закрепленные
+list.today: Сегодня
+list.yesterday: Вчера
+list.last_7_days: За последние 7 дней
+list.last_30_days: За последние 30 дней
+list.last_year: За последний год
+list.earlier: Ранее
 manager.no_messages_to_rename.description: В чате отсутствуют сообщения
 manager.no_messages_to_rename.title: Невозможно переименовать чат
 naming.task: Именование чата
 new: Новый чат
 new_temporary: Новый временный чат
 no_topic: без темы
+no_sub_topic: без подтемы
 open_in_new_tab: Открыть в новой вкладке
+overlay.close: Закрыть и удалить
+overlay.fit: По размеру содержимого
+overlay.hide: Убрать в трей
+overlay.restore: Показать снова
+overlay.toggle: Свернуть или развернуть
+overlay.tray: Скрытые виджеты
+overlay.untitled: Виджет
 rename.cancel: Отмена
 rename.save: Сохранить
 rename_with_ai: Переименовать через ИИ
@@ -24,6 +90,7 @@ status.selecting_agent: Подбираем агента
 status.waiting_for_first_response: Ждём первый токен
 status.waiting_for_mcp_connections: Подключаем MCP
 summarization.task: Суммаризация чата
+tab.close: Закрыть вкладку
 temporary: временный
 toast.agent_selection_failed.description: Не удалось выбрать агента для генерации ответа.
 toast.agent_selection_failed.title: Не удалось выбрать агента

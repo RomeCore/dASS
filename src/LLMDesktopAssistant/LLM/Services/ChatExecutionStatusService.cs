@@ -1,56 +1,60 @@
-using LLMDesktopAssistant.LLM.Domain;
-
 namespace LLMDesktopAssistant.LLM.Services
 {
 	/// <summary>
-	/// The default implementation of <see cref="IChatExecutionStatusService"/>.
-	/// Maintains counters of active executions and confirmations and updates the
-	/// <see cref="Status"/> with the priority: Confirming &gt; Executing &gt; Idle.
+	/// Manages the status of chat execution flow.
+	/// Counts only the main flow (the <see cref="IChatExecutionService"/>),
+	/// while <see cref="IExecutionInfoStatusService"/> couns all (including agentic tasks and tools).
 	/// </summary>
 	[ChatService(typeof(IChatExecutionStatusService))]
 	public class ChatExecutionStatusService : NotifyPropertyChanged, IChatExecutionStatusService
 	{
+		private readonly Lock _lock = new();
 		private int _executionCount;
-		private int _confirmationCount;
+		private TaskCompletionSource? _executionCompletionSource;
 
-		private ChatStatus _status;
 		/// <inheritdoc/>
-		public ChatStatus Status
+		public bool IsExecuting
 		{
-			get => _status;
-			private set => SetProperty(ref _status, value);
+			get;
+			private set => SetProperty(ref field, value);
 		}
 
 		/// <inheritdoc/>
 		public IDisposable WithExecution()
 		{
-			Interlocked.Increment(ref _executionCount);
-			UpdateStatus();
+			lock (_lock)
+			{
+				_executionCount++;
+				IsExecuting = _executionCount > 0;
+			}
 			return new Disposable(() =>
 			{
-				Interlocked.Decrement(ref _executionCount);
-				UpdateStatus();
+				lock (_lock)
+				{
+					_executionCount--;
+					var prevIsExecuting = IsExecuting;
+					IsExecuting = _executionCount > 0;
+
+					if (prevIsExecuting && !IsExecuting)
+					{
+						_executionCompletionSource?.SetResult();
+						_executionCompletionSource = null;
+					}
+				}
 			});
 		}
 
 		/// <inheritdoc/>
-		public IDisposable WithConfirmation()
+		public Task WaitUntilIdleAsync(CancellationToken cancellationToken = default)
 		{
-			Interlocked.Increment(ref _confirmationCount);
-			UpdateStatus();
-			return new Disposable(() =>
+			lock (_lock)
 			{
-				Interlocked.Decrement(ref _confirmationCount);
-				UpdateStatus();
-			});
-		}
-
-		private void UpdateStatus()
-		{
-			var status = _confirmationCount > 0 ? ChatStatus.Confirming
-				: _executionCount > 0 ? ChatStatus.Executing
-				: ChatStatus.Idle;
-			Status = status;
+				if (!IsExecuting)
+					return cancellationToken.IsCancellationRequested
+						? Task.FromCanceled(cancellationToken)
+						: Task.CompletedTask;
+				return (_executionCompletionSource ??= new()).Task.WaitAsync(cancellationToken);
+			}
 		}
 	}
 }

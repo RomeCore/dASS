@@ -14,6 +14,12 @@ namespace LLMDesktopAssistant.Desktop.Execution
 	[Service(typeof(IProcessLauncher))]
 	public class ProcessLauncher : IProcessLauncher
 	{
+		/// <summary>
+		/// UTF-8 without a byte order mark: a child that reads text sees a BOM as data, and the stream writer
+		/// of the redirected stdin emits it on its first flush - which the very first write triggers.
+		/// </summary>
+		private static readonly UTF8Encoding _stdinEncoding = new(encoderShouldEmitUTF8Identifier: false);
+
 		private readonly IProcessDispatcher _dispatcher;
 
 		public ProcessLauncher(IProcessDispatcher dispatcher)
@@ -34,6 +40,9 @@ namespace LLMDesktopAssistant.Desktop.Execution
 			var encoding = Encoding.UTF8;
 
 			var stdinAvailable = !string.IsNullOrEmpty(parameters.StdIn);
+			// A caller that wants to write later asks for the redirect even without a payload; a payload
+			// implies it.
+			var redirectStdIn = parameters.RedirectStdIn || stdinAvailable;
 			var psi = new ProcessStartInfo
 			{
 				FileName = parameters.FileName,
@@ -42,10 +51,10 @@ namespace LLMDesktopAssistant.Desktop.Execution
 				UseShellExecute = false,
 				RedirectStandardOutput = true,
 				RedirectStandardError = true,
-				RedirectStandardInput = stdinAvailable,
+				RedirectStandardInput = redirectStdIn,
 				StandardOutputEncoding = encoding,
 				StandardErrorEncoding = encoding,
-				StandardInputEncoding = stdinAvailable ? encoding : null,
+				StandardInputEncoding = redirectStdIn ? _stdinEncoding : null,
 			};
 			if (parameters.VerbatimArguments)
 				psi.Arguments = string.Join(" ", parameters.Arguments);
@@ -56,6 +65,7 @@ namespace LLMDesktopAssistant.Desktop.Execution
 				psi.Environment.Add(envVar);
 
 			var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start process.");
+			var standardInput = redirectStdIn ? new ProcessStandardInput(process.StandardInput) : null;
 
 			var tcs = new TaskCompletionSource<int>();
 			var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -76,6 +86,7 @@ namespace LLMDesktopAssistant.Desktop.Execution
 				IsRunning = true,
 
 				PlainOutput = output,
+				StandardInput = standardInput,
 				TerminalSession = null
 			};
 
@@ -109,10 +120,12 @@ namespace LLMDesktopAssistant.Desktop.Execution
 
 					cancellationToken.ThrowIfCancellationRequested();
 
-					if (stdinAvailable)
+					if (stdinAvailable && standardInput is not null)
 					{
-						await process.StandardInput.WriteLineAsync(parameters.StdIn);
-						process.StandardInput.Close();
+						// Write the payload verbatim: the caller owns its line endings, and a payload is the
+						// whole input, so the pipe is closed right after it.
+						standardInput.WriteText(parameters.StdIn!);
+						standardInput.Close();
 					}
 
 					var stdoutTask = ProcessOutputAsync(process.StandardOutput, output.StdOut, cancellationToken);
@@ -139,6 +152,7 @@ namespace LLMDesktopAssistant.Desktop.Execution
 				{
 					_dispatcher.OnProcessEnd(descriptor);
 					descriptor.IsRunning = false;
+					standardInput?.Dispose();
 					process.Dispose();
 				}
 			}, CancellationToken.None);
@@ -152,6 +166,10 @@ namespace LLMDesktopAssistant.Desktop.Execution
 			{
 				ConvertEol = !RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
 			});
+
+			// The size must be set before the spawn: PtyOptions copies it from the emulation.
+			if (parameters.Columns is { } columns && parameters.Rows is { } rows)
+				terminal.Resize(columns, rows);
 
 			var ptyOptions = new PtyOptions
 			{
@@ -213,6 +231,7 @@ namespace LLMDesktopAssistant.Desktop.Execution
 				IsRunning = true,
 
 				PlainOutput = null,
+				StandardInput = null,
 				TerminalSession = session
 			};
 
@@ -221,6 +240,7 @@ namespace LLMDesktopAssistant.Desktop.Execution
 			Task.Run(async () =>
 			{
 				var exitHandled = 0;
+				var lastOutputTicks = Environment.TickCount64;
 				void Complete(int exitCode)
 				{
 					if (Interlocked.Exchange(ref exitHandled, 1) != 0)
@@ -232,17 +252,68 @@ namespace LLMDesktopAssistant.Desktop.Execution
 				}
 				async void OnPtyExited(object? sender, PtyExitedEventArgs e)
 				{
-					// Wait a bit to ensure that all output has been readed.
-					// This is because pty.ProcessExited is fired BEFORE all output has been readed.
-					await Task.Delay(500);
-					Complete(e.ExitCode);
+					try
+					{
+						// ProcessExited fires BEFORE the last bytes are read, so the exit is reported once the reader
+						// has been quiet for a moment. A fixed sleep here used to cost every wait() half a second.
+						const int quietMs = 150;
+						const int ceilingMs = 2000;
+
+						var started = Environment.TickCount64;
+						while (Environment.TickCount64 - Volatile.Read(ref lastOutputTicks) < quietMs
+							&& Environment.TickCount64 - started < ceilingMs)
+						{
+							await Task.Delay(25);
+						}
+
+						// A kill requested while the process was dying is a cancellation, not whatever exit code the
+						// dying process emitted - otherwise the same kill reports "cancelled" or "failed" by race.
+						if (cts.IsCancellationRequested)
+						{
+							try
+							{
+								tcs.TrySetCanceled(cts.Token);
+							}
+							catch (ObjectDisposedException)
+							{
+								tcs.TrySetCanceled();
+							}
+							descriptor.Status = ProcessStatus.Cancelled;
+							return;
+						}
+
+						Complete(e.ExitCode);
+					}
+					catch (Exception ex)
+					{
+						Log.Error(ex, "Failed to handle pty exit: {Error}", DebugHelper.IsDebug ? ex.ToString() : ex.Message);
+					}
+				}
+
+				// Writes a chunk into the emulation and keeps the viewport on the end - but only when it was
+				// already there. A user who scrolled up to read earlier output must not be yanked back down by
+				// new output, otherwise the scrollback is unusable while the process keeps writing.
+				void WriteToTerminal(string text)
+				{
+					var terminalBuffer = terminal.Buffer;
+
+					// The end of the scrollback is the buffer's scroll base, not Length - Rows: a buffer that
+					// was grown and shrunk again keeps lines past the screen, and comparing against them would
+					// stop the auto-follow for good.
+					var wasFollowingEnd = terminalBuffer.ViewportY >= terminalBuffer.YBase;
+
+					terminal.Write(text);
+
+					// A full-screen app (alternate buffer) drives its own viewport.
+					if (wasFollowingEnd && terminal.ActiveBuffer != XTerm.Common.BufferType.Alternate)
+						terminalBuffer.ScrollToBottom();
 				}
 
 				try
 				{
 					pty.ProcessExited += OnPtyExited;
 
-					// The process might have exited before the event subscription — check for it.
+					// The process might have exited before the event subscription - check for it.
 					if (pty.WaitForExit(0))
 						Complete(pty.ExitCode);
 
@@ -282,8 +353,9 @@ namespace LLMDesktopAssistant.Desktop.Execution
 							var trailingChars = decoder.GetChars(buffer, 0, 0, chars, 0, flush: true);
 							if (trailingChars > 0)
 							{
-								terminal.Write(new string(chars, 0, trailingChars));
+								WriteToTerminal(new string(chars, 0, trailingChars));
 								session.RaiseOutputUpdated();
+								Interlocked.Exchange(ref lastOutputTicks, Environment.TickCount64);
 							}
 							break;
 						}
@@ -292,16 +364,12 @@ namespace LLMDesktopAssistant.Desktop.Execution
 						if (charCount == 0)
 							continue;
 
-						terminal.Write(new string(chars, 0, charCount));
+						WriteToTerminal(new string(chars, 0, charCount));
 
-						// Keep the viewport pinned to the bottom unless a full-screen app
-						// (alternate buffer) is controlling the cursor itself.
-						if (terminal.ActiveBuffer != XTerm.Common.BufferType.Alternate)
-							terminal.Buffer.ScrollToBottom();
-
-						// Notify views so they can repaint — XTerm.Terminal.BufferChanged
+						// Notify views so they can repaint - XTerm.Terminal.BufferChanged
 						// only fires on buffer switches, not on writes.
 						session.RaiseOutputUpdated();
+						Interlocked.Exchange(ref lastOutputTicks, Environment.TickCount64);
 					}
 
 					if (cts.IsCancellationRequested)

@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -15,8 +15,14 @@
 							Margin="40,8"
 							Opacity="{Binding ContentOpacity}">
 
+		<StackPanel.Transitions>
+			<Transitions>
+				<DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="SineEaseInOut"/>
+			</Transitions>
+		</StackPanel.Transitions>
+
 		<StackPanel Orientation="Horizontal"
-								HorizontalAlignment="Right"
+								HorizontalAlignment="{Binding Alignment}"
 								IsVisible="{Binding ShowAvatar}">
 
 			<TextBlock Text="{Binding SenderName}"
@@ -39,45 +45,48 @@
 
 		</StackPanel>
 
-		<Border HorizontalAlignment="Right"
-						VerticalAlignment="Top"
-						Padding="12,8"
-						Background="{DynamicResource MessageBackground}"
-						CornerRadius="16 16 4 16"
-						MaxWidth="500">
+		<Border Classes="MessageBubble">
 
 			<ctrl:MarkdownControl MarkdownText="{Binding Text}"
-														UsePlaintext="{Binding !RenderMarkdown}"/>
+														UsePlaintext="{Binding !RenderMarkdown}"
+														ImageBasePath="{Binding WorkingDirectorySnapshot}"
+														SelectionProcessorsProvider="{Binding SelectionProcessorsProvider}"
+														CodeBlockPreviewProviders="{Binding CodeBlockPreviewProviders}"
+														CodeBlockActionProviders="{Binding CodeBlockActionProviders}"
+														Owner="{Binding UserMessage}"/>
 
 		</Border>
 
-		<Label Content="{loc:Loc {Binding Error}}"
-					 HorizontalAlignment="Right"
-					 Foreground="Red"
-					 IsVisible="{Binding Error, Converter={StaticResource NotnullToBooleanConverter}}"/>
+		<ContentControl Content="{Binding ToolCalls}"
+										IsVisible="{Binding ToolCalls.IsVisible}"
+										Margin="0,4,0,0"/>
+		<ContentControl Content="{Binding AdditionalData}" Margin="0,2"/>
+		
+		<TextBlock Text="{loc:Loc {Binding Error}}"
+							 HorizontalAlignment="{Binding Alignment}"
+							 Foreground="Red"
+							 IsVisible="{Binding Error, Converter={StaticResource NotnullToBooleanConverter}}"/>
 
-		<ContentControl Content="{Binding ToolCalls}" HorizontalAlignment="Right"/>
-		<ContentControl Content="{Binding AdditionalData}" HorizontalAlignment="Right" Margin="0,2"/>
-
-		<StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+		<StackPanel Orientation="Horizontal"
+								HorizontalAlignment="{Binding Alignment}"
 								Spacing="4">
 
 			<Button Command="{Binding ResendCommand}"
-							Classes="IconButton"
+							Classes="icon"
 							ToolTip.Tip="{loc:Loc message.resend}">
 
 				<ico:VisualIcon Kind="ArrowUDownLeft"/>
 			</Button>
 
 			<Button Command="{Binding EditCommand}"
-							Classes="IconButton"
+							Classes="icon"
 							ToolTip.Tip="{loc:Loc message.edit}">
 
 				<ico:VisualIcon Kind="Edit"/>
 			</Button>
 
 			<Button Command="{Binding DeleteCommand}"
-							Classes="IconButton"
+							Classes="icon"
 							ToolTip.Tip="{loc:Loc message.delete}">
 
 				<ico:VisualIcon Kind="Delete"/>
@@ -88,7 +97,7 @@
 									Spacing="0">
 
 				<Button Command="{Binding SwitchBranchCommand}"
-								Classes="IconButton"
+								Classes="icon"
 								CommandParameter="{Binding PreviousBranchIndex}"
 								CornerRadius="8,0,0,8"
 								ToolTip.Tip="{loc:Loc message.previous_branch}">
@@ -100,7 +109,7 @@
 									SelectedItem="{Binding SelectedBranchIndex}"/>
 
 				<Button Command="{Binding SwitchBranchCommand}"
-								Classes="IconButton"
+								Classes="icon"
 								CommandParameter="{Binding NextBranchIndex}"
 								CornerRadius="0,8,8,0"
 								ToolTip.Tip="{loc:Loc message.next_branch}">
@@ -109,16 +118,16 @@
 
 			</StackPanel>
 
-			<ToggleButton Classes="IconButton"
-							IsChecked="{Binding IsDisabledForAgents, Mode=TwoWay}"
+			<ToggleButton Classes="icon"
+							IsChecked="{Binding Message.IsDisabledForAgents, Mode=TwoWay}"
 							ToolTip.Tip="{loc:Loc message.disable_for_agents}">
 				<Panel>
-					<ico:VisualIcon Kind="Eye" IsVisible="{Binding !IsDisabledForAgents}"/>
-					<ico:VisualIcon Kind="EyeOff" IsVisible="{Binding IsDisabledForAgents}"/>
+					<ico:VisualIcon Kind="Eye" IsVisible="{Binding !Message.IsDisabledForAgents}"/>
+					<ico:VisualIcon Kind="EyeOff" IsVisible="{Binding Message.IsDisabledForAgents}"/>
 				</Panel>
 			</ToggleButton>
 
-			<ToggleButton Classes="IconButton"
+			<ToggleButton Classes="icon"
 							IsChecked="{Binding RenderMarkdown, Mode=TwoWay}"
 							ToolTip.Tip="{loc:Loc message.render_markdown}">
 				<ico:VisualIcon Kind="LanguageMarkdown"/>
@@ -142,7 +151,7 @@
 															IsVisible="{Binding ViewModel, Converter={StaticResource NotnullToBooleanConverter}}"/>
 
 							<Button Command="{Binding Command}"
-											Classes="IconButton"
+											Classes="icon"
 											IsVisible="{Binding ViewModel, Converter={StaticResource NotnullToBooleanConverterInverted}}"
 											ToolTip.Tip="{loc:Loc {Binding Tooltip}}">
 								<ico:VisualIcon Kind="{Binding Icon}"/>

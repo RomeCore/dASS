@@ -9,9 +9,10 @@ namespace LLMDesktopAssistant.Addons
 		None = 0,
 
 		/// <summary>
-		/// All kinds of addons, including packs, skills, sub-agents, tools, memory blocks, prompt contexts, slash commands, templates, and Lua scripts.
+		/// All kinds of addons, including packs, skills, sub-agents, tools, memory blocks, prompt contexts, slash commands,
+		/// hooks, templates, and Lua scripts.
 		/// </summary>
-		All = Pack | Skill | SubAgent | Tool | MemoryBlock | PromptContext | SlashCommand | Template | LuaScript,
+		All = Pack | Skill | SubAgent | Tool | MemoryBlock | PromptContext | SlashCommand | Hook | Template | LuaScript,
 
 		/// <summary>
 		/// The addon pack itself, used in the invalidation methods to invalidate packs along with other addon types.
@@ -59,14 +60,23 @@ namespace LLMDesktopAssistant.Addons
 		SlashCommand = 1 << 6,
 
 		/// <summary>
+		/// The script that executes on specific events (especially chat- and tool-related), such as
+		/// before and after the agent message generation, before and after tool pipeline steps execution, and so on.
+		/// Most hook types can affect the execution flow (e.g. cancel a tool based on args, modify tool inputs,
+		/// change the next agent to execute, etc.). Every hook has a type name (hook_type, e.g., tool.before-confirmation)
+		/// and an optional target (hook_target, a tool name for example, e.g. fs-edit, web-search).
+		/// </summary>
+		Hook = 1 << 7,
+
+		/// <summary>
 		/// The template (usually LLT) that defines other addons, like skills and sub-agents, also provides the way to
 		/// define prompt parts, like system prompts, personas, and components.
 		/// </summary>
-		Template = 1 << 7,
+		Template = 1 << 8,
 
 		/// <summary>
 		/// The Lua script that can be used to define own Lua namespaces and functions, and register hooks.
 		/// </summary>
-		LuaScript = 1 << 8
+		LuaScript = 1 << 9
 	}
 }

@@ -13,7 +13,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string? Namespace => "dass.command";
 
 		public override string? Manuals => """
-			--- dass.command — the running slash command
+			--- dass.command - the running slash command
 
 			Available only inside a script executed as a slash command.
 
@@ -26,8 +26,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			EXAMPLES:
 
 			  local msg = dass.command.context.get_message()
-			  if msg then msg:append_part("done", "Check", "#88ff88") end
+			  if msg then msg:append_part{ title = "done", icon = "Check", color = "#88ff88"} end
 			""";
+
+		private readonly LuaDataAttachmentDispatcher _dispatcher;
+
+		public LuaApiCommand(LuaDataAttachmentDispatcher dispatcher)
+		{
+			_dispatcher = dispatcher;
+		}
 
 		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
@@ -48,7 +55,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (branched is null)
 				return new LuaTuple(LuaNil.Instance);
 
-			return new LuaTuple(LuaChatMessage.Wrap(branched));
+			return new LuaTuple(LuaChatMessage.Wrap(branched, _dispatcher));
 		}
 	}
 }

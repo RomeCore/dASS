@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -60,13 +60,20 @@
 										<TextBlock Text="{loc:Loc {Binding Description}}"/>
 									</StackPanel>
 								</ToolTip.Tip>
-								<ico:VisualIcon Kind="{Binding Icon}"
-								                  Foreground="{Binding Color}"
-								                  Width="12" Height="12"/>
+								<settings:ToolBehaviourIcon Flag="{Binding}"/>
 							</Panel>
 						</DataTemplate>
 					</ItemsControl.ItemTemplate>
 				</ItemsControl>
+
+				<!-- Cancel this call alone; shown while it runs or waits for the user. -->
+				<Button Classes="icon mini"
+								Command="{Binding CancelCommand}"
+								IsVisible="{Binding CanCancel}"
+								VerticalAlignment="Center"
+								ToolTip.Tip="{loc:Loc tool.call.action.cancel}">
+					<ico:VisualIcon Kind="Cancel" Foreground="Red"/>
+				</Button>
 
 			</WrapPanel>
 
@@ -74,7 +81,7 @@
 			<DockPanel HorizontalSpacing="2"
 								 IsVisible="{Binding Arguments, Converter={StaticResource StringNonEmptyToBooleanConverter}}">
 			
-				<Button Classes="MiniIconButton"
+				<Button Classes="icon mini"
 								DockPanel.Dock="Left">
 
 					<ico:VisualIcon Kind="CodeBraces"/>
@@ -101,7 +108,7 @@
 			<DockPanel HorizontalSpacing="2"
 								 IsVisible="{Binding HasResult}">
 			
-				<Button Classes="MiniIconButton"
+				<Button Classes="icon mini"
 								DockPanel.Dock="Left">
 
 					<ico:VisualIcon Kind="CommentTextOutline"/>

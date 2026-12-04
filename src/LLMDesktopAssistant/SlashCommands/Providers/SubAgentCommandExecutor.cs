@@ -14,7 +14,7 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 {
 	/// <summary>
 	/// Runs <c>/agent:&lt;name&gt; [input]</c>: launches the named predefined sub-agent exactly like the
-	/// <c>agent-callsub</c> tool — fresh launch parameters, the chat-level sub-agent tool policy, the task attached to
+	/// <c>agent-callsub</c> tool - fresh launch parameters, the chat-level sub-agent tool policy, the task attached to
 	/// the command's message.
 	/// </summary>
 	/// <remarks>
@@ -25,8 +25,7 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 		SubAgentInfo subAgent,
 		ISubAgentTaskParamsResolver paramsResolver,
 		IAgentTaskExecutor agentTaskExecutor,
-		IChatSettingsService chatSettings,
-		IToolsetCacheService toolsetCache) : ISlashCommandExecutor
+		IChatSettingsService chatSettings) : ISlashCommandExecutor
 	{
 		public const string WaitArgumentKey = "wait";
 
@@ -59,6 +58,8 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 			var sourceParameters = new AgentTaskLaunchParameters
 			{
 				TaskName = subAgent.Name,
+				Source = AgentTaskLaunchSource.Manual,
+				SourceId = "command",
 				TriggeredChat = ctx.Chat,
 				TriggeredMessage = ctx.Message,
 				InitialMessages = []
@@ -67,9 +68,6 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 			AgentTaskLaunchParameters parameters;
 			try
 			{
-				// Invalidate the toolset cache - params resolver will use it.
-				toolsetCache.Invalidate(agent: null);
-
 				parameters = paramsResolver.Resolve(sourceParameters, descriptor,
 					[new AgentUserMessage { Content = ctx.Arguments.RestPositionalArguments }],
 					out var errors, chatSettings.Settings.SubAgents.GetEffectivePolicy());

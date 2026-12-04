@@ -18,13 +18,35 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		/// </summary>
 		public ChatViewModel ChatViewModel { get; }
 
-		public MessageSequenceViewModel(ChatViewModel chatVM)
+		/// <summary>
+		/// The user input view model instance associated with this message sequence.
+		/// </summary>
+		public UserInputViewModel UserInputViewModel { get; }
+
+		/// <summary>
+		/// Raised when a message should be scrolled into view - the edit chip asks for it.
+		/// </summary>
+		public event Action<MessageViewModelBase>? BringIntoViewRequested;
+
+		/// <summary>
+		/// Asks the view to scroll the given message into view. Does nothing when the message is not in the sequence.
+		/// </summary>
+		/// <param name="message">The message to reveal.</param>
+		public void BringIntoView(BranchedMessage message)
 		{
-			MessageViewModels = new RangeObservableCollection<MessageViewModelBase>();
+			if (MessageViewModels.FirstOrDefault(vm => vm.Message == message.Message) is { } vm)
+				BringIntoViewRequested?.Invoke(vm);
+		}
+
+		public MessageSequenceViewModel(ChatViewModel chatVM, UserInputViewModel userInputVM)
+		{
+			MessageViewModels = [];
 			ChatViewModel = chatVM;
+			UserInputViewModel = userInputVM;
 
 			MessageViewModels.AddRange(chatVM.Chat.Messages.Select(CreateMessageViewModel));
-			chatVM.Chat.Messages.CollectionChanged += OnMessagesCollectionChanged;
+			ChatViewModel.Chat.Messages.CollectionChanged += OnMessagesCollectionChanged;
+			UserInputViewModel.PropertyChanged += UserInputPropertyChanged;
 		}
 
 		private void OnMessagesCollectionChanged(object? s, NotifyCollectionChangedEventArgs e)
@@ -72,8 +94,20 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 
 						break;
 				}
-				;
 			});
+		}
+
+		private void UserInputPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName == nameof(UserInputViewModel.EditingMessage))
+			{
+				if (UserInputViewModel.EditingMessage is not null)
+					foreach (var message in MessageViewModels)
+						message.IsOtherBeingEdited = message.Message != UserInputViewModel.EditingMessage.Message;
+				else
+					foreach (var message in MessageViewModels)
+						message.IsOtherBeingEdited = false;
+			}
 		}
 
 		private MessageViewModelBase CreateMessageViewModel(BranchedMessage branchedMessage)
@@ -81,17 +115,17 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			var message = branchedMessage.Message;
 
 			if (message is UserMessage)
-			{
-				return new UserMessageViewModel(branchedMessage, ChatViewModel);
-			}
+				return new UserMessageViewModel(branchedMessage, ChatViewModel)
+				{
+					IsOtherBeingEdited = UserInputViewModel.EditingMessage != null
+				};
 			else if (message is AssistantMessage)
-			{
-				return new AssistantMessageViewModel(branchedMessage, ChatViewModel);
-			}
+				return new AssistantMessageViewModel(branchedMessage, ChatViewModel)
+				{
+					IsOtherBeingEdited = UserInputViewModel.EditingMessage != null
+				};
 			else
-			{
 				throw new InvalidOperationException("Unsupported message type.");
-			}
 		}
 
 		private void OnMessageViewModelRemoved(MessageViewModelBase viewModel)
@@ -108,6 +142,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 				foreach (var viewModel in MessageViewModels)
 					viewModel.Dispose();
 				ChatViewModel.Chat.Messages.CollectionChanged -= OnMessagesCollectionChanged;
+				UserInputViewModel.PropertyChanged -= UserInputPropertyChanged;
 				MessageViewModels.Clear();
 			}
 		}

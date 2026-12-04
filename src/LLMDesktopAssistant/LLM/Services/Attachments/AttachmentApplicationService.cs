@@ -2,6 +2,7 @@ using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils;
+using LLMDesktopAssistant.Utils.Attachments;
 using LLMDesktopAssistant.Utils.Files;
 using RCLargeLanguageModels.Messages.Attachments;
 
@@ -147,7 +148,7 @@ namespace LLMDesktopAssistant.LLM.Services.Attachments
 			{
 				try
 				{
-					nativeAttachment = new SerializableImageAttachment(destPath);
+					nativeAttachment = SerializableImageAttachment.FromFile(destPath);
 				}
 				catch
 				{

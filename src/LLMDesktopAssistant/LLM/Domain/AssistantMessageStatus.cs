@@ -16,6 +16,11 @@
 		Streaming,
 
 		/// <summary>
+		/// Chat has been closed when message has been streaming/executing.
+		/// </summary>
+		Interrupted,
+
+		/// <summary>
 		/// The message has been successfully processed.
 		/// </summary>
 		Success,
@@ -29,18 +34,5 @@
 		/// The message was cancelled by the user.
 		/// </summary>
 		Cancelled
-	}
-
-	public static class AssistantMessageStatusExtensions
-	{
-		/// <summary>
-		/// Determines if the given message status is a terminal state, meaning it is finished.
-		/// </summary>
-		/// <param name="status">The message status to check.</param>
-		/// <returns>True if the status is terminal, otherwise false.</returns>
-		public static bool IsTerminal(this AssistantMessageStatus status)
-		{
-			return status == AssistantMessageStatus.Success || status == AssistantMessageStatus.Error || status == AssistantMessageStatus.Cancelled;
-		}
 	}
 }

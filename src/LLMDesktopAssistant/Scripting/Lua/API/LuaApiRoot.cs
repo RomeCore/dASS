@@ -11,13 +11,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiRoot : LuaApiBase
 	{
-		private readonly IWorkingDirectoryAccessService _fileAccess;
-		private static readonly string _version = App.Version.ToString();
-
 		public override string? Namespace => "dass";
 
 		public override string? Manuals => $"""
-			--- dass — application-level utilities
+			--- dass - application-level utilities
 
 			Provides version info, help system, and working directory.
 
@@ -25,7 +22,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			--- dass.version()
 			  Returns the application version string.
-			  Returns: string — e.g. "1.0.0"
+			  Returns: string - e.g. "1.0.0"
 
 			--- dass.help()
 			  Prints the manuals for all available Lua API namespaces.
@@ -33,13 +30,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			--- dass.working_dir()
 			  Returns the current chat's working directory (absolute path).
-			  Returns: string — e.g. "{Directories.DefaultWorkingDirectory}"
+			  Returns: string - e.g. "{Directories.DefaultWorkingDirectory}"
 
 			EXAMPLES:
 
 			  print(dass.version())        -- "1.0.0"
 			  dass.help()                  -- prints all available APIs
 			""";
+
+		private readonly IWorkingDirectoryAccessService _fileAccess;
+		private static readonly string _version = App.Version.ToString();
 
 		public LuaApiRoot(IWorkingDirectoryAccessService fileAccess)
 		{

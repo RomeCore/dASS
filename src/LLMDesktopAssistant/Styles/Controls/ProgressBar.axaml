@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+										xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<!--
+		Indeterminate is the real marquee, not a pulse: ProgressBar publishes TemplateSettings
+		(ContainerWidth, ContainerAnimationStartPosition, ...) precisely so a theme can move two bars
+		across the track without knowing the track width.
+	-->
+
+	<ControlTheme x:Key="{x:Type ProgressBar}" TargetType="ProgressBar">
+		<Setter Property="MinHeight" Value="6" />
+		<Setter Property="Background" Value="{DynamicResource ControlTrack}" />
+		<Setter Property="Foreground" Value="{DynamicResource PrimaryBase}" />
+		<Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Background="{TemplateBinding Background}"
+								CornerRadius="{TemplateBinding CornerRadius}"
+								ClipToBounds="True"
+								Height="6">
+					<Panel>
+						<Panel Name="DeterminateRoot" Opacity="1">
+							<Panel.Transitions>
+								<Transitions>
+									<DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+								</Transitions>
+							</Panel.Transitions>
+							<Border Name="PART_Indicator"
+											Background="{TemplateBinding Foreground}"
+											CornerRadius="{TemplateBinding CornerRadius}"
+											HorizontalAlignment="Left"
+											VerticalAlignment="Stretch" />
+						</Panel>
+						<Panel Name="IndeterminateRoot" Opacity="0">
+							<Panel.Transitions>
+								<Transitions>
+									<DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+								</Transitions>
+							</Panel.Transitions>
+							<Border Name="IndeterminateProgressBarIndicator"
+											Background="{TemplateBinding Foreground}"
+											CornerRadius="{TemplateBinding CornerRadius}" />
+							<Border Name="IndeterminateProgressBarIndicator2"
+											Background="{TemplateBinding Foreground}"
+											CornerRadius="{TemplateBinding CornerRadius}" />
+						</Panel>
+					</Panel>
+				</Border>
+			</ControlTemplate>
+		</Setter>
+
+		<Style Selector="^:horizontal /template/ Border#PART_Indicator">
+			<Setter Property="HorizontalAlignment" Value="Left" />
+			<Setter Property="VerticalAlignment" Value="Stretch" />
+		</Style>
+		<Style Selector="^:vertical /template/ Border#PART_Indicator">
+			<Setter Property="HorizontalAlignment" Value="Stretch" />
+			<Setter Property="VerticalAlignment" Value="Bottom" />
+		</Style>
+
+		<Style Selector="^:indeterminate /template/ Panel#DeterminateRoot">
+			<Setter Property="Opacity" Value="0" />
+		</Style>
+		<Style Selector="^:indeterminate /template/ Panel#IndeterminateRoot">
+			<Setter Property="Opacity" Value="1" />
+		</Style>
+
+		<!-- The width of each marquee bar is the control's own calculation, never a guess. -->
+		<Style Selector="^:horizontal /template/ Border#IndeterminateProgressBarIndicator">
+			<Setter Property="Width" Value="{Binding $parent[ProgressBar].TemplateSettings.ContainerWidth}" />
+		</Style>
+		<Style Selector="^:horizontal /template/ Border#IndeterminateProgressBarIndicator2">
+			<Setter Property="Width" Value="{Binding $parent[ProgressBar].TemplateSettings.Container2Width}" />
+		</Style>
+
+		<Style Selector="^:horizontal:indeterminate /template/ Border#IndeterminateProgressBarIndicator">
+			<Style.Animations>
+				<Animation IterationCount="Infinite" Duration="0:0:2">
+					<KeyFrame KeySpline="0.4,0,0.6,1" KeyTime="0:0:0">
+						<Setter Property="TranslateTransform.X" Value="{Binding $parent[ProgressBar].TemplateSettings.ContainerAnimationStartPosition}" />
+					</KeyFrame>
+					<KeyFrame KeySpline="0.4,0,0.6,1" KeyTime="0:0:1.5">
+						<Setter Property="TranslateTransform.X" Value="{Binding $parent[ProgressBar].TemplateSettings.ContainerAnimationEndPosition}" />
+					</KeyFrame>
+					<KeyFrame KeySpline="0.4,0,0.6,1" KeyTime="0:0:2">
+						<Setter Property="TranslateTransform.X" Value="{Binding $parent[ProgressBar].TemplateSettings.ContainerAnimationEndPosition}" />
+					</KeyFrame>
+				</Animation>
+			</Style.Animations>
+		</Style>
+
+		<Style Selector="^:horizontal:indeterminate /template/ Border#IndeterminateProgressBarIndicator2">
+			<Style.Animations>
+				<Animation IterationCount="Infinite" Duration="0:0:2">
+					<KeyFrame KeySpline="0.4,0,0.6,1" KeyTime="0:0:0">
+						<Setter Property="TranslateTransform.X" Value="{Binding $parent[ProgressBar].TemplateSettings.Container2AnimationStartPosition}" />
+					</KeyFrame>
+					<KeyFrame KeySpline="0.4,0,0.6,1" KeyTime="0:0:0.75">
+						<Setter Property="TranslateTransform.X" Value="{Binding $parent[ProgressBar].TemplateSettings.Container2AnimationStartPosition}" />
+					</KeyFrame>
+					<KeyFrame KeySpline="0.4,0,0.6,1" KeyTime="0:0:2">
+						<Setter Property="TranslateTransform.X" Value="{Binding $parent[ProgressBar].TemplateSettings.Container2AnimationEndPosition}" />
+					</KeyFrame>
+				</Animation>
+			</Style.Animations>
+		</Style>
+	</ControlTheme>
+
+</ResourceDictionary>

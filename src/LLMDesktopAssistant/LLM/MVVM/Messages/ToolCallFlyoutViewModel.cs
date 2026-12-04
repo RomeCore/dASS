@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.Input;
+using LLMDesktopAssistant.Controls.Markdown.Selection;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils;
@@ -28,22 +29,25 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			set => SetProperty(ref _arguments, value);
 		}
 
-		private string? _result = string.Empty;
-		public string? Result
-		{
-			get => _result;
-			set => SetProperty(ref _result, value);
-		}
+		/// <summary>
+		/// Gets the result of the call, or <see langword="null"/>.
+		/// </summary>
+		public string? Result => _toolCall.ResultContent;
 
-		private bool _useMarkdown = false;
-		public bool UseMarkdown
-		{
-			get => _useMarkdown;
-			set => SetProperty(ref _useMarkdown, value);
-		}
+		/// <summary>
+		/// Gets whether the result is markdown.
+		/// </summary>
+		public bool UseMarkdown => _toolCall.UseMarkdown;
 
-		public ICommand CopyArgumentsCommand { get; }
-		public ICommand CopyResultCommand { get; }
+		/// <summary>
+		/// Gets the card's copy command: the flyout and the card menu copy the same thing.
+		/// </summary>
+		public ICommand CopyArgumentsCommand => Parent.CopyArgumentsCommand;
+
+		/// <summary>
+		/// Gets the card's copy command: the flyout and the card menu copy the same thing.
+		/// </summary>
+		public ICommand CopyResultCommand => Parent.CopyResultCommand;
 
 		public ToolCallFlyoutViewModel(ToolCallViewModel parent)
 		{
@@ -54,32 +58,32 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			ToolCallId = parent.ToolCallId;
 
 			Arguments = FormatArguments(_toolCall.Arguments);
-			Result = _toolCall.ResultContent;
-			UseMarkdown = _toolCall.UseMarkdown;
 
-			CopyArgumentsCommand = new RelayCommand(CopyArguments);
-			CopyResultCommand = new RelayCommand(CopyResult);
+			_toolCall.PropertyChanged += OnToolCallPropertyChanged;
+		}
 
-			if (!_toolCall.IsCompleted)
+		void OnToolCallPropertyChanged(object? s, PropertyChangedEventArgs e)
+		{
+			InvokeUI(() =>
 			{
-				void OnToolCallPropertyChanged(object? s, PropertyChangedEventArgs e)
-				{
-					InvokeUI(() =>
-					{
-						switch (e.PropertyName)
-						{
-							case nameof(ToolCall.Arguments): Arguments = FormatArguments(_toolCall.Arguments); break;
-							case nameof(ToolCall.ResultContent): Result = _toolCall.ResultContent; break;
-							case nameof(ToolCall.UseMarkdown): UseMarkdown = _toolCall.UseMarkdown; break;
-						}
-					});
-				}
+				// Formatting parses the arguments, so it runs only when they changed; the other two are plain
+				// projections and follow every change of the call.
+				if (e.PropertyName is nameof(ToolCall.Arguments))
+					Arguments = FormatArguments(_toolCall.Arguments);
 
-				_toolCall.PropertyChanged += OnToolCallPropertyChanged;
-				_toolCall.CompletionToken.OnCompleted(() =>
-				{
-					_toolCall.PropertyChanged -= OnToolCallPropertyChanged;
-				});
+				RaisePropertyChanged(nameof(Arguments));
+				RaisePropertyChanged(nameof(Result));
+				RaisePropertyChanged(nameof(UseMarkdown));
+			});
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			base.Dispose(disposing);
+
+			if (disposing)
+			{
+				_toolCall.PropertyChanged -= OnToolCallPropertyChanged;
 			}
 		}
 
@@ -93,18 +97,6 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			{
 				return "```json\n" + raw + "\n```";
 			}
-		}
-
-		private void CopyArguments()
-		{
-			if (!string.IsNullOrEmpty(_toolCall.Arguments))
-				App.MainTopLevel.Clipboard?.SetTextAsync(_toolCall.Arguments);
-		}
-
-		private void CopyResult()
-		{
-			if (!string.IsNullOrEmpty(Result))
-				App.MainTopLevel.Clipboard?.SetTextAsync(Result);
 		}
 	}
 }

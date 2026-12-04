@@ -2,10 +2,12 @@ using System.Collections.Immutable;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Parsers;
 using LLMDesktopAssistant.Addons.Parsers.Frontmatter;
+using LLMDesktopAssistant.Scripting;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.SlashCommands.Arguments;
 using LLMDesktopAssistant.SlashCommands.Scripting;
 using LLMDesktopAssistant.StructuredValues.Const;
+using LLMDesktopAssistant.StructuredValues.Parameterization;
 
 namespace LLMDesktopAssistant.SlashCommands.Loading
 {
@@ -19,53 +21,29 @@ namespace LLMDesktopAssistant.SlashCommands.Loading
 	/// <c>generate</c> and <c>argument-schema</c>.
 	/// </remarks>
 	[Service(typeof(IAddonFileParser<SlashCommandInfo>))]
-	public class SlashCommandParser : FrontmatterBasedAddonParser<SlashCommandInfo>
+	public class SlashCommandParser : FrontmatterBasedAddonParser<SlashCommandInfo, SlashCommandChange, IScriptableSlashCommandEngine>
 	{
-		private static readonly StringComparer _extensionComparer =
-			OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-
-		private readonly Dictionary<string, IScriptableSlashCommandEngine> _enginesByExtension;
-
 		/// <summary>Initializes a new instance of the <see cref="SlashCommandParser"/> class.</summary>
 		/// <param name="engines">The scripting engines that provide frontmatter syntax and executors.</param>
-		public SlashCommandParser(IEnumerable<IScriptableSlashCommandEngine> engines)
+		public SlashCommandParser(IParameterSchemaParserManager paramsSchemaParser, IEnumerable<IScriptableSlashCommandEngine> engines)
+			: base(paramsSchemaParser, engines)
 		{
-			_enginesByExtension = engines
-				.SelectMany(engine => engine.Descriptor.Extensions.Select(ext => (Extension: ext, Engine: engine)))
-				.ToDictionary(x => x.Extension, x => x.Engine, _extensionComparer);
-		}
-
-		private IScriptableSlashCommandEngine GetEngine(string path)
-		{
-			var extension = Path.GetExtension(path);
-			if (_enginesByExtension.TryGetValue(extension, out var engine))
-				return engine;
-
-			throw new NotSupportedException(
-				$"No scriptable slash-command engine is registered for the '{extension}' extension (file: '{path}'). " +
-				$"Supported extensions: {string.Join(", ", _enginesByExtension.Keys)}.");
 		}
 
 		/// <inheritdoc/>
-		protected override AddonParserDescriptor GetDescriptorFor(string content, AddonPathInfo fileInfo)
-		{
-			var descriptor = GetEngine(fileInfo.Path).Descriptor;
-
-			return new AddonParserDescriptor
-			{
-				FrontmatterStart = descriptor.FrontmatterStart,
-				FrontmatterEnd = descriptor.FrontmatterEnd,
-				// A command is useless without its body and metadata.
-				RequiresFrontmatter = true,
-				// The body is code, not markdown.
-				UseMarkdownFallback = false
-			};
-		}
+		protected override ScriptFeaturePolicy Features =>
+			ScriptFeaturePolicy.PlainOutput | ScriptFeaturePolicy.JsonOutput | ScriptFeaturePolicy.Terminal;
 
 		/// <inheritdoc/>
 		protected override void Populate(SlashCommandInfo addon, AddonFrontmatterDocument frontmatter, ref AddonDiagnostic? diagnostic)
 		{
-			var engine = GetEngine(addon.Path ?? throw new InvalidOperationException("The command path is not set."));
+			base.Populate(addon, frontmatter, ref diagnostic);
+
+			// A command whose extension no engine owns was already reported as fatal by the base.
+			if (addon.ScriptLanguage is null)
+				return;
+
+			var engine = Resolve(addon).Engine;
 
 			// Namespaces are custom qualifiers; the only one filled in for the author is the source pack.
 			if (!frontmatter.TryRequest("namespaces", ref diagnostic, out ImmutableList<string> namespaces))

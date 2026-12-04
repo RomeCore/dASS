@@ -61,8 +61,8 @@ agent.read_permissions: Read permissions
 agent.read_permissions.hint: Controls what types of messages and content this agent can read in the chat.
 agent.remove: Remove agent
 agent.skills.injection_mode: Injection
-agent.skills.skill_list: Skill Overrides
-agent.skills.skill_list.hint: Override skill settings for this agent. Disabled skills are excluded from the prompt. Toggle injection mode to include full skill body in the system prompt.
+agent.skills.settings: Skills settings
+agent.skills.settings.hint: Override skill settings for this agent. Disabled skills are excluded from the prompt. Toggle injection mode to include full skill body in the system prompt.
 agent.tools.behaviour_policy: Behaviour policy
 agents: Agents
 api.add: Add API Key
@@ -97,9 +97,15 @@ chat.model.chat.hint: Chat model
 chat.model.router.hint: Agentic routing model
 chat.model.tools.hint: Agentic tools model
 chat.model.vision.hint: Vision model
+chat.model.advisor.hint: Advisor model
+chat.model.summarization.hint: Summarization model
+chat.model.naming.hint: Chat naming model
+chat.model.memory_retrieval.hint: Memory retrieval model
+chat.model.memory_recording.hint: Memory recording model
 chat.commands: Commands
+chat.hooks: Hooks
 chat.models: Models
-chat.models.hint: Select the language models used for the chat, agentic routing, agentic tools and vision tasks.
+chat.models.hint: Select the model for the chat and for every task role. A role left empty uses the chat model.
 chat.prompts: Prompts
 chat.read: Read permissions
 chat.scripts: Lua scripts
@@ -108,7 +114,6 @@ chat.summarization: Auto-summarization
 chat.summarization.enabled: Enable chat auto-summarization
 chat.summarization.hint: When enabled, the conversation is automatically summarized and compacted once it grows beyond the trigger threshold.
 chat.summarization.ignore_last_rounds.hint: Ignore last rounds
-chat.summarization.summarizer_model.hint: Summarizer model
 chat.summarization.trigger_tokens.hint: Trigger tokens
 chat.tools: Tools
 chat.users: Users
@@ -241,23 +246,31 @@ scope.agent: Agent profile
 scope.application: Application
 scope.profile: Chat profile
 
-scripts.available: Available Scripts
 scripts.available.hint: Scripts are discovered in addon packs and additional sources. Disabled scripts are not loaded into the Lua environment of the chat.
 scripts.empty: No scripts found. Configure the addon sources.
 scripts.enabled_by_default: Enable unchanged scripts by default
 scripts.enabled_by_default.hint: When enabled, scripts without an explicit override are enabled by default. Uncheck to disable all unchanged scripts.
 scripts.refresh: Refresh scripts list
 scripts.search.placeholder: Search by name, description or tags...
-scripts.set: Script set
+scripts.settings: Scripts settings
 
-commands.available: Available commands
 commands.available.hint: Slash commands are user-typed and used to manually execute scripts, skills and launch sub-agents.
 commands.empty: No commands found
 commands.enabled: Enable slash commands
 commands.enabled.hint: When disabled, a slash command will not be recognized and will be treated as a regular message.
 commands.refresh: Refresh commands list
 commands.search.placeholder: Search by name, description or tags...
-commands.set: Command set
+commands.settings: Commands settings
+
+hooks.available.hint: Hooks are scripts that run on chat and tool events. They are discovered in addon packs and additional sources; only the enabled hooks of the effective hook set are dispatched.
+hooks.empty: No hooks found. Configure the addon sources.
+hooks.enabled: Enable hooks
+hooks.enabled.hint: When disabled, no hook of this chat is dispatched, whatever the per-hook overrides say.
+hooks.enabled_by_default: Enable unchanged hooks by default
+hooks.enabled_by_default.hint: When enabled, hooks without an explicit override are enabled by default. Uncheck to disable all unchanged hooks.
+hooks.refresh: Refresh hooks list
+hooks.search.placeholder: Search by name, description or tags...
+hooks.settings: Hooks settings
 
 skills.available: Available Skills
 skills.available.hint: Skills discovered in skill directories. Only enabled skills are injected into agent prompts.
@@ -343,6 +356,8 @@ tools.empty: No tools found. Configure the addon sources.
 tools.refresh: Refresh tools list
 tools.search.placeholder: Search by name, description or tags...
 user.add.title: Add user
+user.available: Available
+user.available.hint: When off, the user is not offered as the sender of a new message; the messages it already sent stay signed.
 user.clear_image: Clear
 user.description: Description
 user.description.hint: Additional information about the user that agents can use to personalize responses
@@ -357,8 +372,8 @@ user.profile_image.hint: Upload a profile image for the user. PNG and JPG suppor
 user.select_image: Choose Image...
 user.select_image.title: Select user profile image
 chat.sub_agents: Sub-Agents
-agent.sub_agents.sub_agent_list: Sub-Agent Overrides
-agent.sub_agents.sub_agent_list.hint: Override sub-agent settings for this agent. Disabled sub-agents cannot be called. The model can be overridden per sub-agent.
+agent.sub_agents.settings: Sub-agents settings
+agent.sub_agents.settings.hint: Override sub-agent settings for this agent. Disabled sub-agents cannot be called. The model can be overridden per sub-agent.
 sub_agents.enable: Enable sub-agents
 sub_agents.available: Available Sub-Agents
 sub_agents.available.hint: Sub-agents are loaded from the user profile, working directories and additional sources. Expand a card to see details.
@@ -406,10 +421,6 @@ sub_agents.show_in_explorer: Show in explorer
 sub_agents.delete: Delete file
 sub_agents.delete.title: Delete sub-agent?
 sub_agents.delete.confirm: The file {0} will be permanently deleted. This action cannot be undone.
-sub_agents.links.skill_not_found: Skill '{0}' not found
-sub_agents.links.sub_agent_not_found: Sub-agent '{0}' not found
-sub_agents.links.memory_block_not_found: Memory block '{0}' not found
-
 
 agent.read.half: What this agent reads
 agent.read.half.desc: Which messages this agent sees in its context. A message reaches the agent only when both filters allow it: this read filter and the author's share filter. The "Users" row covers users and agents that identify as users, the "Agents" row covers all other agents.
@@ -467,7 +478,7 @@ agent.identity.named_agent: Named agent
 
 // Prompt contexts (the sections the system prompt is assembled from)
 
-prompt_contexts.available: Available prompt contexts
+prompt_contexts.available: Available Prompt Contexts
 prompt_contexts.available.hint: The prompt contexts are the sections the system prompt of an agent is assembled from. Fixed contexts are always enabled; the modifiable ones can be switched on and off per agent.
 prompt_contexts.refresh: Refresh the list
 prompt_contexts.search.placeholder: Search prompt contexts...

@@ -1,10 +1,13 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Messages"
-						 xmlns:consents="using:LLMDesktopAssistant.Tools.Consents"
+						 xmlns:settings="using:LLMDesktopAssistant.LLM.MVVM.Settings"
+						 xmlns:txt="using:LLMDesktopAssistant.Controls.Text"
+						 xmlns:add="using:LLMDesktopAssistant.LLM.MVVM.Additional"
+						 xmlns:addtool="using:LLMDesktopAssistant.LLM.MVVM.Additional.Tool"
 						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
 						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
@@ -22,197 +25,245 @@
 		</Style>
 	</UserControl.Styles>
 
-	<StackPanel Orientation="Vertical" Margin="0,0,0,4">
+	<StackPanel Orientation="Vertical"
+							Margin="0,0,0,2"
+							HorizontalAlignment="{Binding Alignment.Horizontal}">
 
-		<!-- Main tool call button -->
-		<Button Padding="2">
+		<Border Background="{DynamicResource CardBackground}"
+						CornerRadius="{DynamicResource RadiusM}"
+						ClipToBounds="True">
 
-			<Button.Flyout>
+			<Grid>
 
-				<Flyout Placement="BottomEdgeAlignedLeft"
-								ShowMode="Standard">
+				<StackPanel Orientation="Vertical" Spacing="0">
 
-					<ContentControl Content="{Binding Flyout}"/>
+					<!-- Determinate progress runs along the top edge of the card -->
+					<ProgressBar Height="2"
+											 Minimum="{Binding MinProgress}"
+											 Maximum="{Binding MaxProgress}"
+											 Value="{Binding Progress}"
+											 IsVisible="{Binding HasDeterminateProgress}"
+											 Foreground="{DynamicResource PrimaryBase}"
+											 Background="{DynamicResource ControlTrack}"/>
 
-				</Flyout>
+					<!-- Glyph with the state badge, the title with the state chip and the behaviour icons, the actions -->
+					<Grid ColumnDefinitions="Auto,*,Auto" Margin="12,8">
 
-			</Button.Flyout>
+						<local:ToolCallGlyph Grid.Column="0"
+															 VerticalAlignment="Center"
+															 Visual="{Binding Visual}"
+															 Icon="{Binding HeroIcon}"
+															 HasStatusTitle="{Binding HasStatusTitle}"
+															 Progress="{Binding Progress}"
+															 Minimum="{Binding MinProgress}"
+															 Maximum="{Binding MaxProgress}"/>
 
-			<WrapPanel Orientation="Horizontal"
-								 ItemSpacing="4">
+						<StackPanel Grid.Column="1" Spacing="1" Margin="8,0" VerticalAlignment="Center">
 
-				<Panel Width="28" Height="28">
+							<StackPanel Orientation="Horizontal" Spacing="6">
 
-					<Panel IsVisible="{Binding StatusIcon, Converter={StaticResource NotnullToBooleanConverter}}">
+								<TextBlock Text="{loc:Loc {Binding ToolTitle}}"
+													 FontSize="{DynamicResource FontSizeM}"
+													 FontWeight="Medium"/>
 
-						<ico:VisualIcon Kind="{Binding StatusIcon}"
-															Classes="MidIcon"
-															HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+								<!-- Words the state the badge only tints: why the user is asked, or who refused -->
+								<Border Classes="stateChip"
+												Classes.warning="{Binding IsChipWarning}"
+												Classes.danger="{Binding IsChipDanger}"
+												IsVisible="{Binding Visual.HasChip}"
+												VerticalAlignment="Center">
+									<TextBlock Text="{loc:Loc {Binding Visual.ChipText}}"/>
+								</Border>
 
-						<Border Width="16" Height="16" CornerRadius="6"
-										HorizontalAlignment="Right"
-										VerticalAlignment="Bottom"
-										IsVisible="{Binding DisplayMiniIcon}"
-										Background="#ac000000"
-										BoxShadow="0 0 3 0 #ac000000">
+								<ItemsControl ItemsSource="{Binding BehaviourFlags}"
+															IsVisible="{Binding ExpectedBehaviour, Converter={StaticResource NotnullToBooleanConverter}}"
+															VerticalAlignment="Center">
 
-							<Panel>
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Orientation="Horizontal" Spacing="3"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
 
-								<Panel IsVisible="{Binding ToolIconVisible}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="settings:ToolBehaviourFlagInfo">
+											<settings:ToolBehaviourIcon Flag="{Binding}">
+												<ToolTip.Tip>
+													<StackPanel Orientation="Vertical" Spacing="4">
+														<TextBlock Text="{Binding DisplayName}"
+																			 FontSize="{DynamicResource FontSizeM}"
+																			 FontWeight="SemiBold"/>
+														<TextBlock Text="{Binding Description}"/>
+													</StackPanel>
+												</ToolTip.Tip>
+											</settings:ToolBehaviourIcon>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
 
-									<ico:VisualIcon Kind="{Binding ToolIcon}"
-																		Foreground="{Binding ToolIconBrush}"
-																		Width="16" Height="16"
-																		IsVisible="{Binding IsBlinking}">
+							<txt:InlineMarkupTextBlock MarkupText="{Binding StatusTitle}"
+																				 Classes="toolSummary"
+																				 Classes.error="{Binding IsSummaryError}"
+																				 Classes.tertiary="{Binding IsSummaryTertiary}"
+																				 IsVisible="{Binding StatusTitle, Converter={StaticResource StringNonEmptyToBooleanConverter}}"
+																				 FontSize="{DynamicResource FontSizeS}"
+																				 MaxLines="2"
+																				 TextTrimming="CharacterEllipsis"
+																				 TextWrapping="Wrap"/>
+						</StackPanel>
 
-										<ico:VisualIcon.Styles>
-											<Style Selector="ico|VisualIcon">
-												<Style.Animations>
-													<Animation Duration="0:0:1"
-																			IterationCount="INFINITE"
-																			PlaybackDirection="Alternate"
-																			Easing="SineEaseInOut">
-														<KeyFrame Cue="0%">
-															<Setter Property="Opacity" Value="1.0"/>
-														</KeyFrame>
-														<KeyFrame Cue="100%">
-															<Setter Property="Opacity" Value="0.3"/>
-														</KeyFrame>
-													</Animation>
-												</Style.Animations>
-											</Style>
-										</ico:VisualIcon.Styles>
+						<StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
 
-									</ico:VisualIcon>
+							<!-- Transient actions while the call is not over -->
+							<StackPanel Orientation="Horizontal">
 
-									<ico:VisualIcon Kind="{Binding ToolIcon}"
-																		Foreground="{Binding ToolIconBrush}"
-																		Width="16" Height="16"
-																		IsVisible="{Binding !IsBlinking}"/>
+								<Button Classes="icon mini"
+												Command="{Binding CancelCommand}"
+												IsVisible="{Binding CanCancel}"
+												ToolTip.Tip="{loc:Loc tool.call.action.cancel}">
+									<ico:VisualIcon Kind="Close" Foreground="{DynamicResource StatusErrorBase}"
+																	Width="14" Height="14"/>
+								</Button>
 
+								<Button Classes="icon mini"
+												Command="{Binding SkipSynchronizationWaitCommand}"
+												IsVisible="{Binding CanSkipSynchronizationWait}"
+												ToolTip.Tip="{loc:Loc tool.call.action.skip_sync_wait}">
+									<ico:VisualIcon Kind="LockOpen" Foreground="{DynamicResource StatusWarningBase}"
+																	Width="14" Height="14"/>
+								</Button>
+							</StackPanel>
+
+							<Separator Classes="vertical" Height="16" IsVisible="{Binding HasTransientActions}"/>
+
+							<!-- Stable: the call's actions, always present, disabled when they do not apply -->
+							<Button Classes="icon mini"
+											ToolTip.Tip="{loc:Loc tool.call.action.menu}">
+								<Button.Flyout>
+									<MenuFlyout Placement="{Binding Alignment.FlyoutPlacement}">
+										<MenuItem Header="{loc:Loc tool.copy_arguments}"
+															Command="{Binding CopyArgumentsCommand}"
+															IsEnabled="{Binding HasArguments}">
+											<MenuItem.Icon>
+												<ico:VisualIcon Kind="ContentCopy" Width="14" Height="14"/>
+											</MenuItem.Icon>
+										</MenuItem>
+										<MenuItem Header="{loc:Loc tool.copy_result}"
+															Command="{Binding CopyResultCommand}"
+															IsEnabled="{Binding HasResult}">
+											<MenuItem.Icon>
+												<ico:VisualIcon Kind="CommentTextOutline" Width="14" Height="14"/>
+											</MenuItem.Icon>
+										</MenuItem>
+										<Separator/>
+										<MenuItem Header="{loc:Loc tool.call.action.restart}"
+															Command="{Binding RestartCommand}"
+															IsEnabled="{Binding CanRestart}">
+											<MenuItem.Icon>
+												<ico:VisualIcon Kind="Refresh" Width="14" Height="14"/>
+											</MenuItem.Icon>
+										</MenuItem>
+									</MenuFlyout>
+								</Button.Flyout>
+								<ico:VisualIcon Kind="DotsVertical" Width="14" Height="14"/>
+							</Button>
+
+							<!-- Collapse the body: there is a chevron only when the tool attached one -->
+							<Button Classes="icon mini"
+											IsVisible="{Binding AdditionalData.HasBody}"
+											Command="{Binding ToggleCollapseCommand}"
+											ToolTip.Tip="{loc:Loc tool.call.action.expand}">
+								<Panel>
+									<ico:VisualIcon Kind="ChevronUp" Width="14" Height="14"
+																	IsVisible="{Binding !IsCollapsed}"/>
+									<ico:VisualIcon Kind="ChevronDown" Width="14" Height="14"
+																	IsVisible="{Binding IsCollapsed}"/>
 								</Panel>
+							</Button>
 
-								<ctrl:ProgressRing IsVisible="{Binding InProgress}"
-																	 Foreground="{Binding ToolIconBrush}"
-																	 Width="16" Height="16"
-																	 StrokeThickness="4"
-																	 Minimum="{Binding MinProgress}" Maximum="{Binding MaxProgress}"
-																	 Value="{Binding Progress}"
-																	 IsIndeterminate="{Binding Progress, Converter={StaticResource NotnullToBooleanConverterInverted}}"/>
+							<!-- Arguments and result: always the rightmost -->
+							<Button Classes="icon mini"
+											ToolTip.Tip="{loc:Loc tool.call.action.details}">
+								<Button.Flyout>
+									<Flyout Placement="{Binding Alignment.FlyoutPlacement}" ShowMode="Standard">
+										<ContentControl Content="{Binding Flyout}"/>
+									</Flyout>
+								</Button.Flyout>
+								<ico:VisualIcon Kind="TextBoxOutline" Width="14" Height="14"/>
+							</Button>
+						</StackPanel>
+					</Grid>
 
-							</Panel>
-
-						</Border>
-
-					</Panel>
-
-					<Panel IsVisible="{Binding StatusIcon, Converter={StaticResource NotnullToBooleanConverterInverted}}">
-
-						<Panel IsVisible="{Binding ToolIconVisible}">
-
-							<ico:VisualIcon Kind="{Binding ToolIcon}"
-																Foreground="{Binding ToolIconBrush}"
-																Width="28" Height="28"
-																IsVisible="{Binding IsBlinking}">
-
-								<ico:VisualIcon.Styles>
-									<Style Selector="ico|VisualIcon">
-										<Style.Animations>
-											<Animation Duration="0:0:1"
-																	IterationCount="INFINITE"
-																	PlaybackDirection="Alternate"
-																	Easing="SineEaseInOut">
-												<KeyFrame Cue="0%">
-													<Setter Property="Opacity" Value="1.0"/>
-												</KeyFrame>
-												<KeyFrame Cue="100%">
-													<Setter Property="Opacity" Value="0.3"/>
-												</KeyFrame>
-											</Animation>
-										</Style.Animations>
-									</Style>
-								</ico:VisualIcon.Styles>
-
-							</ico:VisualIcon>
-
-							<ico:VisualIcon Kind="{Binding ToolIcon}"
-																Foreground="{Binding ToolIconBrush}"
-																Width="28" Height="28"
-																IsVisible="{Binding !IsBlinking}"/>
-
-						</Panel>
-
-						<ctrl:ProgressRing IsVisible="{Binding InProgress}"
-															 Foreground="{Binding ToolIconBrush}"
-															 Width="28" Height="28"
-															 Minimum="{Binding MinProgress}" Maximum="{Binding MaxProgress}"
-															 Value="{Binding Progress}"
-															 IsIndeterminate="{Binding Progress, Converter={StaticResource NotnullToBooleanConverterInverted}}"/>
-
-					</Panel>
-
-				</Panel>
-
-				<StackPanel Orientation="Vertical"
-										VerticalAlignment="Center">
-
-					<TextBlock Text="{loc:Loc {Binding ToolTitle}}"
-										 FontSize="{DynamicResource FontSizeM}"
-										 FontWeight="Medium"/>
-
-					<ItemsControl ItemsSource="{Binding BehaviourFlags}"
-												IsVisible="{Binding ExpectedBehaviour, Converter={StaticResource NotnullToBooleanConverter}}">
-
+					<!-- The header strip: payloads the tool placed in the header, always visible, no chrome of its own -->
+					<ItemsControl ItemsSource="{Binding AdditionalData.Header}"
+									  IsVisible="{Binding AdditionalData.HasHeader}"
+									  Margin="12,0,12,8">
 						<ItemsControl.ItemsPanel>
 							<ItemsPanelTemplate>
-								<StackPanel Spacing="2" Orientation="Horizontal"/>
+								<StackPanel Orientation="Vertical" Spacing="{DynamicResource SpacingS}"/>
 							</ItemsPanelTemplate>
 						</ItemsControl.ItemsPanel>
-
 						<ItemsControl.ItemTemplate>
-							<DataTemplate>
-								<Panel>
-									<ToolTip.Tip>
-										<StackPanel Orientation="Vertical" Spacing="4">
-											<TextBlock Text="{Binding DisplayName}"
-											           FontSize="{DynamicResource FontSizeM}"
-											           FontWeight="SemiBold"/>
-											<TextBlock Text="{Binding Description}"/>
-										</StackPanel>
-									</ToolTip.Tip>
-									<ico:VisualIcon Kind="{Binding Icon}"
-																		Foreground="{Binding Color}"
-																		Background="Transparent"
-																		Width="12" Height="12"/>
-								</Panel>
+							<DataTemplate x:DataType="addtool:AdditionalChatDataToolHeaderItem">
+								<ContentControl Content="{Binding Content}"
+												IsVisible="{Binding IsEffectivelyVisible}"/>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
-
 					</ItemsControl>
 
+					<!-- The body is exactly what the tool attached, separated by a hairline -->
+					<Border IsVisible="{Binding AdditionalData.HasBody}"
+							BorderBrush="{DynamicResource BorderSubtle}"
+							BorderThickness="0,1,0,0">
+						<ItemsControl ItemsSource="{Binding AdditionalData.Body}"
+									  IsVisible="{Binding !IsCollapsed}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Orientation="Vertical"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="add:AdditionalChatData">
+									<ContentControl Content="{Binding}"
+													IsVisible="{Binding IsVisible}"/>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</Border>
+
+					<local:ToolAdvisorStrip DataContext="{Binding AdvisorStrip}"/>
+
+					<!-- The behaviours that caused the question outlive the decision -->
+					<local:ToolCauseChips Trigger="{Binding ToolCall.PolicyTriggerBehaviour}"/>
+
+					<!-- Part chips: a compact summary, always visible, no removal outside the input panel -->
+					<ContentControl Content="{Binding AdditionalData.Parts}"/>
+
+					<Panel IsVisible="{Binding HasConsent}">
+						<local:ToolConsentBar DataContext="{Binding Consent}"/>
+					</Panel>
 				</StackPanel>
 
-				<GridSplitter Width="2" MinWidth="2" ResizeDirection="Columns" IsEnabled="False"
-											IsVisible="{Binding StatusTitle, Converter={StaticResource StringNonEmptyToBooleanConverter}}"/>
+				<!-- One frame, chosen by the state -->
+				<Border IsVisible="{Binding IsNormalCard}"
+								BorderBrush="{DynamicResource BorderSubtle}"
+								BorderThickness="1"
+								CornerRadius="{DynamicResource RadiusM}"
+								IsHitTestVisible="False"/>
 
-				<ctrl:MarkdownControl MarkdownText="{Binding StatusTitle}"
-															Margin="2,3"
-															VerticalAlignment="Bottom"
-															IsVisible="{Binding StatusTitle, Converter={StaticResource StringNonEmptyToBooleanConverter}}"/>
+				<Border IsVisible="{Binding IsWaiting}"
+								BorderBrush="{DynamicResource StatusWarningBorder}"
+								BorderThickness="1"
+								CornerRadius="{DynamicResource RadiusM}"
+								IsHitTestVisible="False"/>
 
-				<GridSplitter Width="2" MinWidth="2" ResizeDirection="Columns" IsEnabled="False"
-											IsVisible="{Binding UserAsked}"/>
-
-				<consents:ToolConsentPanel IsVisible="{Binding UserAsked}"
-																	 ResolveConsentCommand="{Binding ConsentCommand}"/>
-
-			</WrapPanel>
-
-		</Button>
-
-		<!-- Additional data of the tool call -->
-		<ContentControl Content="{Binding AdditionalData}" Margin="0,2"/>
-
+				<Border IsVisible="{Binding IsErrorState}"
+								BorderBrush="{DynamicResource StatusErrorBorder}"
+								BorderThickness="1"
+								CornerRadius="{DynamicResource RadiusM}"
+								IsHitTestVisible="False"/>
+			</Grid>
+		</Border>
 	</StackPanel>
-
 </UserControl>

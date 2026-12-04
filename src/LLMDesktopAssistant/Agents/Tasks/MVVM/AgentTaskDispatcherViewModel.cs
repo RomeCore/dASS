@@ -55,7 +55,9 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 		{
 			AllTasks = new AgentTaskListViewModel
 			{
-				Filtering = AgentTaskListFiltering.AllNotParented
+				Filtering = AgentTaskListFiltering.AllNotParented,
+				// The application-wide list is the place a hidden task is still discoverable.
+				ShowHiddenTasks = true
 			};
 			AllTasks.BindToSource(dispatcher.AllTasks);
 
@@ -81,7 +83,7 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 				}
 
 				// Visibility is controlled via the View; we set a tag-like property.
-				// For now, we simply skip items that don't match — the View will bind to Tasks directly.
+				// For now, we simply skip items that don't match - the View will bind to Tasks directly.
 			}
 		}
 

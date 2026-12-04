@@ -1,48 +1,48 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-			 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
-			 xmlns:sett="using:LLMDesktopAssistant.LLM.MVVM.Settings"
-			 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
-			 xmlns:appset="using:LLMDesktopAssistant.Settings"
-			 xmlns:llmsg="using:LLMDesktopAssistant.LLM.MVVM.Messages"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-			 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
-						  xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
-			 xmlns:flui="using:FluentAvalonia.UI"
-			 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.Agents.AgentToolSettingsView"
-			 x:DataType="local:AgentToolSettingsViewModel">
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
+						 xmlns:sett="using:LLMDesktopAssistant.LLM.MVVM.Settings"
+						 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
+						 xmlns:appset="using:LLMDesktopAssistant.Settings"
+						 xmlns:llmsg="using:LLMDesktopAssistant.LLM.MVVM.Messages"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
+						 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
+						 xmlns:flui="using:FluentAvalonia.UI"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.Agents.AgentToolSettingsView"
+						 x:DataType="local:AgentToolSettingsViewModel">
 
 	<UserControl.Styles>
-		<Style Selector="ToggleButton.MaskToggle">
+		<Style Selector="ToggleButton.maskToggle">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderThickness" Value="0"/>
 			<Setter Property="Width" Value="32"/>
 			<Setter Property="Height" Value="32"/>
 			<Setter Property="Padding" Value="0"/>
 			<Setter Property="CornerRadius" Value="4"/>
-			<Style Selector="^ > ico|VisualIcon">
+			<Style Selector="^ ico|VisualIcon">
 				<Setter Property="Width" Value="24"/>
 				<Setter Property="Height" Value="24"/>
 			</Style>
 		</Style>
 
-		<Style Selector="ToggleButton.MaskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#22FFFFFF"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
-		<Style Selector="ToggleButton.MaskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#5522AA44"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
-		<Style Selector="ToggleButton.MaskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:unchecked /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="#55AA2244"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
-		<Style Selector="ToggleButton.MaskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="ToggleButton.maskToggle:indeterminate /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="Transparent"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
@@ -51,13 +51,10 @@
 	<StackPanel Margin="8" Spacing="8">
 
 		<!-- Enable tools checkbox -->
-		<CheckBox IsChecked="{Binding ToolSettings.EnableTools}"
+		<CheckBox IsChecked="{Binding ToolSettings.AddonsCategoryEnabled}"
 							Content="{loc:Loc settings.tools.enable}"/>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-							 Fill="{DynamicResource DefaultForeground}"
-							 Opacity="0.2"/>
+		<Separator Classes="flush"/>
 
 		<!-- ============================================================ -->
 		<!-- BEHAVIOUR POLICY -->
@@ -88,7 +85,7 @@
 		</Grid>
 
 		<ItemsControl ItemsSource="{Binding PolicyMaskCategoryItems}"
-									IsEnabled="{Binding ToolSettings.EnableTools}">
+									IsEnabled="{Binding ToolSettings.AddonsCategoryEnabled}">
 
 			<ItemsControl.ItemsPanel>
 				<ItemsPanelTemplate>
@@ -98,15 +95,12 @@
 
 			<ItemsControl.ItemTemplate>
 				<DataTemplate x:DataType="local:ToolBehaviourCategoryViewModel">
-					<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
-									BorderThickness="1"
-									CornerRadius="4"
-									Padding="8">
+					<Border Classes="card">
 						<StackPanel Orientation="Vertical" Spacing="6">
 							
 							<TextBlock Text="{loc:Loc {Binding Title}}"
-											   TextTrimming="CharacterEllipsis"
-											   VerticalAlignment="Center"/>
+												 TextTrimming="CharacterEllipsis"
+												 VerticalAlignment="Center"/>
 
 							<ItemsControl ItemsSource="{Binding Toggles}">
 								<ItemsControl.ItemsPanel>
@@ -117,24 +111,23 @@
 
 								<ItemsControl.ItemTemplate>
 									<DataTemplate x:DataType="local:ToolBehaviourMaskItem">
-										<ToggleButton Classes="MaskToggle"
+										<ToggleButton Classes="maskToggle"
 																	IsThreeState="True"
 																	IsChecked="{Binding IsChecked, Mode=TwoWay}"
 																	IsEnabled="{Binding !IsNone}"
 																	ToolTip.ShowOnDisabled="True">
 											<ToolTip.Tip>
 												<StackPanel Orientation="Vertical" Spacing="4">
-													<TextBlock Text="{loc:Loc {Binding DisplayName}}"
+													<TextBlock Text="{loc:Loc {Binding FlagInfo.DisplayName}}"
 																		 FontSize="{DynamicResource FontSizeM}"
 																		 FontWeight="SemiBold"/>
-													<TextBlock Text="{loc:Loc {Binding Description}}"/>
+													<TextBlock Text="{loc:Loc {Binding FlagInfo.Description}}"/>
 													<TextBlock Text="{loc:Loc {Binding StateName}}"
 																		 Foreground="{Binding StateColor}"
 																		 FontSize="11"/>
 												</StackPanel>
 											</ToolTip.Tip>
-											<ico:VisualIcon Kind="{Binding Icon}"
-																				Foreground="{Binding Color}"/>
+											<sett:ToolBehaviourIcon Flag="{Binding FlagInfo}"/>
 										</ToggleButton>
 									</DataTemplate>
 								</ItemsControl.ItemTemplate>
@@ -147,10 +140,7 @@
 			</ItemsControl.ItemTemplate>
 		</ItemsControl>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-							 Fill="{DynamicResource DefaultForeground}"
-							 Opacity="0.2"/>
+		<Separator Classes="flush"/>
 
 		<!-- ============================================================ -->
 		<!-- TOOLSET -->
@@ -182,18 +172,18 @@
 
 		<CheckBox IsChecked="{Binding UseCustomToolset}"
 							Content="{loc:Loc toolset.use_custom}"
-							IsEnabled="{Binding ToolSettings.EnableTools}"/>
+							IsEnabled="{Binding ToolSettings.AddonsCategoryEnabled}"/>
 
 		<TextBlock Text="{loc:Loc toolset.use_custom.hint}"
 							Opacity="0.6"
 							TextWrapping="Wrap"
-							IsEnabled="{Binding ToolSettings.EnableTools}"/>
+							IsEnabled="{Binding ToolSettings.AddonsCategoryEnabled}"/>
 
 		<!-- Shared toolset name editor -->
 		<StackPanel Orientation="Horizontal"
 								Spacing="4"
 								IsVisible="{Binding !UseCustomToolset}"
-								IsEnabled="{Binding ToolSettings.EnableTools}">
+								IsEnabled="{Binding ToolSettings.AddonsCategoryEnabled}">
 
 			<TextBlock Text="{loc:Loc toolset.shared}"
 								 FontWeight="Bold"
@@ -218,21 +208,21 @@
 				</ComboBox>
 
 				<Button Command="{Binding CreateNewIdCommand}"
-								Classes="IconButton"
+								Classes="icon"
 								ToolTip.Tip="{loc:Loc toolset.create}">
 
 					<ico:VisualIcon Kind="Plus"/>
 				</Button>
 
 				<Button Command="{Binding RenameIdCommand}"
-								Classes="IconButton"
+								Classes="icon"
 								ToolTip.Tip="{loc:Loc toolset.rename}">
 
 					<ico:VisualIcon Kind="Edit"/>
 				</Button>
 
 				<Button Command="{Binding RemoveIdCommand}"
-								Classes="IconButton"
+								Classes="icon"
 								ToolTip.Tip="{loc:Loc toolset.remove}">
 
 					<ico:VisualIcon Kind="Remove"/>
@@ -249,13 +239,13 @@
 								 Text="{Binding NewId}"/>
 
 				<Button Command="{Binding ConfirmEditIdCommand}"
-								Classes="IconButton">
+								Classes="icon">
 
 					<ico:VisualIcon Kind="Check"/>
 				</Button>
 
 				<Button Command="{Binding CancelEditIdCommand}"
-								Classes="IconButton">
+								Classes="icon">
 
 					<ico:VisualIcon Kind="Cancel"/>
 				</Button>
@@ -263,11 +253,6 @@
 			</StackPanel>
 
 		</StackPanel>
-
-		<!-- Separator -->
-		<Rectangle Height="1"
-							 Fill="{DynamicResource DefaultForeground}"
-							 Opacity="0.2"/>
 
 		<CheckBox IsChecked="{Binding EffectiveToolsetConfiguration.EnabledByDefault, Mode=TwoWay}"
 							Content="{loc:Loc toolset.tools_enabled_by_default}"/>
@@ -311,8 +296,73 @@
 
 		</Grid>
 
+		<Separator Classes="flush"/>
+
+		<!-- ============================================================ -->
+		<!-- ADVISOR -->
+		<!-- ============================================================ -->
+		<StackPanel Orientation="Vertical" Spacing="6"
+								IsEnabled="{Binding ToolSettings.AddonsCategoryEnabled}">
+
+			<TextBlock Text="{loc:Loc tool.advisor}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"/>
+
+			<TextBlock Text="{loc:Loc tool.advisor.hint}"
+								 Opacity="0.6"
+								 TextWrapping="Wrap"/>
+
+			<StackPanel Orientation="Horizontal" Spacing="8">
+				<TextBlock Text="{loc:Loc tool.advisor.mode}"
+								 VerticalAlignment="Center"
+								 MinWidth="150"/>
+
+				<ComboBox ItemsSource="{Binding AdvisorModeList}"
+									SelectedItem="{Binding AdvisorMode, Mode=TwoWay}"
+									MinWidth="200">
+
+					<ComboBox.ItemTemplate>
+						<DataTemplate x:DataType="sett:AdvisorModeItem">
+							<TextBlock Text="{loc:Loc {Binding DisplayName}}"/>
+						</DataTemplate>
+					</ComboBox.ItemTemplate>
+
+				</ComboBox>
+			</StackPanel>
+
+			<StackPanel Orientation="Horizontal" Spacing="8">
+				<TextBlock Text="{loc:Loc tool.advisor.lead_delay}"
+								 VerticalAlignment="Center"
+								 MinWidth="150"/>
+
+				<NumericUpDown Value="{Binding AdvisorLeadDelay, Mode=TwoWay}"
+									 Minimum="0"
+									 Increment="0.5"
+									 MinWidth="120"/>
+
+				<TextBlock Text="{loc:Loc tool.advisor.settle_delay}"
+								 VerticalAlignment="Center"
+								 MinWidth="150"
+								 Margin="24,0,0,0"/>
+
+				<NumericUpDown Value="{Binding AdvisorSettleDelay, Mode=TwoWay}"
+									 Minimum="0"
+									 Increment="0.5"
+									 MinWidth="120"/>
+			</StackPanel>
+
+			<TextBlock Text="{loc:Loc tool.advisor.extra_prompt}"/>
+
+			<TextBox Text="{Binding AdvisorExtraPrompt, Mode=TwoWay}"
+							 AcceptsReturn="True"
+							 TextWrapping="Wrap"
+							 MinHeight="80"
+							 PlaceholderText="{loc:Loc tool.advisor.extra_prompt.placeholder}"/>
+
+		</StackPanel>
+
 		<!-- Tool list (the unified addon list: search, grouping modes and cards) -->
-		<ContentControl IsEnabled="{Binding ToolSettings.EnableTools}">
+		<ContentControl IsEnabled="{Binding ToolSettings.AddonsCategoryEnabled}">
 			<cards:AddonListView DataContext="{Binding List}"/>
 		</ContentControl>
 

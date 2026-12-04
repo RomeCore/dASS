@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -45,7 +45,7 @@
 			<StackPanel Spacing="4"
 						IsVisible="{Binding IsTimeSearch}">
 
-				<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
+				<Border BorderBrush="{DynamicResource PrimaryBorder}"
 						BorderThickness="1"
 						CornerRadius="4"
 						Padding="6">
@@ -113,7 +113,7 @@
 			<Button Grid.Column="2"
 					Command="{Binding ClearLogsCommand}"
 					Content="{loc:Loc settings.memory.logs.clear.action}"
-					Foreground="{DynamicResource DangerBrush}"
+					Foreground="{DynamicResource StatusDangerBase}"
 					VerticalAlignment="Center"/>
 
 		</Grid>
@@ -130,7 +130,7 @@
 
 					<ItemsControl.ItemTemplate>
 						<DataTemplate x:DataType="local:MemoryLogItemViewModel">
-							<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
+							<Border BorderBrush="{DynamicResource PrimaryBorder}"
 									BorderThickness="0,0,0,1"
 									Padding="4,4">
 
@@ -155,7 +155,7 @@
 
 									<Button Grid.Column="1"
 											Command="{Binding DeleteCommand}"
-											Classes="IconButton"
+											Classes="icon"
 											VerticalAlignment="Center"
 											ToolTip.Tip="{loc:Loc settings.memory.log.delete.action}">
 										<ico:VisualIcon Kind="Delete"/>

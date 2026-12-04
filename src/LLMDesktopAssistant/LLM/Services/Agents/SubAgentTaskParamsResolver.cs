@@ -4,6 +4,7 @@ using LLMDesktopAssistant.Agents.Settings;
 using LLMDesktopAssistant.Agents.SubAgents;
 using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.Prompting.Skills;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Settings;
 using LLMDesktopAssistant.Tools;
 
@@ -34,10 +35,13 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 				return new AgentTaskLaunchParameters
 				{
 					TaskName = descriptor.Name,
+					Source = AgentTaskLaunchSource.Tool,
+					SourceId = "agent-callsub",
 					TriggeredChat = sourceParameters.TriggeredChat,
 					TriggeredMessage = sourceParameters.TriggeredMessage,
 
-					ModelName = directDescriptor.Model ?? chatSettingsObj.Models.GetEffectiveSelection().AgenticToolsModel,
+					ModelName = directDescriptor.Model ??
+											chatSettingsObj.Models.GetEffectiveSelection().Resolve(ModelRole.Tools),
 					Behaviour = AgentTaskExecutionBehaviour.Normal,
 					InitialMessages = [
 						new AgentSystemMessage { Content = directDescriptor.SystemPrompt },
@@ -57,9 +61,9 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 				};
 			}
 
-			var subAgentsMap = subAgentsetCollector.GetAvailableAddons().ToDictionary(s => s.Name);
+			var subAgentsMap = subAgentsetCollector.GetAvailableAddons();
 
-			var info = subAgentsMap.GetValueOrDefault(descriptor.Name)
+			var info = subAgentsMap.GetByName(descriptor.Name)
 				?? throw new KeyNotFoundException($"Sub-agent '{descriptor.Name}' not found.");
 
 			var tools = toolResolver.ResolveSubAgentTools(info, out var toolErrors);
@@ -67,11 +71,11 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 			var skills = ImmutableList.CreateBuilder<AgentSkill>();
 			if (info.Skills.Count > 0)
 			{
-				var skillMap = skillsetBuilder.GetAvailableAddons().ToDictionary(s => s.Name);
+				var skillMap = skillsetBuilder.GetAvailableAddons();
 
 				foreach (var allowedSkill in info.Skills.Distinct())
 				{
-					if (skillMap.TryGetValue(allowedSkill, out var skillInfo))
+					if (skillMap.GetByName(allowedSkill) is { } skillInfo)
 					{
 						skills.Add(new ChatAgentSkill(skillInfo));
 					}
@@ -110,7 +114,7 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 			{
 				foreach (var subAgent in info.SubAgents)
 				{
-					if (subAgentsMap.TryGetValue(subAgent, out var subAgentInfo))
+					if (subAgentsMap.GetByName(subAgent) is { } subAgentInfo)
 					{
 						subAgents.Add(new TaskSubAgentDescriptor
 						{
@@ -128,10 +132,13 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 			return new AgentTaskLaunchParameters
 			{
 				TaskName = descriptor.Name,
+				Source = AgentTaskLaunchSource.Tool,
+				SourceId = "task-agent-callsub",
 				TriggeredChat = sourceParameters.TriggeredChat,
 				TriggeredMessage = sourceParameters.TriggeredMessage,
 
-				ModelName = info.Model ?? chatSettingsObj.Models.GetEffectiveSelection().AgenticToolsModel,
+				ModelName = info.Model ??
+								chatSettingsObj.Models.GetEffectiveSelection().Resolve(ModelRole.Tools),
 				Behaviour = AgentTaskExecutionBehaviour.Normal,
 				InitialMessages = [
 					new AgentSystemMessage { Content = info.Body },

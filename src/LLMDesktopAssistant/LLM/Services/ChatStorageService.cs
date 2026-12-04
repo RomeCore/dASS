@@ -2,7 +2,6 @@ using LLMDesktopAssistant.Data;
 using LLMDesktopAssistant.Data.ChatModels;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services.Storage;
-using LLMDesktopAssistant.Utils;
 using Serilog;
 
 namespace LLMDesktopAssistant.LLM.Services
@@ -22,7 +21,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		Chat chat,
 		IChatCreationConfig config,
 		IChatSettingsService chatSettings,
-		IChatStorageLock storageLock
+		IChatStorageLock storageLock,
+		IServiceProvider services
 	) : Disposable, IChatStorageService
 	{
 		readonly int chatId = config.ChatId;
@@ -47,7 +47,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				UnloadMessage(message);
 
 			// Loads/creates the chat model, applies title/topic/settings and attaches UserInputState.
-			_chatSync = new ChatDatabaseSynchronizer(database, chat, chatSettings);
+			_chatSync = new ChatDatabaseSynchronizer(database, chat, chatSettings, services);
 
 			var messages = new List<BranchedMessage>();
 			var currentNodeId = _chatSync.Model.RootNodeId;
@@ -74,7 +74,7 @@ namespace LLMDesktopAssistant.LLM.Services
 		private BranchedMessage LoadMessageFromNode(MessageNodeModel nodeModel, int messageIndex)
 		{
 			var messageModel = database.Messages.FindById(nodeModel.MessageId);
-			var sync = MessageDatabaseSynchronizer.FromModel(database, messageModel);
+			var sync = MessageDatabaseSynchronizer.FromModel(database, messageModel, services);
 			_messageSyncs[sync.Target] = sync;
 			return CreateBranchedMessage(nodeModel, sync.Target, messageIndex);
 		}
@@ -107,7 +107,7 @@ namespace LLMDesktopAssistant.LLM.Services
 			{
 				RunStorageTransaction(chatSync, () =>
 				{
-					sync = MessageDatabaseSynchronizer.FromTarget(database, chatMessage);
+					sync = MessageDatabaseSynchronizer.FromTarget(database, chatMessage, services);
 					int messageId = sync.ModelId;
 
 					var chatModel = chatSync.Model;
@@ -116,10 +116,12 @@ namespace LLMDesktopAssistant.LLM.Services
 						// Add root node
 						int nodeId = database.MessageNodes.Insert(nodeModel = new MessageNodeModel
 						{
+							ChatId = chatId,
 							IsRootNode = true,
 							ParentId = chatId,
 							MessageId = messageId
 						});
+						chat.AllMessageCount++;
 						chatModel.RootNodeId = nodeId;
 						chatModel.LeafNodeId = nodeId;
 						chatModel.LastModifiedAt = DateTime.Now;
@@ -129,10 +131,12 @@ namespace LLMDesktopAssistant.LLM.Services
 						var leafNode = database.MessageNodes.FindById(chatModel.LeafNodeId);
 						int nodeId = database.MessageNodes.Insert(nodeModel = new MessageNodeModel
 						{
+							ChatId = chatId,
 							IsRootNode = false,
 							ParentId = leafNode.Id,
 							MessageId = messageId
 						});
+						chat.AllMessageCount++;
 
 						leafNode.SelectedNodeId = nodeId;
 						chatModel.LeafNodeId = nodeId;
@@ -300,7 +304,7 @@ namespace LLMDesktopAssistant.LLM.Services
 			{
 				RunStorageTransaction(chatSync, () =>
 				{
-					sync = MessageDatabaseSynchronizer.FromTarget(database, newMessage);
+					sync = MessageDatabaseSynchronizer.FromTarget(database, newMessage, services);
 					int messageId = sync.ModelId;
 
 					var chatModel = chatSync.Model;
@@ -318,12 +322,13 @@ namespace LLMDesktopAssistant.LLM.Services
 
 					newNode = new MessageNodeModel
 					{
+						ChatId = chatId,
 						IsRootNode = currentNode.IsRootNode,
 						ParentId = currentNode.ParentId,
 						MessageId = messageId
 					};
-
 					int newNodeId = database.MessageNodes.Insert(newNode);
+					chat.AllMessageCount++;
 
 					if (currentNode.IsRootNode)
 					{
@@ -414,6 +419,7 @@ namespace LLMDesktopAssistant.LLM.Services
 							MessageDatabaseSynchronizer.DeleteFromDatabase(database, messageModel.Id);
 
 						database.MessageNodes.Delete(node.Id);
+						chat.AllMessageCount--;
 					}
 
 					// Select another sibling

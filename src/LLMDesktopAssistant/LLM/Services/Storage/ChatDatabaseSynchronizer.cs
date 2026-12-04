@@ -2,8 +2,6 @@ using System.ComponentModel;
 using LLMDesktopAssistant.Data;
 using LLMDesktopAssistant.Data.ChatModels;
 using LLMDesktopAssistant.LLM.Domain;
-using LLMDesktopAssistant.LLM.Settings;
-using LLMDesktopAssistant.Settings;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.LLM.Services.Storage
@@ -34,7 +32,8 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 		/// Loads (or creates when missing) the chat model, applies its values to the domain object
 		/// and subscribes to all changes.
 		/// </summary>
-		public ChatDatabaseSynchronizer(ChatDatabase database, Chat target, IChatSettingsService chatSettings)
+		public ChatDatabaseSynchronizer(ChatDatabase database, Chat target,
+			IChatSettingsService chatSettings, IServiceProvider services)
 		{
 			_database = database;
 			Target = target;
@@ -49,6 +48,9 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 					Id = target.Id,
 					Title = target.Title,
 					Topic = target.Topic,
+					SubTopic = target.SubTopic,
+					Favorite = target.Favorite,
+					Pinned = target.Pinned,
 					RootNodeId = -1,
 					LeafNodeId = -1,
 					SettingsProfile = chatSettings.Settings.Id,
@@ -63,10 +65,15 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 				// Load stored values into the domain.
 				target.Title = model.Title;
 				target.Topic = model.Topic;
+				target.SubTopic = model.SubTopic;
+				target.Favorite = model.Favorite;
+				target.Pinned = model.Pinned;
+				target.AllMessageCount = database.MessageNodes.Count(m => m.ChatId == target.Id);
 				chatSettings.LoadFromProfile(model.SettingsProfile);
 			}
 
-			_additionalDataSynchronizer = AdditionalChatDataCollectionSynchronizer.FromOwnerModels(database, target, ChatDataParentKind.Chat, target.Id);
+			_additionalDataSynchronizer = AdditionalChatDataCollectionSynchronizer.FromOwnerModels(database,
+				target, ChatDataParentKind.Chat, target.Id, services);
 			Model = model;
 
 			// Attach the persisted input state: the same object lives in both the domain and the model,
@@ -108,6 +115,9 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 		{
 			Model.Title = Target.Title;
 			Model.Topic = Target.Topic;
+			Model.SubTopic = Target.SubTopic;
+			Model.Favorite = Target.Favorite;
+			Model.Pinned = Target.Pinned;
 			Model.SettingsProfile = _chatSettings.Settings.Id;
 
 			_database.Chats.Update(Model);

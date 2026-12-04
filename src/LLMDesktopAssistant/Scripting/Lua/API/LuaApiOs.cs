@@ -14,24 +14,26 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string? Namespace => "os";
 
 		public override string? Manuals => """
-			--- os — operating system API
+			--- os - extended operating system API
 
 			Provides information about the system and basic OS operations.
+			Supplements the built-in Lua os (time-related + getenv) library.
 
 			FUNCTIONS:
 
 			--- os.platform()
-			  Returns the current platform name.
-			  Returns: string — "win", "linux", "osx", "freebsd", or "unknown"
+			  Returns the current platform name (note that not all platforms are supported on the dASS runtime).
+			  Returns: string - "win", "linux", "freebsd", "android", "osx", "maccatalyst", "macos", "ios",
+			    "tvos", "wasi", "watchos", "browser", or "unknown"
 
 			--- os.arch()
 			  Returns the processor architecture.
-			  Returns: string — e.g. "x64", "arm64", "x86", "arm"
+			  Returns: string - e.g. "x64", "arm64", "x86", "arm"
 
 			--- os.env(name)
 			  Returns the value of an environment variable, or nil if not set.
 			  Parameters:
-			    - name: string — environment variable name (case-insensitive on Windows)
+			    - name: string - environment variable name (case-insensitive on Windows)
 			  Returns: string or nil
 
 			--- os.username()
@@ -45,7 +47,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			--- os.sleep(seconds)
 			  Pauses execution for the specified duration.
 			  Parameters:
-			    - seconds: number — duration in seconds (can be fractional, e.g. 0.5)
+			    - seconds: number - duration in seconds (can be fractional, e.g. 0.5)
 			  Returns: nil
 
 			--- os.pid()
@@ -73,6 +75,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["platform"] = new LuaCallbackFunction(Platform);
 			ns["arch"] = new LuaCallbackFunction(Arch);
 			ns["env"] = new LuaCallbackFunction(Env);
+			ns["getenv"] = ns["env"];
 			ns["username"] = new LuaCallbackFunction(Username);
 			ns["hostname"] = new LuaCallbackFunction(Hostname);
 			ns["sleep"] = new LuaCallbackFunction(Sleep);
@@ -83,14 +86,30 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		private static LuaTuple Platform(LuaCallingContext ctx, LuaValue[] args)
 		{
-			if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+			if (OperatingSystem.IsWindows())
 				return new LuaTuple(new LuaString("win"));
-			if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+			if (OperatingSystem.IsLinux())
 				return new LuaTuple(new LuaString("linux"));
+			if (OperatingSystem.IsFreeBSD())
+				return new LuaTuple(new LuaString("freebsd"));
+			if (OperatingSystem.IsAndroid())
+				return new LuaTuple(new LuaString("android"));
 			if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
 				return new LuaTuple(new LuaString("osx"));
-			if (RuntimeInformation.IsOSPlatform(OSPlatform.FreeBSD))
-				return new LuaTuple(new LuaString("freebsd"));
+			if (OperatingSystem.IsMacCatalyst())
+				return new LuaTuple(new LuaString("maccatalyst"));
+			if (OperatingSystem.IsMacOS())
+				return new LuaTuple(new LuaString("macos"));
+			if (OperatingSystem.IsIOS())
+				return new LuaTuple(new LuaString("ios"));
+			if (OperatingSystem.IsTvOS())
+				return new LuaTuple(new LuaString("tvos"));
+			if (OperatingSystem.IsWasi())
+				return new LuaTuple(new LuaString("wasi"));
+			if (OperatingSystem.IsWatchOS())
+				return new LuaTuple(new LuaString("watchos"));
+			if (OperatingSystem.IsBrowser())
+				return new LuaTuple(new LuaString("browser"));
 			return new LuaTuple(new LuaString("unknown"));
 		}
 

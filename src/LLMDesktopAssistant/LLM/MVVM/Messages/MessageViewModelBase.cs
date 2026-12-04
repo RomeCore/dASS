@@ -1,5 +1,10 @@
 using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Layout;
 using CommunityToolkit.Mvvm.Input;
+using LLMDesktopAssistant.Controls.Markdown;
+using LLMDesktopAssistant.Controls.Markdown.CodeBlocks;
+using LLMDesktopAssistant.Controls.Markdown.Selection;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.LLM.Services;
@@ -17,6 +22,23 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		/// </summary>
 		public ChatMessage Message => branchedMessage.Message;
 
+		/// <summary>
+		/// Gets a value indicating whether the message belongs to the user's side of the chat: a user message, or
+		/// an agent message sent by an agent that identifies as a user.
+		/// </summary>
+		public bool IsUserRole { get; }
+
+		/// <summary>
+		/// Gets the horizontal alignment of the message content, this is based on sender's role.
+		/// </summary>
+		public HorizontalAlignment Alignment { get; }
+
+		/// <summary>
+		/// Gets the alignment of the wrapped content inside the message (chips, tool calls),
+		/// this is based on sender's role.
+		/// </summary>
+		public WrapPanelItemsAlignment WrapAlignment { get; }
+
 		private LocaleKeyBase? _error;
 		/// <summary>
 		/// Gets the error message associated with the message, if any. Shared by every message type.
@@ -26,6 +48,11 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			get => _error;
 			private set => SetProperty(ref _error, value);
 		}
+
+		/// <summary>
+		/// Gets the working directory snapshot at the moment that message is created.
+		/// </summary>
+		public string WorkingDirectorySnapshot { get; }
 
 		public ICommand RegenerateCommand { get; }
 		public ICommand ResendCommand { get; }
@@ -47,6 +74,34 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		public bool BranchSelectionAvailable => branchedMessage.AvailableBranchesCount > 1;
 
 		public ChatViewModel ChatViewModel { get; }
+
+		private IMarkdownSelectionProcessorsProvider? _selectionProcessorsProvider;
+		/// <summary>
+		/// Gets the actions the message's markdown selection toolbar offers: copying the selection and quoting it
+		/// into this chat's input as a quote part.
+		/// </summary>
+		public IMarkdownSelectionProcessorsProvider SelectionProcessorsProvider =>
+			_selectionProcessorsProvider ??= new CompositeSelectionProcessorsProvider(
+				MarkdownSelectionProcessorProviders.Resolve(ChatViewModel.Chat.Services, MarkdownExtensionScope.Message),
+				new MarkdownSelectionProcessorsProvider(
+					new QuoteSelectionProcessor(ChatViewModel.ChatBottomPanel.UserInput)));
+
+		private IReadOnlyList<ICodeBlockPreviewProvider>? _codeBlockPreviewProviders;
+		/// <summary>
+		/// Gets the preview tabs the code blocks of this message offer (a diagram, a page, a formula), resolved for
+		/// the message surface.
+		/// </summary>
+		public IReadOnlyList<ICodeBlockPreviewProvider> CodeBlockPreviewProviders =>
+			_codeBlockPreviewProviders ??= MarkdownExtensionProviders.Resolve<ICodeBlockPreviewProvider>(
+				ChatViewModel.Chat.Services, MarkdownExtensionScope.Message);
+
+		private IReadOnlyList<IMarkdownCodeBlockActionProvider>? _codeBlockActionProviders;
+		/// <summary>
+		/// Gets the buttons the code blocks of this message offer (copy, save, ...), resolved for the message surface.
+		/// </summary>
+		public IReadOnlyList<IMarkdownCodeBlockActionProvider> CodeBlockActionProviders =>
+			_codeBlockActionProviders ??= MarkdownExtensionProviders.Resolve<IMarkdownCodeBlockActionProvider>(
+				ChatViewModel.Chat.Services, MarkdownExtensionScope.Message);
 
 		/// <summary>
 		/// The tool-call list part of the message. Always created; visibility is managed internally.
@@ -71,35 +126,25 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		public bool RenderMarkdown
 		{
 			get => _renderMarkdown;
-			set
-			{
-				if (SetProperty(ref _renderMarkdown, value))
-					OnRenderMarkdownChanged();
-			}
+			set => SetProperty(ref _renderMarkdown, value);
 		}
 
-		private bool _isDisabledForAgents;
-		/// <summary>
-		/// Gets or sets a value indicating whether the message is hidden from every agent. The state is kept on the
-		/// message itself, so it is persisted and shared by every view of the chat.
-		/// </summary>
-		public bool IsDisabledForAgents
+		private bool _isOtherBeingEdited = false;
+		public bool IsOtherBeingEdited
 		{
-			get => _isDisabledForAgents;
+			get => _isOtherBeingEdited;
 			set
 			{
-				if (SetProperty(ref _isDisabledForAgents, value))
-				{
-					Message.IsDisabledForAgents = value;
+				if (SetProperty(ref _isOtherBeingEdited, value))
 					RaisePropertyChanged(nameof(ContentOpacity));
-				}
 			}
 		}
 
 		/// <summary>
 		/// Gets the opacity of the whole message: a message hidden from agents is dimmed.
 		/// </summary>
-		public double ContentOpacity => IsDisabledForAgents ? 0.55 : 1.0;
+		public double ContentOpacity => (Message.IsDisabledForAgents ? 0.55 : 1.0)
+			* (IsOtherBeingEdited ? 0.3 : 1.0);
 
 		/// <summary>
 		/// Gets a value indicating whether the message contains tool calls.
@@ -111,15 +156,25 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			this.branchedMessage = branchedMessage;
 			ChatViewModel = chatVM;
 			chatOperator = chatVM.Chat.Services.GetRequiredService<IChatOperationService>();
+			var wdAccess = chatVM.Chat.Services.GetRequiredService<IWorkingDirectoryAccessService>();
 
-			ToolCalls = new ToolCallListViewModel(branchedMessage.Message, chatVM.Chat);
-			AdditionalData = new AdditionalChatDataCollectionViewModel(branchedMessage.Message.AdditionalData);
+			// An agent that identifies as a user speaks on the user's side of the chat.
+			IsUserRole = Message is not AssistantMessage assistantMessage || assistantMessage.IsUserLike;
+
+			var alignment = IsUserRole ? MessageAlignment.Right : MessageAlignment.Left;
+			Alignment = alignment.Horizontal;
+			WrapAlignment = alignment.Wrap;
+
+			WorkingDirectorySnapshot = Message.AdditionalData.TryGet<WorkingDirectorySnapshotData>()?.Workdir
+				?? wdAccess.GetWorkingDirectory();
+
+			ToolCalls = new ToolCallListViewModel(branchedMessage.Message, chatVM.Chat) { Alignment = alignment };
+			AdditionalData = new AdditionalChatDataCollectionViewModel(branchedMessage.Message.AdditionalData) { Alignment = alignment };
 
 			Error = Message.Error;
 			Message.PropertyChanged += OnMessagePropertyChanged;
 
 			_renderMarkdown = DefaultRenderMarkdown;
-			_isDisabledForAgents = Message.IsDisabledForAgents;
 
 			ToolCalls.PropertyChanged += OnToolCallsPropertyChanged;
 
@@ -160,17 +215,8 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			else if (e.PropertyName == nameof(ChatMessage.IsDisabledForAgents))
 				InvokeUI(() =>
 				{
-					_isDisabledForAgents = Message.IsDisabledForAgents;
-					RaisePropertyChanged(nameof(IsDisabledForAgents));
 					RaisePropertyChanged(nameof(ContentOpacity));
 				});
-		}
-
-		/// <summary>
-		/// Called when <see cref="RenderMarkdown"/> changes; used to propagate the mode to the textual parts.
-		/// </summary>
-		protected virtual void OnRenderMarkdownChanged()
-		{
 		}
 
 		protected override void Dispose(bool disposing)

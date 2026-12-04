@@ -6,13 +6,16 @@ using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Search;
 using LLMDesktopAssistant.LLM.Services.Agents;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Contexts;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Tools.Implementations
 {
 	/// <summary>
 	/// The addon tools ('addon-search', 'addon-list_available' and 'addon-info') that search, list and
-	/// inspect the addons available to the calling agent (skills, sub-agents, tools and Lua scripts)
+	/// inspect the addons available to the calling agent (skills, sub-agents, tools, prompt contexts, Lua scripts and slash commands)
 	/// through the per-kind <see cref="IAddonAgenticSearchProvider"/> instances.
 	/// </summary>
 	/// <remarks>
@@ -24,7 +27,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 	/// </para>
 	/// <para>
 	/// Every provider renders its own body (tools render the argument schema, skills render the loading
-	/// hint, etc.), while the group header ('Title — UsageHint') is rendered by the tools themselves.
+	/// hint, etc.), while the group header ('Title - UsageHint') is rendered by the tools themselves.
 	/// </para>
 	/// <para>
 	/// The valid 'kinds' filter values are the <see cref="IAddonTypeDescriptor.Type"/> strings of the
@@ -60,7 +63,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			var allSearchableKinds = AddonKind.None;
 
 			// The filter values are the addon type strings (for example, 'skills', 'agents' or
-			// 'scripts/lua') of the descriptors that have a provider — the same source
+			// 'scripts/lua') of the descriptors that have a provider - the same source
 			// the addon system itself uses.
 			foreach (var provider in _providers)
 			{
@@ -84,7 +87,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Executor = SearchAddons,
 				IsFixed = true,
 				Name = "addon-search",
-				Description = "Searches the addons available to you (skills, sub-agents, tools and Lua scripts) " +
+				Description = "Searches the addons available to you (skills, sub-agents, tools, etc.) " +
 					"by a free-form query over their names, tags and descriptions. Hidden addons are included.",
 				NameKey = Locale.GetKey("tool.name.addon-search"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-search"),
@@ -98,8 +101,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Executor = ListAvailableAddons,
 				IsFixed = true,
 				Name = "addon-list_available",
-				Description = "Lists the names of every addon available to you (skills, sub-agents, tools and " +
-					"Lua scripts), grouped by kind. Hidden addons are included.",
+				Description = "Lists the names of every addon available to you (skills, sub-agents, tools, etc.), grouped by kind. Hidden addons are included.",
 				NameKey = Locale.GetKey("tool.name.addon-list_available"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-list_available"),
 				CategoryKey = Locale.GetKey("tool.category.addons"),
@@ -121,10 +123,11 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			});
 		}
 
-		private ReactiveToolResult SearchAddons(
+		private ToolExecutionResult SearchAddons(
 			[Description("The free-form search query, for example 'code review' or 'postgres migrations'.")]
+			[MainArgument]
 			string query,
-			ToolExecutionContext ctx,
+			IToolExecutionContext ctx,
 			[Description("Optional filters by addon type. Omit the parameter to use all available kinds.")]
 			string[]? kinds = null,
 			[Description("The maximum number of matches per addon kind.")]
@@ -134,15 +137,17 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			bool detailed = false)
 		{
 			if (string.IsNullOrWhiteSpace(query))
-				return CreateError("The search query must not be empty.");
+				return CreateError(ctx.Call, "The search query must not be empty.");
 
 			var kindsError = TryParseKinds(kinds, out var kindsFilter);
 			if (kindsError is not null)
-				return CreateError(kindsError);
+				return CreateError(ctx.Call, kindsError);
 
 			maxResults = Math.Clamp(maxResults <= 0 ? DefaultMaxResults : maxResults, 1, MaxResultsLimit);
 
-			var agent = _agentManager.TryGetSenderAgentDescriptor(ctx.Message);
+			var agent = ctx is ChatToolExecutionContext chatContext
+				? _agentManager.TryGetSenderAgentDescriptor(chatContext.Message)
+				: null;
 
 			var builder = new StringBuilder();
 			foreach (var provider in _providers)
@@ -157,42 +162,37 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				if (builder.Length > 0)
 					builder.AppendLine();
 
-				builder.Append("**").Append(provider.Title).Append("** — ")
+				builder.Append("**").Append(provider.Title).Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
 				builder.AppendLine(body);
 			}
 
+			ctx.Call.SetStatus(MaterialIconKind.Search, $"**{query}**");
+			ctx.Call.UseMarkdown = true;
+
 			if (builder.Length == 0)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.Search,
-					StatusTitle = $"**{query}**",
-					ResultContent = $"No addons matched \"{query}\". Try different or fewer terms" +
-						(kindsFilter == _allSearchableKinds ? "." : " or omit the 'kinds' filter."),
-					UseMarkdown = true
-				}.CompleteWithSuccess();
+				ctx.Call.SetResult($"No addons matched \"{query}\". Try different or fewer terms" +
+					(kindsFilter == _allSearchableKinds ? "." : " or omit the 'kinds' filter."));
+				return ToolExecutionResult.Succeeded;
 			}
 
-			return new ReactiveToolResult
-			{
-				StatusIcon = MaterialIconKind.Search,
-				StatusTitle = $"**{query}**",
-				ResultContent = builder.ToString(),
-				UseMarkdown = true
-			}.CompleteWithSuccess();
+			ctx.Call.SetResult(builder.ToString());
+			return ToolExecutionResult.Succeeded;
 		}
 
-		private ReactiveToolResult ListAvailableAddons(
-			ToolExecutionContext ctx,
+		private ToolExecutionResult ListAvailableAddons(
+			IToolExecutionContext ctx,
 			[Description("Optional filters by addon type. Omit the parameter to use all available kinds.")]
 			string[]? kinds = null)
 		{
 			var kindsError = TryParseKinds(kinds, out var kindsFilter);
 			if (kindsError is not null)
-				return CreateError(kindsError, MaterialIconKind.FormatListBulleted);
+				return CreateError(ctx.Call, kindsError, MaterialIconKind.FormatListBulleted);
 
-			var agent = _agentManager.TryGetSenderAgentDescriptor(ctx.Message);
+			var agent = ctx is ChatToolExecutionContext chatContext
+				? _agentManager.TryGetSenderAgentDescriptor(chatContext.Message)
+				: null;
 
 			var builder = new StringBuilder();
 			foreach (var provider in _providers)
@@ -207,41 +207,39 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				if (builder.Length > 0)
 					builder.AppendLine();
 
-				builder.Append("**").Append(provider.Title).Append("** — ")
+				builder.Append("**").Append(provider.Title).Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
 				builder.AppendLine(body);
 			}
 
+			ctx.Call.SetStatusIcon(MaterialIconKind.FormatListBulleted);
+			ctx.Call.UseMarkdown = true;
+
 			if (builder.Length == 0)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FormatListBulleted,
-					ResultContent = kindsFilter == _allSearchableKinds
-						? "No addons are available to you."
-						: "No addons are available for the specified kinds.",
-					UseMarkdown = true
-				}.CompleteWithSuccess();
+				ctx.Call.SetResult(kindsFilter == _allSearchableKinds
+					? "No addons are available to you."
+					: "No addons are available for the specified kinds.");
+				return ToolExecutionResult.Succeeded;
 			}
 
-			return new ReactiveToolResult
-			{
-				StatusIcon = MaterialIconKind.FormatListBulleted,
-				ResultContent = builder.ToString(),
-				UseMarkdown = true
-			}.CompleteWithSuccess();
+			ctx.Call.SetResult(builder.ToString());
+			return ToolExecutionResult.Succeeded;
 		}
 
-		private ReactiveToolResult GetAddonInfo(
+		private ToolExecutionResult GetAddonInfo(
 			[Description("The exact addon name, it can be a tool name or skill name.")]
+			[MainArgument]
 			string name,
-			ToolExecutionContext ctx)
+			IToolExecutionContext ctx)
 		{
 			if (string.IsNullOrWhiteSpace(name))
-				return CreateError("The addon name must not be empty.", MaterialIconKind.Information);
+				return CreateError(ctx.Call, "The addon name must not be empty.", MaterialIconKind.Information);
 
 			name = name.Trim();
-			var agent = _agentManager.TryGetSenderAgentDescriptor(ctx.Message);
+			var agent = ctx is ChatToolExecutionContext chatContext
+				? _agentManager.TryGetSenderAgentDescriptor(chatContext.Message)
+				: null;
 
 			var builder = new StringBuilder();
 			foreach (var provider in _providers)
@@ -252,30 +250,23 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 				if (builder.Length > 0)
 					builder.AppendLine();
-				builder.Append("**").Append(provider.Title).Append("** — ")
+				builder.Append("**").Append(provider.Title).Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
 				builder.AppendLine(body);
 			}
 
+			ctx.Call.SetStatus(MaterialIconKind.Information, $"**{name}**");
+			ctx.Call.UseMarkdown = true;
+
 			if (builder.Length == 0)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.Information,
-					StatusTitle = $"**{name}**",
-					ResultContent = $"No addon with the exact name \"{name}\" is available to you. " +
-						"Use `addon-list_available` to see the exact available names.",
-					UseMarkdown = true
-				}.CompleteWithError();
+				ctx.Call.SetResult($"No addon with the exact name \"{name}\" is available to you. " +
+					"Use `addon-list_available` to see the exact available names.");
+				return ToolExecutionResult.Failed;
 			}
 
-			return new ReactiveToolResult
-			{
-				StatusIcon = MaterialIconKind.Information,
-				StatusTitle = $"**{name}**",
-				ResultContent = builder.ToString(),
-				UseMarkdown = true
-			}.CompleteWithSuccess();
+			ctx.Call.SetResult(builder.ToString());
+			return ToolExecutionResult.Succeeded;
 		}
 
 		/// <summary>
@@ -283,11 +274,12 @@ namespace LLMDesktopAssistant.Tools.Implementations
 		/// 'kinds' parameter: the values are the <see cref="IAddonTypeDescriptor.Type"/> strings of the
 		/// descriptors that have a provider, so the model always sees the real list.
 		/// </summary>
-		private void ModifyArgumentSchema(JsonObject schema)
+		private void ModifyArgumentSchema(string name, JsonObject schema)
 		{
-			if (schema["properties"] is not JsonObject properties ||
-				properties["kinds"] is not JsonObject kindsProperty)
+			if (name != "kinds")
 				return;
+
+			var kindsProperty = schema;
 
 			var values = new JsonArray();
 			foreach (var type in _searchableTypes)
@@ -338,14 +330,12 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			return type.Replace('\\', '/').Trim().Trim('/');
 		}
 
-		private static ReactiveToolResult CreateError(string message, VisualIconKind? icon = null)
+		private static ToolExecutionResult CreateError(IToolCall call, string message, VisualIconKind? icon = null)
 		{
-			return new ReactiveToolResult
-			{
-				StatusIcon = icon ?? (VisualIconKind)MaterialIconKind.Search,
-				ResultContent = message,
-				UseMarkdown = true
-			}.CompleteWithError();
+			call.SetStatusIcon(icon ?? (VisualIconKind)MaterialIconKind.Search);
+			call.SetResult(message);
+			call.UseMarkdown = true;
+			return ToolExecutionResult.Failed;
 		}
 	}
 }

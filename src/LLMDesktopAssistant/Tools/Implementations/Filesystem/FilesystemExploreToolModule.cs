@@ -1,12 +1,14 @@
 using System.ComponentModel;
-using System.IO.Enumeration;
 using System.Text;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Services;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Utils;
 using LLMDesktopAssistant.Utils.Files;
+using LLMDesktopAssistant.Utils.Patterns;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
@@ -28,6 +30,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				Executor = Explore,
 				StreamingAnalyzer = ExploreStreaming,
 				PreviewExecutor = ExplorePreview,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzePathRead,
 				Name = "fs-read_entry",
 				Aliases = ["fs-read_file", "read_file", "fs-read_directory", "read_directory"],
 				Description = """
@@ -43,18 +46,16 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			});
 		}
 
-		private StreamingToolArgumentsAnalysisResult ExploreStreaming(
+		private StreamingToolAnalysisResult ExploreStreaming(
+			IToolExecutionContext ctx,
 			string? path)
 		{
 			path ??= "?";
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.File,
-				StatusTitle = $"**{path}**"
-			};
+			ctx.Call.SetStatus(MaterialIconKind.File, $"**{path.MarkdownEscape()}**");
+			return StreamingToolAnalysisResult.Continue;
 		}
 
-		private PreviewToolExecutionResult? ExplorePreview(string path,
+		private PreviewToolExecutionResult? ExplorePreview(IToolExecutionContext ctx, string path,
 			[SharedContext] out string? fullPath,
 			int startLine = 0, int endLine = 0, int maxLineLength = 0,
 			[Inject] DetectSecretsSharp.Core.Scanner scanner = default!)
@@ -96,20 +97,21 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 					if (secrets.HasSecrets)
 					{
+						ctx.Call.SetStatus(directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode,
+							LocalizationManager.LocalizeStaticFormat("tool.status.fs-read_entry.secrets", $"**{path}**"));
+
 						return new PreviewToolExecutionResult
 						{
-							StatusIcon = directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode,
-							StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.fs-read_entry.secrets", $"**{path}**"),
 							ExpectedBehaviour = ToolBehaviour.ReadSecrets | ToolBehaviour.FileRead |
 								(directoryExists ? ToolBehaviour.DirectoryRead : 0) |
 								(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
 						};
 					}
 
+					ctx.Call.SetStatus(directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode, $"**{path.MarkdownEscape()}**");
+
 					return new PreviewToolExecutionResult
 					{
-						StatusIcon = directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode,
-						StatusTitle = $"**{path}**",
 						ExpectedBehaviour = ToolBehaviour.FileRead |
 							(directoryExists ? ToolBehaviour.DirectoryRead : 0) |
 							(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
@@ -118,38 +120,40 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (directoryExists)
 				{
+					ctx.Call.SetStatus(MaterialIconKind.Folder, $"**{path.MarkdownEscape()}**");
+
 					return new PreviewToolExecutionResult
 					{
-						StatusIcon = MaterialIconKind.Folder,
-						StatusTitle = $"**{path}**",
 						ExpectedBehaviour = ToolBehaviour.DirectoryRead |
 							(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
 					};
 				}
 
+				ctx.Call.SetStatus(MaterialIconKind.FileTextError, $"**{path.MarkdownEscape()}**");
+				ctx.Call.SetResult($"No such file or directory found: '{path}'.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileTextError,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"No such file or directory found: '{path}'."
+					InterruptingSuccess = false
 				};
 			}
 			catch (Exception ex)
 			{
 				fullPath = null;
+				ctx.Call.SetResult($"Error reading file: {ex.Message}");
+
 				return new PreviewToolExecutionResult
 				{
-					InterruptingSuccess = false,
-					InterruptingContent = $"Error reading file: {ex.Message}"
+					InterruptingSuccess = false
 				};
 			}
 		}
 
-		private async Task<ReactiveToolResult> Explore(
+		private async Task<ToolExecutionResult> Explore(
+			IToolExecutionContext ctx,
 			[Description("The path of the entry to read. Leave empty to read the current working directory.")]
-			string path, [SharedContext] string? fullPath,
+			[MainArgument] [PathArgument] string path, [SharedContext] string? fullPath,
 			[Description("The 1-based index of the first line to read. Only for files.")]
 			int startLine = 0,
 			[Description("The 1-based index of the last line to read. Only for files.")]
@@ -164,17 +168,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			int offset = 0,
 			[Description("The maximum number of filesystem entries to return. Only for directories.")]
 			int maxEntries = 500,
-			[Description("The list of directories to ignore. Each directory can be a pattern (e.g. '.*' to ignore all directories that starts with dot). Only for directories.")]
+			[Description("Names or single-segment patterns of entries to skip. A matching directory is not descended into. Examples: ['.git', 'obj'], ['.*']. Only for directories.")]
 			[DefaultValue(new string[]{ ".git", Directories.WorkingHome })]
 			string[]? ignoreDirectories = null)
 		{
-			var result = new ReactiveToolResult
-			{
-				StatusIcon = MaterialIconKind.FileEye,
-				StatusTitle = $"**{path}**"
-			};
+			ctx.Call.SetStatus(MaterialIconKind.FileEye, $"**{path.MarkdownEscape()}**");
 
-			_ = Task.Run(() =>
+			return await Task.Run(() =>
 			{
 				try
 				{
@@ -205,15 +205,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 						if (directoryExists)
 						{
-							result.StatusIcon = MaterialIconKind.FolderEye;
-							result.StatusTitle = $"**{path}**";
+							ctx.Call.SetStatus(MaterialIconKind.FolderEye, $"**{path.MarkdownEscape()}**");
 						}
 						else
 						{
-							result.StatusIcon = MaterialIconKind.FileEye;
-							result.StatusTitle = endShown == totalLines ?
+							ctx.Call.SetStatus(MaterialIconKind.FileEye, endShown == totalLines ?
 								(startLine == 1 ? $"**{path}**" : $"**{path}** *({startLine}~{endShown})*") :
-								$"**{path}** *({startLine}~{endShown} / {totalLines})*";
+								$"**{path}** *({startLine}~{endShown} / {totalLines})*");
 						}
 
 						if (lines.Count == 0)
@@ -242,7 +240,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 							maxDepth = 1;
 
 						int totalCount = 0;
-						ignoreDirectories ??= [".git", Directories.WorkingHome];
+						var ignorePatterns = ignoreDirectories ?? [".git", Directories.WorkingHome];
+						var ignore = GlobTextSet.ParseNames(ignorePatterns, GlobCase.PlatformDefault);
 
 						void Traverse(string currentPath, int depth, string indent)
 						{
@@ -281,7 +280,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 									totalCount++;
 
-									if (ignoreDirectories.Any(igdir => FileSystemName.MatchesSimpleExpression(igdir, name)))
+									if (ignore.Matches(name))
 										sb.AppendLine($"{indent}  Directory ignored");
 									else
 										Traverse(entry, depth + 1, indent + "  ");
@@ -314,8 +313,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 						sb.AppendLine($"Path: {path}");
 						sb.AppendLine($"Max depth: {maxDepth}");
 						sb.AppendLine($"Offset: {offset}, Max entries: {maxEntries}");
-						if (ignoreDirectories.Length > 0)
-							sb.AppendLine($"Ignored directories: {string.Join(", ", ignoreDirectories)}");
+						if (ignorePatterns.Length > 0)
+							sb.AppendLine($"Ignored directories: {string.Join(", ", ignorePatterns)}");
 						else
 							sb.AppendLine("No ignored directories.");
 						sb.AppendLine();
@@ -334,39 +333,33 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 						if (!fileExists)
 						{
-							result.StatusIcon = MaterialIconKind.FolderEye;
+							ctx.Call.SetStatusIcon(MaterialIconKind.FolderEye);
 
 							int startEntry = offset;
 							int totalEntries = totalCount;
 							int endEntry = Math.Min(offset + maxEntries, totalEntries);
 							string boldDirName = string.IsNullOrWhiteSpace(path) ? "" : $"**{path}**";
-							result.StatusTitle = endEntry == totalEntries ?
+							ctx.Call.SetStatusTitle(endEntry == totalEntries ?
 								(startEntry == 0 ? boldDirName : $"{boldDirName} *({startEntry}~{endEntry})*") :
-								$"{boldDirName} *({startEntry}~{endEntry} / {totalEntries})*";
+								$"{boldDirName} *({startEntry}~{endEntry} / {totalEntries})*");
 						}
 					}
 					if (!anyExists)
 					{
-						result.StatusIcon = MaterialIconKind.FileDocumentError;
-						result.StatusTitle = $"**{path}**";
-						result.ResultContent = $"No such file or directory found: '{path}'.";
-						result.CompleteWithError();
-						return;
+						ctx.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{path.MarkdownEscape()}**");
+						ctx.Call.SetResult($"No such file or directory found: '{path}'.");
+						return ToolExecutionResult.Failed;
 					}
 
-					result.ResultContent = sb.ToString();
-					result.CompleteWithSuccess();
-					return;
+					ctx.Call.SetResult(sb.ToString());
+					return ToolExecutionResult.Succeeded;
 				}
 				catch (Exception ex)
 				{
-					result.ResultContent = $"Error reading file: {ex.Message}";
-					result.CompleteWithError();
-					return;
+					ctx.Call.SetResult($"Error reading file: {ex.Message}");
+					return ToolExecutionResult.Failed;
 				}
 			});
-
-			return result;
 		}
 	}
 }

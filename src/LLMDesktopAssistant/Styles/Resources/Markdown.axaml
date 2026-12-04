@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+					xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<!--
+		Only the surfaces that are genuinely markdown-specific live here: the alert colours now resolve to
+		the Status* and Primary role families, and the type scale comes from TypographyProvider.
+	-->
+
+	<ResourceDictionary.ThemeDictionaries>
+
+		<ResourceDictionary x:Key="Light">
+			<SolidColorBrush x:Key="CodeBlockBackground" Color="#FFF6F8FA"/>
+			<SolidColorBrush x:Key="CodeBlockBarBackground" Color="#FFEAEEF2"/>
+			<SolidColorBrush x:Key="CodeBlockBorderBrush" Color="#FFD0D7DE"/>
+			<SolidColorBrush x:Key="CodeBlockTabSelectedBackground" Color="#FFD0D7DE"/>
+		</ResourceDictionary>
+
+		<ResourceDictionary x:Key="Dark">
+			<SolidColorBrush x:Key="CodeBlockBackground" Color="#FF151515"/>
+			<SolidColorBrush x:Key="CodeBlockBarBackground" Color="#FF232326"/>
+			<SolidColorBrush x:Key="CodeBlockBorderBrush" Color="#FF38383E"/>
+			<SolidColorBrush x:Key="CodeBlockTabSelectedBackground" Color="#FF38383E"/>
+		</ResourceDictionary>
+
+	</ResourceDictionary.ThemeDictionaries>
+
+
+</ResourceDictionary>

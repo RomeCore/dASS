@@ -3,6 +3,7 @@ using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Providers;
 using LLMDesktopAssistant.Utils;
@@ -62,7 +63,8 @@ namespace LLMDesktopAssistant.LLM.Services
 			
 			try
 			{
-				var namingLLM = modelManager.TryGetModel(chatSettings.Settings.Memory.GetEffectiveSummarization().SummarizerModel);
+				var namingModelName = chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Naming);
+				var namingLLM = modelManager.TryGetModel(namingModelName);
 				if (namingLLM == null)
 				{
 					Log.Warning("Cannot name chat: no naming LLM available.");
@@ -76,6 +78,8 @@ namespace LLMDesktopAssistant.LLM.Services
 				var namingTask = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 				{
 					TaskName = LocalizationManager.LocalizeStatic("chat.naming.task"),
+					Source = AgentTaskLaunchSource.Internal,
+					SourceId = "chat-naming",
 					TriggeredChat = chat,
 					Model = namingLLM,
 					InitialMessages = [
@@ -94,6 +98,7 @@ namespace LLMDesktopAssistant.LLM.Services
 
 				string? title = null;
 				string? topic = null;
+				string? subTopic = null;
 
 				try
 				{
@@ -105,6 +110,9 @@ namespace LLMDesktopAssistant.LLM.Services
 
 					if (root.TryGetProperty("topic", out var topicEl) && topicEl.ValueKind == System.Text.Json.JsonValueKind.String)
 						topic = topicEl.GetString();
+
+					if (root.TryGetProperty("subtopic", out var subTopicEl) && subTopicEl.ValueKind == System.Text.Json.JsonValueKind.String)
+						subTopic = subTopicEl.GetString();
 				}
 				catch (System.Text.Json.JsonException)
 				{
@@ -119,6 +127,11 @@ namespace LLMDesktopAssistant.LLM.Services
 				if (!string.IsNullOrWhiteSpace(topic))
 				{
 					chat.Topic = topic.Trim();
+				}
+
+				if (!string.IsNullOrWhiteSpace(subTopic))
+				{
+					chat.SubTopic = subTopic.Trim();
 				}
 
 				return true;

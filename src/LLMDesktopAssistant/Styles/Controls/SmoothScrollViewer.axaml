@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+										xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+										xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling">
+
+	<!--
+		The smooth viewer needs its own theme, not a tweak of ScrollViewer: the presenter is created by the
+		template, and PART_ContentPresenter must be a SmoothScrollContentPresenter. Everything else - the
+		bar placement, the separator, the auto-hide spans - mirrors the ScrollViewer theme.
+	-->
+
+	<ControlTheme x:Key="{x:Type scroll:SmoothScrollViewer}"
+								TargetType="scroll:SmoothScrollViewer">
+		<Setter Property="Background" Value="#00000000" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
+					<scroll:SmoothScrollContentPresenter Name="PART_ContentPresenter"
+																							 Grid.Row="0"
+																							 Grid.Column="0"
+																							 Background="{TemplateBinding Background}"
+																							 HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+																							 VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
+																							 HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+																							 VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+																							 Padding="{TemplateBinding Padding}"
+																							 ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
+						<scroll:SmoothScrollContentPresenter.GestureRecognizers>
+							<ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+																			 CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ContentPresenter}"
+																			 IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ContentPresenter}"
+																			 Offset="{Binding Offset, ElementName=PART_ContentPresenter}"
+																			 Viewport="{Binding Viewport, ElementName=PART_ContentPresenter}"
+																			 Extent="{Binding Extent, ElementName=PART_ContentPresenter}" />
+						</scroll:SmoothScrollContentPresenter.GestureRecognizers>
+					</scroll:SmoothScrollContentPresenter>
+					<ScrollBar Name="PART_HorizontalScrollBar"
+										 Orientation="Horizontal"
+										 Grid.Row="1" />
+					<ScrollBar Name="PART_VerticalScrollBar"
+										 Orientation="Vertical"
+										 Grid.Column="1" />
+					<Panel Name="PART_ScrollBarsSeparator"
+								 Grid.Row="1"
+								 Grid.Column="1"
+								 Background="{DynamicResource PanelBackground}"
+								 Opacity="0" />
+				</Grid>
+			</ControlTemplate>
+		</Setter>
+
+		<Style Selector="^[IsExpanded=true] /template/ Panel#PART_ScrollBarsSeparator">
+			<Setter Property="Opacity" Value="1" />
+		</Style>
+		<Style Selector="^[AllowAutoHide=True] /template/ scroll|SmoothScrollContentPresenter#PART_ContentPresenter">
+			<Setter Property="Grid.ColumnSpan" Value="2" />
+			<Setter Property="Grid.RowSpan" Value="2" />
+		</Style>
+	</ControlTheme>
+
+</ResourceDictionary>

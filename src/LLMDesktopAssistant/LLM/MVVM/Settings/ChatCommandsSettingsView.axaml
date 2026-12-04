@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -14,46 +14,31 @@
 
 	<StackPanel Margin="8" Spacing="8">
 
-		<!-- Available commands header -->
-		<Grid ColumnDefinitions="*,Auto">
-			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.commands.available}"
-					   FontSize="{DynamicResource FontSizeL}"
-					   FontWeight="Bold"
-					   VerticalAlignment="Center"/>
-
-			<Button Grid.Column="1"
-					Command="{Binding List.RefreshCommand}"
-					Classes="IconButton"
-					ToolTip.Tip="{loc:Loc settings.commands.refresh}">
-				<ico:VisualIcon Kind="Refresh"/>
-			</Button>
-		</Grid>
-
-		<TextBlock Text="{loc:Loc settings.commands.available.hint}"
-				   Opacity="0.6"
-				   TextWrapping="Wrap"/>
-
 		<!-- Master gate -->
 		<CheckBox Content="{loc:Loc settings.commands.enabled}"
-				  IsChecked="{Binding CommandSettings.EnableCommands, Mode=TwoWay}"/>
+				  IsChecked="{Binding CommandSettings.AddonsCategoryEnabled, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.commands.enabled.hint}"
 				   Opacity="0.5"
 				   FontSize="11"
 				   Margin="24,0,0,4"
 				   TextWrapping="Wrap"/>
-
+		
+		<Separator Classes="flush"/>
+		
 		<!-- Command set selection -->
-		<Grid ColumnDefinitions="*,Auto">
+		<Grid ColumnDefinitions="*,Auto,Auto">
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.commands.set}"
+					   Text="{loc:Loc settings.commands.settings}"
+					   FontSize="{DynamicResource FontSizeL}"
+					   FontWeight="Bold"
 					   VerticalAlignment="Center"/>
 
 			<ComboBox Grid.Column="1"
 					  ItemsSource="{x:Static set:InheritanceLevelItem.AllProfile}"
 					  SelectedItem="{Binding SelectedCommandsSetInheritance}"
 					  VerticalAlignment="Center"
+					  Margin="0,0,8,0"
 					  MinWidth="120">
 
 				<ComboBox.ItemTemplate>
@@ -63,7 +48,18 @@
 				</ComboBox.ItemTemplate>
 
 			</ComboBox>
+			
+			<Button Grid.Column="2"
+					Command="{Binding List.RefreshCommand}"
+					Classes="icon"
+					ToolTip.Tip="{loc:Loc settings.commands.refresh}">
+				<ico:VisualIcon Kind="Refresh"/>
+			</Button>
 		</Grid>
+		
+		<TextBlock Text="{loc:Loc settings.commands.available.hint}"
+				   Opacity="0.6"
+				   TextWrapping="Wrap"/>
 
 		<!-- Search + list -->
 		<cards:AddonListView DataContext="{Binding List}"/>

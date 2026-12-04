@@ -1,5 +1,6 @@
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Settings;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Utils;
 using static AvaloniaEdit.Document.TextDocumentWeakEventManager;
 
@@ -21,6 +22,16 @@ namespace LLMDesktopAssistant.Tools
 		{
 			get => _defaultApprovalLevel;
 			set => SetProperty(ref _defaultApprovalLevel, value);
+		}
+
+		private ToolsetAdvisorConfig _advisor = new();
+		/// <summary>
+		/// Gets or sets the advisor defaults every tool of this toolset starts from.
+		/// </summary>
+		public ToolsetAdvisorConfig Advisor
+		{
+			get => _advisor;
+			set => SetProperty(ref _advisor, value);
 		}
 	}
 }

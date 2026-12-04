@@ -1,32 +1,33 @@
 using System.Collections.Concurrent;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.Services;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 
 namespace LLMDesktopAssistant.Tools.Consents
 {
 	[Service(typeof(IToolMemorizationService))]
 	public class ToolMemorizationService : IToolMemorizationService
 	{
-		private readonly ConcurrentDictionary<(int ChatId, string ToolName), MemorizedDecision> _memorized = [];
+		private readonly ConcurrentDictionary<(Guid SessionId, string ToolName), MemorizedDecision> _memorized = [];
 
 		public void PushTaskAsyncScope()
 		{
 			ToolConsentTaskScope.Current = new();
 		}
 
-		public void MemorizeConsent(Chat? chat, string toolName, ToolConsentResult consentResult)
+		public void MemorizeConsent(Chat? chat, string toolName, ToolApprovalResult approval)
 		{
 			// "Always" is persisted into the toolset by the caller, "Once" is not memorized at all.
-			if (chat == null || consentResult.Memorization is ToolApprovalMemorization.Once or ToolApprovalMemorization.Always)
+			if (chat == null || approval.Memorization is ToolApprovalMemorization.Once or ToolApprovalMemorization.Always)
 				return;
 
-			if (consentResult.Memorization is ToolApprovalMemorization.Task && ToolConsentTaskScope.Current is { } currentScope)
+			if (approval.Memorization is ToolApprovalMemorization.Task && ToolConsentTaskScope.Current is { } currentScope)
 			{
-				currentScope.memorized[toolName] = new MemorizedDecision(consentResult.IsApproved, consentResult.Notes);
+				currentScope.memorized[toolName] = new MemorizedDecision(approval.Approved, approval.Notes);
 			}
 			else
 			{
-				_memorized[(chat.Id, toolName)] = new MemorizedDecision(consentResult.IsApproved, consentResult.Notes);
+				_memorized[(chat.SessionId, toolName)] = new MemorizedDecision(approval.Approved, approval.Notes);
 			}
 		}
 
@@ -36,13 +37,13 @@ namespace LLMDesktopAssistant.Tools.Consents
 				return [];
 
 			return _memorized
-				.Where(kv => kv.Key.ChatId == chat.Id)
+				.Where(kv => kv.Key.SessionId == chat.SessionId)
 				.Select(kv => new MemorizedConsentInfo(kv.Key.ToolName, kv.Value.Approved, kv.Value.Notes));
 		}
 
 		public bool ForgetConsent(Chat? chat, string toolName)
 		{
-			return chat != null && _memorized.TryRemove((chat.Id, toolName), out _);
+			return chat != null && _memorized.TryRemove((chat.SessionId, toolName), out _);
 		}
 
 		public void ClearConsents(Chat? chat)
@@ -50,7 +51,7 @@ namespace LLMDesktopAssistant.Tools.Consents
 			if (chat == null)
 				return;
 
-			foreach (var key in _memorized.Keys.Where(k => k.ChatId == chat.Id).ToList())
+			foreach (var key in _memorized.Keys.Where(k => k.SessionId == chat.SessionId).ToList())
 				_memorized.TryRemove(key, out _);
 		}
 
@@ -63,7 +64,7 @@ namespace LLMDesktopAssistant.Tools.Consents
 				if (currentScope.memorized.TryGetValue(toolName, out memorized))
 					hasDecision = true;
 
-			if (!hasDecision && chat != null && _memorized.TryGetValue((chat.Id, toolName), out memorized))
+			if (!hasDecision && chat != null && _memorized.TryGetValue((chat.SessionId, toolName), out memorized))
 				hasDecision = true;
 
 			if (hasDecision)

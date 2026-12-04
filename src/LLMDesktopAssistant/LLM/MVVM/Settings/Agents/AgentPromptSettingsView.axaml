@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -49,11 +49,7 @@
 				 MaxHeight="450"
 				 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"
-				   IsVisible="{Binding IsPreviewVisible}"/>
+		<Separator Classes="flush" IsVisible="{Binding IsPreviewVisible}"/>
 
 		<!-- ============================================================ -->
 		<!-- PROMPT LIBRARY SEARCH / PICKER                               -->
@@ -93,7 +89,7 @@
 
 			</Grid>
 			
-			<Border BorderBrush="{DynamicResource SecondaryAccentBrush}"
+			<Border BorderBrush="{DynamicResource PrimaryBorder}"
 					BorderThickness="1"
 					CornerRadius="4">
 				<ScrollViewer MaxHeight="500"
@@ -127,11 +123,7 @@
 
 		</StackPanel>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"
-				   Margin="0,2"/>
+		<Separator/>
 
 		<!-- ============================================================ -->
 		<!-- SYSTEM PROMPT SECTION                                        -->
@@ -193,7 +185,7 @@
 					</ComboBox>
 
 					<Button Grid.Column="1"
-							Classes="IconButton"
+							Classes="icon"
 							Command="{Binding SystemPromptSection.ClearCommand}"
 							ToolTip.Tip="{loc:Loc prompt.system_prompt.clear}"
 							Margin="4,0,0,0"
@@ -213,11 +205,7 @@
 
 		</StackPanel>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"
-				   Margin="0,4"/>
+		<Separator/>
 
 		<!-- ============================================================ -->
 		<!-- COMPONENTS SECTION                                           -->
@@ -280,11 +268,7 @@
 
 		</StackPanel>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"
-				   Margin="0,4"/>
+		<Separator/>
 
 		<!-- ============================================================ -->
 		<!-- PERSONA SECTION                                              -->
@@ -354,7 +338,7 @@
 					</ComboBox>
 
 					<Button Grid.Column="1"
-							Classes="IconButton"
+							Classes="icon"
 							Command="{Binding PersonaSection.ClearCommand}"
 							ToolTip.Tip="{loc:Loc prompt.persona.clear}"
 							Margin="4,0,0,0"
@@ -374,11 +358,7 @@
 
 		</StackPanel>
 
-		<!-- Separator -->
-		<Rectangle Height="1"
-				   Fill="{DynamicResource DefaultForeground}"
-				   Opacity="0.2"
-				   Margin="0,4"/>
+		<Separator/>
 
 		<!-- ============================================================ -->
 		<!-- SPECIALIZATION SECTION                                       -->
@@ -444,7 +424,7 @@
 					</ComboBox>
 
 					<Button Grid.Column="1"
-							Classes="IconButton"
+							Classes="icon"
 							Command="{Binding SpecializationSection.ClearCommand}"
 							ToolTip.Tip="{loc:Loc prompt.specialization.clear}"
 							Margin="4,0,0,0"

@@ -8,6 +8,8 @@ using LLMDesktopAssistant.Controls.Text;
 using LLMDesktopAssistant.InputCompletion;
 using LLMDesktopAssistant.LLM.MVVM;
 using LLMDesktopAssistant.SlashCommands;
+using LLMDesktopAssistant.SlashCommands.Arguments;
+using LLMDesktopAssistant.SlashCommands.Execution;
 using LLMDesktopAssistant.SlashCommands.Input;
 using LLMDesktopAssistant.Utils;
 
@@ -23,12 +25,24 @@ public sealed record HighlightSpanInfo(int Start, int End, string Kind)
 /// View model for the TextBox highlighting debug page: lets you "feel" the real slash-command highlighting and ghost
 /// preview inside <see cref="HighlightTextBox"/>. It runs the production <see cref="SlashCommandCompletionSource"/>
 /// (its analysis, its parse and its palette) behind the production <see cref="InputCompletionTransformProvider"/>, so
-/// what you see is what the chat input will do — only the completion session is a stand-in, because the real one needs
+/// what you see is what the chat input will do - only the completion session is a stand-in, because the real one needs
 /// a chat.
 /// </summary>
 [ViewModelFor(typeof(HighlightTextBoxDebugPageView))]
 public class HighlightTextBoxDebugPageViewModel : ViewModelBase
 {
+	private class DummyExecutor : ISlashCommandExecutor
+	{
+		public SlashCommandArgumentSchema? ArgumentSchema => null;
+
+		public Task<SlashCommandExecutionResult> ExecuteAsync(SlashCommandExecutionContext ctx, CancellationToken ct)
+		{
+			return Task.FromResult(new SlashCommandExecutionResult(false, null));
+		}
+
+		public static DummyExecutor Executor { get; } = new DummyExecutor();
+	}
+
 	public const string DefaultSample = """
 		/skill:grilling focus on concurrency
 		this second line is plain text, not a command
@@ -37,20 +51,28 @@ public class HighlightTextBoxDebugPageViewModel : ViewModelBase
 	// A couple of commands, including a shadowed name, so every palette state is reachable from the sample.
 	private static readonly SlashCommandInfo[] SampleCommands =
 	[
-		new() { Name = "grilling", Namespaces = ["skill", "matt-pocock"] },
-		new() { Name = "grilling", Namespaces = ["agent"] },
-		new() { Name = "web-searcher", Namespaces = ["agent"] },
-		new() { Name = "code-review", Namespaces = ["skill"] }
+		new() { Name = "grilling", Namespaces = ["skill", "matt-pocock"], Executor = DummyExecutor.Executor },
+		new() { Name = "grilling", Namespaces = ["agent"], Executor = DummyExecutor.Executor },
+		new() { Name = "web-searcher", Namespaces = ["agent"], Executor = DummyExecutor.Executor },
+		new() { Name = "code-review", Namespaces = ["skill"], Executor = DummyExecutor.Executor }
 	];
 
 	/// <summary>The command set the real source expects, over the sample commands.</summary>
-	private sealed class SampleCollector(IEnumerable<SlashCommandInfo> commands) : IAddonSetCollector<SlashCommandInfo>
+	private sealed class SampleCollector : IAddonSetCollector<SlashCommandInfo>
 	{
-		public IEnumerable<SlashCommandInfo> GetAvailableAddons() => commands;
+		private readonly AddonSet<SlashCommandInfo> _set = new();
 
-		public IEnumerable<SlashCommandInfo> GetAddonsForChat() => commands;
+		public SampleCollector(IEnumerable<SlashCommandInfo> commands)
+		{
+			foreach (var command in commands)
+				_set.Upsert(command);
+		}
 
-		public IEnumerable<SlashCommandInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => commands;
+		public AddonSet<SlashCommandInfo> GetAvailableAddons() => _set;
+
+		public AddonSet<SlashCommandInfo> GetAddonsForChat() => _set;
+
+		public AddonSet<SlashCommandInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => _set;
 	}
 
 	/// <summary>

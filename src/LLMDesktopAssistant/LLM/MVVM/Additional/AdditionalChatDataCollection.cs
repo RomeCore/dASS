@@ -1,16 +1,35 @@
 using System.Diagnostics.CodeAnalysis;
+using LLMDesktopAssistant.LLM.MVVM.Additional.Chat;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.LLM.MVVM.Additional
 {
 	public class AdditionalChatDataCollection : RangeObservableOrderedCollection<AdditionalChatData>
 	{
-		internal static bool RaiseInUIThreadGlobal { get; set; } = true;
-
+		/// <summary>
+		/// Initializes a new instance of the <see cref="AdditionalChatDataCollection"/> class.
+		/// These items are bound to the message view, so their notifications are raised in the UI thread.
+		/// </summary>
 		public AdditionalChatDataCollection()
 		{
-			RaiseInUIThread = RaiseInUIThreadGlobal;
+			RaiseInUIThread = true;
 			Comparer = AdditionalViewModelComparer.Instance;
+		}
+
+		public override void Add(AdditionalChatData item)
+		{
+			if (item.ReplacementKey is not null)
+				for (int i = 0; i < Items.Count; i++)
+					if (Items[i].ReplacementKey == item.ReplacementKey)
+					{
+						// A surface envelope holds what the user chose: a script's update must not reset it.
+						if (Items[i] is AdditionalChatDataItemBase previous && item is AdditionalChatDataItemBase envelope)
+							envelope.InheritFrom(previous);
+
+						Set(i, item);
+						return;
+					}
+			base.Add(item);
 		}
 
 		/// <summary>

@@ -4,8 +4,10 @@ using LLMDesktopAssistant.LLM.MVVM.Settings;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.Tools.Consents;
+using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Utils;
 using Material.Icons;
+using ToolStatus = LLMDesktopAssistant.LLM.Domain.ToolStatus;
 
 namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 {
@@ -32,8 +34,22 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 		/// <summary>
 		/// The display name of the tool being called.
 		/// </summary>
-		public string ToolDisplayName => _parentTask.LaunchParameters.Tools
-			.FirstOrDefault(t => t.Name == _toolCall.ToolName)?.DisplayName ?? ToolName;
+		public string ToolDisplayName => ResolveDisplayName(
+			_parentTask.LaunchParameters.Tools.FirstOrDefault(t => t.Name == _toolCall.ToolName)) ?? ToolName;
+
+		/// <summary>
+		/// Resolves the human-readable name of a task tool. The task toolset holds both worlds, and only
+		/// the concrete descriptors know their display name.
+		/// </summary>
+		/// <param name="descriptor">The descriptor, or <see langword="null"/> when the tool is gone.</param>
+		/// <returns>The display name, or <see langword="null"/>.</returns>
+		private static string? ResolveDisplayName(LLMDesktopAssistant.Tools.Execution.Domain.IToolDescriptor? descriptor) =>
+			descriptor switch
+			{
+				ToolInfo info => info.NameKey.Value,
+				AgentTool taskTool => taskTool.DisplayName,
+				_ => descriptor?.Name
+			};
 
 		private string _arguments = string.Empty;
 		/// <summary>
@@ -129,7 +145,9 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 		/// The behaviour flags for this tool call to display as indicators.
 		/// </summary>
 		public ImmutableList<ToolBehaviourFlagInfo> BehaviourFlags =>
-			ToolBehaviourFlagInfo.CreateForFlags(_toolCall.ExpectedBehaviour);
+			_toolCall.ExpectedBehaviour is { } beh ?
+				ToolBehaviourFlagInfo.CreateForFlags(beh) :
+				[];
 
 		/// <summary>
 		/// Whether to show the standard confirmation controls.
@@ -137,7 +155,19 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 		public bool ShowConfirmButtons => IsConfirming;
 
 		/// <summary>
-		/// Gets the command that resolves the tool confirmation with a <see cref="ToolConsentResult"/>.
+		/// Whether the call can be cancelled right now: it is not finished and its own cancellation source is live.
+		/// </summary>
+		public bool CanCancel =>
+			_toolCall.Status is not (ToolStatus.Success or ToolStatus.Error or ToolStatus.Cancelled)
+			&& _toolCall.CancellationTokenSource is { IsCancellationRequested: false };
+
+		/// <summary>
+		/// Gets the command that cancels this call alone.
+		/// </summary>
+		public ICommand CancelCommand { get; }
+
+		/// <summary>
+		/// Gets the command that resolves the tool confirmation with a <see cref="ToolApprovalResult"/>.
 		/// Executed by the <see cref="ToolConsentPanel"/>.
 		/// </summary>
 		public ICommand ConsentCommand { get; }
@@ -153,7 +183,8 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 			_toolCall = toolCall;
 			_parentTask = parentTask;
 
-			ConsentCommand = new RelayCommand<ToolConsentResult>(ResolveConsent);
+			ConsentCommand = new RelayCommand<ToolApprovalResult>(ResolveConsent);
+			CancelCommand = new RelayCommand(Cancel);
 
 			SyncArguments();
 			SyncResult();
@@ -190,6 +221,10 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 					case nameof(AgentToolCall.ExpectedBehaviour):
 						RaisePropertyChanged(nameof(BehaviourFlags));
 						break;
+
+					case nameof(AgentToolCall.CancellationTokenSource):
+						RaisePropertyChanged(nameof(CanCancel));
+						break;
 				}
 			});
 		}
@@ -198,32 +233,38 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 		{
 			var status = _toolCall.Status;
 
-			IsCompleted = status is AgentToolCallStatus.Success or AgentToolCallStatus.Failed or AgentToolCallStatus.Cancelled;
-			IsRunning = status is AgentToolCallStatus.Pending or AgentToolCallStatus.PreExecuting or AgentToolCallStatus.Executing;
-			IsConfirming = status == AgentToolCallStatus.Confirming;
-			IsFailed = status is AgentToolCallStatus.Failed or AgentToolCallStatus.Cancelled;
+			IsCompleted = status is ToolStatus.Success or ToolStatus.Error or ToolStatus.Rejected
+				or ToolStatus.Cancelled;
+			IsRunning = status is ToolStatus.Pending or ToolStatus.Queued or ToolStatus.PreExecuting or ToolStatus.Executing;
+			IsConfirming = status == ToolStatus.WaitingForApproval;
+			IsFailed = status is ToolStatus.Error or ToolStatus.Rejected or ToolStatus.Cancelled;
 
 			(StatusIcon, StatusText) = status switch
 			{
-				AgentToolCallStatus.Pending => (MaterialIconKind.ClockOutline,
+				ToolStatus.Pending => (MaterialIconKind.Edit,
 					LocalizationManager.LocalizeStatic("tool.call.status.pending")),
-				AgentToolCallStatus.PreExecuting => (MaterialIconKind.WrenchClock,
+				ToolStatus.Queued => (MaterialIconKind.ClockOutline,
+					LocalizationManager.LocalizeStatic("tool.call.status.queued")),
+				ToolStatus.PreExecuting => (MaterialIconKind.Hourglass,
 					LocalizationManager.LocalizeStatic("tool.call.status.pre_executing")),
-				AgentToolCallStatus.Confirming => (MaterialIconKind.QuestionMarkCircle,
+				ToolStatus.WaitingForApproval => (MaterialIconKind.QuestionMarkCircle,
 					LocalizationManager.LocalizeStatic("tool.call.status.confirming")),
-				AgentToolCallStatus.Executing => (MaterialIconKind.WrenchClock,
+				ToolStatus.Executing => (MaterialIconKind.Hourglass,
 					LocalizationManager.LocalizeStatic("tool.call.status.executing")),
-				AgentToolCallStatus.Success => (MaterialIconKind.CheckCircle,
+				ToolStatus.Success => (MaterialIconKind.CheckCircle,
 					LocalizationManager.LocalizeStatic("tool.call.status.success")),
-				AgentToolCallStatus.Failed => (MaterialIconKind.AlertCircle,
+				ToolStatus.Error => (MaterialIconKind.AlertCircle,
 					LocalizationManager.LocalizeStatic("tool.call.status.failed")),
-				AgentToolCallStatus.Cancelled => (MaterialIconKind.Cancel,
+				ToolStatus.Rejected => (MaterialIconKind.Cancel,
+					LocalizationManager.LocalizeStatic("tool.call.status.rejected")),
+				ToolStatus.Cancelled => (MaterialIconKind.Cancel,
 					LocalizationManager.LocalizeStatic("tool.call.status.cancelled")),
 				_ => (MaterialIconKind.HelpCircle,
 					LocalizationManager.LocalizeStatic("tool.call.status.unknown"))
 			};
 
 			RaisePropertyChanged(nameof(ShowConfirmButtons));
+			RaisePropertyChanged(nameof(CanCancel));
 		}
 
 		private void SyncArguments()
@@ -248,10 +289,23 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 			HasResult = !string.IsNullOrEmpty(Result);
 		}
 
-		private void ResolveConsent(ToolConsentResult? consentResult)
+		/// <summary>
+		/// Cancels this call alone. The execution pipeline settles the call as <see cref="ToolStatus.Cancelled"/>
+		/// and the rest of the task keeps running.
+		/// </summary>
+		private void Cancel()
 		{
-			if (consentResult != null)
-				FindConfirmationRequest()?.UserConfirmationSource.TrySetResult(consentResult);
+			if (!CanCancel)
+				return;
+
+			_toolCall.CancellationTokenSource!.Cancel();
+			RaisePropertyChanged(nameof(CanCancel));
+		}
+
+		private void ResolveConsent(ToolApprovalResult? approval)
+		{
+			if (approval != null)
+				FindConfirmationRequest()?.UserConfirmationSource.TrySetResult(approval);
 		}
 
 		private AgentToolCallConfirmationRequest? FindConfirmationRequest()

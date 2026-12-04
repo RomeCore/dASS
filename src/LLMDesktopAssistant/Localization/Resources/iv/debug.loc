@@ -27,9 +27,36 @@ highlight_textbox.reset: Reset sample
 highlight_textbox.spans.title: Highlight spans
 highlight_textbox.placeholder: Try: /help text, /unknown cmd, "quotes"
 
+inline_markup.title: Inline markup
+inline_markup.hint: Edit the markup below - the preview and the inline tree show exactly what InlineMarkup.Parse produces.
+inline_markup.source: Markup source
+inline_markup.rendered: Rendered
+inline_markup.tree: Inline tree
+inline_markup.samples: Catalogue
+inline_markup.samples.hint: Click a row to load it into the playground.
+inline_markup.reset: Reset sample
+inline_markup.escape: Escape specials
+
 addon_cards.title: Addon cards
 addon_cards.reset_all: Reset all
 addon_cards.hint: Toggle the header controls, click the tags, expand the blocks and details to see the card react.
+
+theme_gallery.title: Theme gallery
+theme_gallery.rungs: Colour rungs
+theme_gallery.roles: Roles
+theme_gallery.typography: Type scale
+theme_gallery.radii: Corner radii
+theme_gallery.controls: Controls
+theme_gallery.buttons: Buttons
+theme_gallery.toggle_buttons: Toggle buttons
+theme_gallery.checks: Check boxes
+theme_gallery.radios: Radio buttons
+theme_gallery.switches: Switches
+theme_gallery.collections: Collections and navigation
+theme_gallery.surfaces: Surfaces and overlays
+theme_gallery.separators: Separators
+theme_gallery.inputs: Inputs
+theme_gallery.ranges: Ranges and scrolling
 
 dynamic_viewmodel.title: Dynamic view models
 dynamic_viewmodel.load: Load AXAML

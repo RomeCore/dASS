@@ -1,7 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
-using Avalonia.Threading;
 using LLMDesktopAssistant.LLM.Domain;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.LLM.MVVM.Messages
 {
@@ -9,7 +9,9 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 	public class AssistantMessageReasoningPartViewModel : MessagePartViewModel
 	{
 		private readonly AssistantMessage _assistantMessage;
-		private DispatcherOperation? _currentUpdateOperation;
+		private UIDispatcherOperation? _currentUpdateOperation;
+
+		public AssistantMessageViewModel Owner { get; }
 
 		private string _reasoningText = string.Empty;
 		public string ReasoningText
@@ -25,38 +27,16 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			set => SetProperty(ref _completed, value);
 		}
 
-		private bool _renderMarkdown = true;
-		/// <summary>
-		/// Gets or sets a value indicating whether the reasoning is rendered as Markdown
-		/// (otherwise it is rendered as plaintext).
-		/// </summary>
-		public bool RenderMarkdown
+		public AssistantMessageReasoningPartViewModel(AssistantMessageViewModel owner)
 		{
-			get => _renderMarkdown;
-			set => SetProperty(ref _renderMarkdown, value);
-		}
-
-		public AssistantMessageReasoningPartViewModel(AssistantMessage message)
-		{
-			_assistantMessage = message;
-
+			Owner = owner;
+			_assistantMessage = Owner.AssistantMessage;
 			_assistantMessage.ToolCalls.CollectionChanged += ToolCallsChanged;
 			_assistantMessage.PropertyChanged += PropertyChangedHandler;
 			ReasoningText = _assistantMessage.ReasoningContent ?? string.Empty;
 			UpdateVisibility();
 
 			Completed = _assistantMessage.IsCompleted;
-
-			_assistantMessage.CompletionToken.OnCompleted(() =>
-			{
-				InvokeUIAsync(() =>
-				{
-					_currentUpdateOperation?.Abort();
-					_currentUpdateOperation = null;
-					Completed = true;
-					UpdateVisibility();
-				});
-			});
 		}
 
 		protected override void Dispose(bool disposing)
@@ -76,6 +56,15 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		}
 		void PropertyChangedHandler(object? s, PropertyChangedEventArgs e)
 		{
+			if (e.PropertyName == nameof(AssistantMessage.Status) && _assistantMessage.Status.IsTerminal())
+			{
+				_currentUpdateOperation?.Abort();
+				_currentUpdateOperation = null;
+				Completed = true;
+				InvokeUIAsync(UpdateVisibility);
+				return;
+			}
+
 			Completed = e.PropertyName != nameof(_assistantMessage.ReasoningContent);
 
 			_currentUpdateOperation?.Abort();

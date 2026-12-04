@@ -1,4 +1,5 @@
 ﻿using Avalonia.Threading;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.MVVM
 {
@@ -7,14 +8,19 @@ namespace LLMDesktopAssistant.MVVM
 	/// </summary>
 	public class ViewModelBase : NotifyPropertyChanged
 	{
-		protected static void InvokeUI(Action action, CancellationToken cancellationToken = default)
+		protected static void InvokeUI(Action action, DispatcherPriority? priority = null, CancellationToken cancellationToken = default)
 		{
-			Dispatcher.UIThread.Invoke(action, DispatcherPriority.Default, cancellationToken);
+			UIDispatcher.Invoke(action, priority, cancellationToken);
 		}
 
-		protected static DispatcherOperation InvokeUIAsync(Action action, CancellationToken cancellationToken = default)
+		protected static void PostUI(Action action, DispatcherPriority? priority = null)
 		{
-			return Dispatcher.UIThread.InvokeAsync(action, DispatcherPriority.Default, cancellationToken);
+			UIDispatcher.Post(action, priority);
+		}
+
+		protected static UIDispatcherOperation InvokeUIAsync(Action action, DispatcherPriority? priority = null, CancellationToken cancellationToken = default)
+		{
+			return UIDispatcher.InvokeAsync(action, priority, cancellationToken);
 		}
 	}
 }

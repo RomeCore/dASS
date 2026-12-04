@@ -1,265 +1,198 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 xmlns:local="using:LLMDesktopAssistant.Tools.MVVM.Diff"
-			 xmlns:consents="using:LLMDesktopAssistant.Tools.Consents"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:utils="using:LLMDesktopAssistant.Utils.Files"
-			 xmlns:material="using:LLMDesktopAssistant.Controls.Icons"
-			 xmlns:beh="clr-namespace:LLMDesktopAssistant.Controls.Behaviours"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-			 x:Class="LLMDesktopAssistant.Tools.MVVM.Diff.TextDiffAdditionalView"
-			 x:DataType="local:TextDiffAdditionalViewModel"
-			 x:Name="DiffRoot">
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 xmlns:local="using:LLMDesktopAssistant.Tools.MVVM.Diff"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:utils="using:LLMDesktopAssistant.Utils.Files"
+						 xmlns:material="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:beh="clr-namespace:LLMDesktopAssistant.Controls.Behaviours"
+						 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+						 x:Class="LLMDesktopAssistant.Tools.MVVM.Diff.TextDiffAdditionalView"
+						 x:DataType="local:TextDiffAdditionalViewModel"
+						 x:Name="DiffRoot">
 
-	<Border BorderBrush="{DynamicResource CardBorderBrush}"
-					BorderThickness="1"
-					CornerRadius="6"
-					Margin="4"
-					Padding="0"
-					HorizontalAlignment="Stretch"
-					MaxHeight="600">
+	<!-- The host card owns the frame and the header: this widget is the diff surface only -->
+	<Grid RowDefinitions="*,Auto" MaxHeight="600">
 
-		<Grid RowDefinitions="Auto,*,Auto">
+		<scroll:SmoothScrollViewer Grid.Row="0"
+															 HorizontalScrollBarVisibility="Auto"
+															 VerticalScrollBarVisibility="Auto"
+															 Background="#0D000000"
+															 Step="75">
 
-			<!-- Header -->
-			<Border Grid.Row="0"
-					Padding="8,6"
-					CornerRadius="6,6,0,0">
+			<ItemsControl ItemsSource="{Binding ChunkViewModels}">
 
-				<Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate>
+						<StackPanel Spacing="0"/>
+					</ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
 
-					<!-- Icon -->
-					<material:VisualIcon Kind="FileDocumentEditOutline"
-															   Grid.Row="0" Grid.Column="0"
-															   Width="18" Height="18"
-															   Opacity="0.6"
-															   Margin="0,0,6,0"
-															   VerticalAlignment="Center"/>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="local:HunkGroupViewModel">
 
-					<!-- Title -->
-					<TextBlock Text="{Binding Title}"
-									   Grid.Row="0" Grid.Column="1"
-									   FontSize="13"
-									   FontWeight="SemiBold"
-									   TextTrimming="CharacterEllipsis"
-									   VerticalAlignment="Center"/>
+						<Border Padding="0" Margin="0" CornerRadius="0"
+										BorderThickness="0,0,0,0"
+										Opacity="{Binding IsEnabled, Converter={StaticResource BooleanToOpacityConverter_0_4}}">
 
-					<!-- Stats -->
-					<StackPanel Orientation="Horizontal" Spacing="4"
-											Grid.Row="0" Grid.Column="2"
-											VerticalAlignment="Center"
-											Margin="8,0,0,0">
-						<Border Background="#1B8B3A40" CornerRadius="3" Padding="4,1">
-							<TextBlock Text="{Binding TotalAdded, StringFormat='+{0}'}"
-											   FontSize="11"
-											   FontWeight="SemiBold"
-											   Foreground="#4CAF50"/>
+							<Grid RowDefinitions="Auto,*" Margin="0">
+
+								<!-- Chunk header with checkbox -->
+								<Border Grid.Row="0"
+												Background="#1A000000"
+												Padding="2,2,8,2">
+
+									<Grid ColumnDefinitions="Auto,Auto,*">
+
+										<!-- Enable/Disable checkbox -->
+										<CheckBox IsChecked="{Binding IsEnabled}"
+															IsEnabled="{Binding #DiffRoot.DataContext.AreCheckboxesInteractive}"
+															VerticalAlignment="Center"
+															Margin="4,0,4,0"
+															ToolTip.Tip="{loc:Loc 'tool.status.fs-diff.toggle_chunk'}"/>
+
+										<!-- Chunk header text -->
+										<TextBlock Grid.Column="1"
+															 FontFamily="Cascadia Code,Consolas,monospace"
+															 FontSize="11"
+															 Opacity="0.7"
+															 TextTrimming="CharacterEllipsis"
+															 VerticalAlignment="Center">
+											<Run Text="@@ -"/>
+											<Run Text="{Binding Group.OldStart}"/>
+											<Run Text=","/>
+											<Run Text="{Binding Group.OldCount}"/>
+											<Run Text=" +"/>
+											<Run Text="{Binding Group.NewStart}"/>
+											<Run Text=","/>
+											<Run Text="{Binding Group.NewCount}"/>
+											<Run Text=" @@"/>
+										</TextBlock>
+
+										<!-- Chunk change stats -->
+										<StackPanel Grid.Column="2"
+																Orientation="Horizontal"
+																Spacing="4"
+																HorizontalAlignment="Right"
+																VerticalAlignment="Center"
+																Margin="8,0,0,0">
+											<Border Background="#1B8B3A40" CornerRadius="3" Padding="4,1">
+												<TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4CAF50" Text="{Binding Added, StringFormat='{}+{0}'}"/>
+											</Border>
+											<Border Background="#8B1A1A40" CornerRadius="3" Padding="4,1">
+												<TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#F44336" Text="{Binding Removed, StringFormat='{}-{0}'}"/>
+											</Border>
+										</StackPanel>
+
+									</Grid>
+								</Border>
+
+								<!-- Lines -->
+								<ItemsControl Grid.Row="1"
+															ItemsSource="{Binding Group.Lines}"
+															Margin="0,0,0,0">
+
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="0"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="utils:HunkLine">
+											<Border Padding="8,0,8,0"
+															Background="{Binding Kind, Converter={StaticResource DiffLineBackgroundConverter}}"
+															MinHeight="20">
+												<Grid ColumnDefinitions="20,*">
+													<!-- Line kind indicator -->
+													<TextBlock Text="{Binding Kind}"
+																		 FontFamily="Cascadia Code,Consolas,monospace"
+																		 FontSize="12"
+																		 Foreground="{Binding Kind, Converter={StaticResource DiffLineForegroundConverter}}"
+																		 VerticalAlignment="Center"
+																		 HorizontalAlignment="Center"/>
+													<!-- Content -->
+													<TextBlock Grid.Column="1"
+																		 Text="{Binding Content}"
+																		 FontFamily="Cascadia Code,Consolas,monospace"
+																		 FontSize="12"
+																		 Foreground="{DynamicResource TextPrimary}"
+																		 TextWrapping="NoWrap"
+																		 VerticalAlignment="Center"/>
+												</Grid>
+											</Border>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+
+							</Grid>
 						</Border>
-						<Border Background="#8B1A1A40" CornerRadius="3" Padding="4,1">
-							<TextBlock Text="{Binding TotalRemoved, StringFormat='-{0}'}"
-											   FontSize="11"
-											   FontWeight="SemiBold"
-											   Foreground="#F44336"/>
-						</Border>
+
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+
+			</ItemsControl>
+
+		</scroll:SmoothScrollViewer>
+
+		<!-- Footer (confirmation mode only) -->
+		<Border Grid.Row="1"
+						BorderBrush="{DynamicResource BorderSubtle}"
+						BorderThickness="0,1,0,0"
+						Padding="8,6"
+						IsVisible="{Binding !IsReadOnly}">
+
+			<StackPanel Orientation="Horizontal" Spacing="8"
+									HorizontalAlignment="Left">
+
+				<!-- Enable All -->
+				<Button Command="{Binding EnableAllCommand}"
+								Classes="icon"
+								IsVisible="{Binding IsPending}"
+								ToolTip.Tip="{loc:Loc 'tool.status.fs-diff.enable_all'}">
+					<material:VisualIcon Kind="CheckboxMarked"/>
+				</Button>
+
+				<!-- Disable All -->
+				<Button Command="{Binding DisableAllCommand}"
+								Classes="icon"
+								IsVisible="{Binding IsPending}"
+								ToolTip.Tip="{loc:Loc 'tool.status.fs-diff.disable_all'}">
+					<material:VisualIcon Kind="CheckboxBlankOutline"/>
+				</Button>
+
+				<!-- Accepted state -->
+				<Border Background="#1B8B3A40" CornerRadius="3" Padding="8,2"
+						IsVisible="{Binding IsAccepted}">
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<material:VisualIcon Kind="CheckCircle"
+																 Width="14" Height="14"
+																 Foreground="#4CAF50"/>
+						<TextBlock Text="{loc:Loc 'tool.status.fs-diff.accepted'}"
+											 FontSize="12"
+											 FontWeight="SemiBold"
+											 Foreground="#4CAF50"/>
 					</StackPanel>
+				</Border>
 
-					<!-- Description -->
-					<TextBlock Text="{Binding Description}"
-									   Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
-									   FontSize="11"
-									   Opacity="0.5"
-									   Margin="0,2,0,0"
-									   TextTrimming="CharacterEllipsis"/>
+				<!-- Declined state -->
+				<Border Background="#8B1A1A40" CornerRadius="3" Padding="8,2"
+						IsVisible="{Binding IsDeclined}">
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<material:VisualIcon Kind="CloseCircle"
+																 Width="14" Height="14"
+																 Foreground="#F44336"/>
+						<TextBlock Text="{loc:Loc 'tool.status.fs-diff.declined'}"
+											 FontSize="12"
+											 FontWeight="SemiBold"
+											 Foreground="#F44336"/>
+					</StackPanel>
+				</Border>
 
-				</Grid>
-			</Border>
+			</StackPanel>
+		</Border>
 
-			<!-- Diff Content -->
-			<ScrollViewer Grid.Row="1"
-									  HorizontalScrollBarVisibility="Auto"
-									  VerticalScrollBarVisibility="Auto"
-									  Background="#0D000000"
-										beh:SmoothScrollBehavior.SmoothScrollEnabled="True"
-										beh:SmoothScrollBehavior.Step="75">
-
-				<ItemsControl ItemsSource="{Binding ChunkViewModels}">
-
-					<ItemsControl.ItemsPanel>
-						<ItemsPanelTemplate>
-							<StackPanel Spacing="0"/>
-						</ItemsPanelTemplate>
-					</ItemsControl.ItemsPanel>
-
-					<ItemsControl.ItemTemplate>
-						<DataTemplate x:DataType="local:HunkGroupViewModel">
-
-							<Border Padding="0" Margin="0" CornerRadius="0"
-											BorderThickness="0,0,0,0"
-											Opacity="{Binding IsEnabled, Converter={StaticResource BooleanToOpacityConverter}}">
-
-								<Grid RowDefinitions="Auto,*" Margin="0">
-
-									<!-- Chunk header with checkbox -->
-									<Border Grid.Row="0"
-													Background="#1A000000"
-													Padding="2,2,8,2">
-
-										<Grid ColumnDefinitions="Auto,Auto,*">
-
-											<!-- Enable/Disable checkbox -->
-											<CheckBox IsChecked="{Binding IsEnabled}"
-															  IsEnabled="{Binding #DiffRoot.DataContext.AreCheckboxesInteractive}"
-															  VerticalAlignment="Center"
-															  Margin="4,0,4,0"
-															  ToolTip.Tip="{loc:Loc 'tool.status.fs-diff.toggle_chunk'}"/>
-
-											<!-- Chunk header text -->
-											<TextBlock Grid.Column="1"
-															   FontFamily="Cascadia Code,Consolas,monospace"
-															   FontSize="11"
-															   Opacity="0.7"
-															   TextTrimming="CharacterEllipsis"
-															   VerticalAlignment="Center">
-												<Run Text="@@ -"/>
-												<Run Text="{Binding Group.OldStart}"/>
-												<Run Text=","/>
-												<Run Text="{Binding Group.OldCount}"/>
-												<Run Text=" +"/>
-												<Run Text="{Binding Group.NewStart}"/>
-												<Run Text=","/>
-												<Run Text="{Binding Group.NewCount}"/>
-												<Run Text=" @@"/>
-											</TextBlock>
-
-											<!-- Chunk change stats -->
-											<StackPanel Grid.Column="2"
-																	Orientation="Horizontal"
-																	Spacing="4"
-																	HorizontalAlignment="Right"
-																	VerticalAlignment="Center"
-																	Margin="8,0,0,0">
-												<Border Background="#1B8B3A40" CornerRadius="3" Padding="4,1">
-													<TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4CAF50" Text="{Binding Added, StringFormat='{}+{0}'}"/>
-												</Border>
-												<Border Background="#8B1A1A40" CornerRadius="3" Padding="4,1">
-													<TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#F44336" Text="{Binding Removed, StringFormat='{}-{0}'}"/>
-												</Border>
-											</StackPanel>
-
-										</Grid>
-									</Border>
-
-									<!-- Lines -->
-									<ItemsControl Grid.Row="1"
-															  ItemsSource="{Binding Group.Lines}"
-															  Margin="0,0,0,0">
-
-										<ItemsControl.ItemsPanel>
-											<ItemsPanelTemplate>
-												<StackPanel Spacing="0"/>
-											</ItemsPanelTemplate>
-										</ItemsControl.ItemsPanel>
-
-										<ItemsControl.ItemTemplate>
-											<DataTemplate x:DataType="utils:HunkLine">
-												<Border Padding="8,0,8,0"
-																Background="{Binding Kind, Converter={StaticResource DiffLineBackgroundConverter}}"
-																MinHeight="20">
-													<Grid ColumnDefinitions="20,*">
-														<!-- Line kind indicator -->
-														<TextBlock Text="{Binding Kind}"
-																		   FontFamily="Cascadia Code,Consolas,monospace"
-																		   FontSize="12"
-																		   Foreground="{Binding Kind, Converter={StaticResource DiffLineForegroundConverter}}"
-																		   VerticalAlignment="Center"
-																		   HorizontalAlignment="Center"/>
-														<!-- Content -->
-														<TextBlock Grid.Column="1"
-																		   Text="{Binding Content}"
-																		   FontFamily="Cascadia Code,Consolas,monospace"
-																		   FontSize="12"
-																		   Foreground="{DynamicResource DefaultForeground}"
-																		   TextWrapping="NoWrap"
-																		   VerticalAlignment="Center"/>
-													</Grid>
-												</Border>
-											</DataTemplate>
-										</ItemsControl.ItemTemplate>
-									</ItemsControl>
-
-								</Grid>
-							</Border>
-
-						</DataTemplate>
-					</ItemsControl.ItemTemplate>
-
-				</ItemsControl>
-
-			</ScrollViewer>
-
-			<!-- Footer (confirmation mode only) -->
-			<Border Grid.Row="2"
-							Padding="8,6"
-							CornerRadius="0,0,6,6"
-							IsVisible="{Binding !IsReadOnly}">
-
-				<StackPanel Orientation="Horizontal" Spacing="8"
-										HorizontalAlignment="Left">
-
-					<!-- Enable All -->
-					<Button Command="{Binding EnableAllCommand}"
-									Classes="IconButton"
-									IsVisible="{Binding IsPending}"
-									ToolTip.Tip="{loc:Loc 'tool.status.fs-diff.enable_all'}">
-						<material:VisualIcon Kind="CheckboxMarked"/>
-					</Button>
-
-					<!-- Disable All -->
-					<Button Command="{Binding DisableAllCommand}"
-									Classes="IconButton"
-									IsVisible="{Binding IsPending}"
-									ToolTip.Tip="{loc:Loc 'tool.status.fs-diff.disable_all'}">
-						<material:VisualIcon Kind="CheckboxBlankOutline"/>
-					</Button>
-
-					<!-- Consent panel (reject/approve + remember) -->
-					<consents:ToolConsentPanel IsVisible="{Binding IsPending}"
-																	   ResolveConsentCommand="{Binding ConsentCommand}"/>
-
-					<!-- Accepted state -->
-					<Border Background="#1B8B3A40" CornerRadius="3" Padding="8,2"
-							IsVisible="{Binding IsAccepted}">
-						<StackPanel Orientation="Horizontal" Spacing="4">
-							<material:VisualIcon Kind="CheckCircle"
-																	   Width="14" Height="14"
-																	   Foreground="#4CAF50"/>
-							<TextBlock Text="{loc:Loc 'tool.status.fs-diff.accepted'}"
-											   FontSize="12"
-											   FontWeight="SemiBold"
-											   Foreground="#4CAF50"/>
-						</StackPanel>
-					</Border>
-
-					<!-- Declined state -->
-					<Border Background="#8B1A1A40" CornerRadius="3" Padding="8,2"
-							IsVisible="{Binding IsDeclined}">
-						<StackPanel Orientation="Horizontal" Spacing="4">
-							<material:VisualIcon Kind="CloseCircle"
-																	   Width="14" Height="14"
-																	   Foreground="#F44336"/>
-							<TextBlock Text="{loc:Loc 'tool.status.fs-diff.declined'}"
-											   FontSize="12"
-											   FontWeight="SemiBold"
-											   Foreground="#F44336"/>
-						</StackPanel>
-					</Border>
-
-				</StackPanel>
-			</Border>
-
-		</Grid>
-	</Border>
-
+	</Grid>
 </UserControl>

@@ -1,5 +1,5 @@
 // Универсальная карточка аддона: всё, что рисуют карточки.
-// Ключи 'card.*' — общие для карточек всех типов аддонов, подписи конкретного типа лежат под
+// Ключи 'card.*' - общие для карточек всех типов аддонов, подписи конкретного типа лежат под
 // 'card.<тип аддона>.*' (см. раздел 'card.skills.*' ниже).
 
 %locale: ru-RU
@@ -68,9 +68,11 @@ sub_agents.tools.disallowed: Запрещены субагенту
 sub_agents.skills: Доступные навыки
 sub_agents.sub_agents: Доступные субагенты
 sub_agents.memory_blocks: Блоки памяти
+sub_agents.links.tool: Инструмент {0} не найден
 sub_agents.links.skill: Навык {0} не найден
 sub_agents.links.sub_agent: Субагент {0} не найден
 sub_agents.links.memory_block: Блок памяти {0} не найден
+sub_agents.links.unknown: Неизвестная ссылка: {0}
 
 // =====================================================
 // === Скрипты                                       ===
@@ -92,6 +94,17 @@ commands.source.subagent: Субагент
 commands.source.tool: Инструмент
 
 // =====================================================
+// === Hooks                                        ===
+// =====================================================
+hooks.type: Тип хука (glob-шаблон)
+hooks.target: Фильтр по цели хука (glob-шаблон)
+hooks.flow: Порядок выполнения
+hooks.flow.default: В зависимости от вызывающего
+hooks.flow.fireandforget: Без ожидания
+hooks.flow.parallel: Параллельно
+hooks.flow.sequential: Последовательно
+
+// =====================================================
 // === Инструменты                                   ===
 // =====================================================
 tools.policy_mask: Маска политик
@@ -100,5 +113,16 @@ tools.specifiers.toggle: Показать правила спецификато�
 tools.specifiers.union_mode: Режим объединения
 tools.specifiers.aggregation_mode: Режим агрегации
 tools.specifiers.pattern: Шаблон
+tools.specifiers.error.empty: Правило пустое.
+tools.specifiers.error.syntax: Не удалось разобрать выражение на позиции {0}.
+tools.specifiers.error.no_target: У инструмента нет главного аргумента, поэтому литерал без имени никогда не совпадёт. Укажите аргумент явно.
+tools.specifiers.error.too_long: Шаблон слишком длинный.
+tools.specifiers.error.too_many_alternatives: Слишком много вариантов в фигурных скобках.
+tools.specifiers.error.too_many_units: Слишком много элементов в шаблоне.
+tools.specifiers.error.invalid_class_range: Диапазон в квадратных скобках задан в обратном порядке.
+tools.specifiers.error.double_star_not_whole_segment: «**» должен занимать целый фрагмент.
+tools.specifiers.error.double_star: «**» здесь не поддерживается, используйте «*».
+tools.specifiers.error.argument_tail: «:*» допустим только в конце шаблона.
+tools.specifiers.error.generic: Неверный шаблон: {0}
 tools.arguments: Аргументы инструмента
 tools.arguments.toggle: Показать аргументы инструмента

@@ -1,4 +1,4 @@
-﻿namespace LLMDesktopAssistant.Scripting
+namespace LLMDesktopAssistant.Scripting
 {
 	/// <summary>
 	/// Represents different types of script languages that can be used in the application.
@@ -20,7 +20,8 @@
 
 		/// <summary>
 		/// PowerShell (.ps1) scripting language.
-		/// Available on desktop operating systems using the Microsoft.PowerShell.SDK.
+		/// PowerShell 7 (pwsh) runs on Windows, Linux and macOS; Windows PowerShell 5.1 only on Windows, and it is
+		/// preferred only when pwsh is absent.
 		/// </summary>
 		PowerShell,
 
@@ -38,12 +39,6 @@
 		/// The AsyncLua is used, which is an extended version of Lua with async/await support.
 		/// </summary>
 		Lua,
-
-		/// <summary>
-		/// C# Script (.csx) scripting language.
-		/// Embedded using Microsoft.CodeAnalysis.CSharp.Scripting package.
-		/// </summary>
-		CSharpScript,
 
 		// === EXTERNAL PROCESS SCRIPTS ===
 

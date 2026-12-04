@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using LLMDesktopAssistant.Utils;
 using Porta.Pty;
 using XTerm.Buffer;
 using XTerm.Events;
@@ -36,10 +37,17 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 		private int _bufferSize = 1000;
 		private bool _isAlternateBuffer;
 
+		// Wheel handling: how many scrollback lines / arrow-key presses one wheel notch is worth.
+		private const int WheelScrollLines = 3;
+		private const int WheelArrowLines = 3;
+		// Fractional wheel deltas (trackpads, precision wheels) accumulate here instead of
+		// being truncated to zero lines on every event.
+		private double _wheelResidual;
+
 		// Process state (owned by the launcher, mirrored here for input routing only)
 		private IPtyConnection? _ptyConnection;
 		private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-		private int _processExitHandled;    // 0=false, 1=true — written via Interlocked
+		private int _processExitHandled;    // 0=false, 1=true - written via Interlocked
 
 		// Cursor blinking
 		private DispatcherTimer _cursorBlinkTimer = null!;
@@ -490,7 +498,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalDirectoryChanged(object? sender, TerminalEvents.DirectoryChangeEventArgs e)
 		{
-			Dispatcher.UIThread.Invoke(() =>
+			UIDispatcher.Invoke(() =>
 			{
 				var oldValue = _currentDirectory;
 				_currentDirectory = e.Directory;
@@ -542,22 +550,16 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 		}
 
 		/// <summary>
-		/// Maximum scroll position (total buffer lines - viewport lines).
-		/// This is the maximum value ViewportY can be.
+		/// Maximum scroll position: the line the screen starts at when it is scrolled all the way down,
+		/// i.e. the maximum value <see cref="ViewportY"/> can be.
 		/// </summary>
-		public int MaxScrollback
-		{
-			get
-			{
-				if (_terminal == null)
-					return 0;
-
-				// Simple: total lines in buffer minus how many we can see
-				var totalLines = _terminal.Buffer.Length;
-				var viewportLines = _terminal.Rows;
-				return Math.Max(0, totalLines - viewportLines);
-			}
-		}
+		/// <remarks>
+		/// Deliberately the buffer's own scroll base rather than <c>Length - Rows</c>. The buffer can keep
+		/// lines past the screen - growing the terminal and shrinking it again leaves them behind, measured
+		/// in the running app as <c>Length - Rows = 34</c> while the viewport stopped at 25 - and a range
+		/// derived from the length would then promise scroll positions that do not exist.
+		/// </remarks>
+		public int MaxScrollback => _terminal == null ? 0 : Math.Max(0, _terminal.Buffer.YBase);
 
 		public int ViewportLines => _terminal?.Rows ?? 0;
 
@@ -596,7 +598,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		/// <summary>
 		/// Gets or sets the PTY connection that the view writes user input to.
-		/// The view never reads from the connection — the launcher does.
+		/// The view never reads from the connection - the launcher does.
 		/// </summary>
 		public IPtyConnection? PtyConnection
 		{
@@ -613,7 +615,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 				{
 					_ptyConnection.ProcessExited += OnPtyProcessExited;
 
-					// The process might have exited before the subscription — check for it.
+					// The process might have exited before the subscription - check for it.
 					if (_ptyConnection.WaitForExit(0))
 						Interlocked.Exchange(ref _processExitHandled, 1);
 				}
@@ -844,7 +846,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnLoaded(object? sender, RoutedEventArgs e)
 		{
-			// The process is launched by the ProcessLauncher — nothing to start here.
+			// The process is launched by the ProcessLauncher - nothing to start here.
 
 			// Start cursor blinking if enabled
 			if (CursorBlink)
@@ -1204,7 +1206,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 					}
 					else
 					{
-						// Word / line select, or ShowCaretOnClick=true — start immediately.
+						// Word / line select, or ShowCaretOnClick=true - start immediately.
 						int viewportRow = row;
 						_terminal!.Selection.StartSelection(col, viewportRow, mode);
 						_isSelecting = true;
@@ -1245,7 +1247,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 				{
 					if (_pendingSelectionStart.HasValue)
 					{
-						// Pointer was never moved after the click — no visible selection was started,
+						// Pointer was never moved after the click - no visible selection was started,
 						// so just clear the pending state without leaving any caret.
 						_pendingSelectionStart = null;
 					}
@@ -1297,7 +1299,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 					int viewportRow = row;
 					if (_pendingSelectionStart.HasValue)
 					{
-						// First movement after a single click — now actually start the selection.
+						// First movement after a single click - now actually start the selection.
 						_terminal?.Selection.StartSelection(_pendingSelectionStart.Value.Col, _pendingSelectionStart.Value.Row, XT.Selection.SelectionMode.Normal);
 						_pendingSelectionStart = null;
 					}
@@ -1330,54 +1332,141 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 			}
 		}
 
+		/// <summary>
+		/// Routes the wheel to the owner that can actually act on it, in the xterm order:
+		/// application mouse reporting &gt; alternate-scroll (arrow keys in the alternate buffer)
+		/// &gt; local scrollback. The event is claimed only when one of them did something,
+		/// so that at the edges of the buffer the wheel bubbles up to the hosting ScrollViewer
+		/// (e.g. the chat) instead of being swallowed. Shift always bypasses the application
+		/// and reaches the local scrollback, as in xterm.
+		/// </summary>
 		protected override async void OnPointerWheelChanged(PointerWheelEventArgs e)
 		{
 			base.OnPointerWheelChanged(e);
 
-			// Number of lines to scroll per wheel notch
-			const int scrollLines = 3;
-
 			// Delta.Y is positive when scrolling up (towards user), negative when scrolling down
 			var delta = e.Delta.Y;
 
-			if (_ptyConnection != null && _terminal != null && _terminal.MouseTrackingMode != XT.Input.MouseTrackingMode.None)
+			// Horizontal wheel motion has no owner here - let it bubble.
+			if (delta == 0)
+				return;
+
+			var bypassApplication = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+			var modifiers = ConvertAvaloniaModifiers(e.KeyModifiers);
+
+			if (_ptyConnection != null && _terminal != null)
 			{
-				var point = e.GetPosition(this);
-				var col = (int)(point.X / _charWidth);
-				var row = (int)(point.Y / _charHeight);
-				var modifiers = ConvertAvaloniaModifiers(e.KeyModifiers);
-
-				var button = delta > 0 ? XT.Input.MouseButton.WheelUp : XT.Input.MouseButton.WheelDown;
-				var eventType = delta > 0 ? XT.Input.MouseEventType.WheelUp : XT.Input.MouseEventType.WheelDown;
-
-				var sequence = _terminal.GenerateMouseEvent(button, col, row, eventType, modifiers);
-				if (!string.IsNullOrEmpty(sequence))
+				// 1. The application owns the mouse: forward the wheel as a mouse report.
+				if (!bypassApplication && _terminal.MouseTrackingMode != XT.Input.MouseTrackingMode.None)
 				{
-					await SendToPtyAsync(sequence).ConfigureAwait(false);
+					var point = e.GetPosition(this);
+					var col = (int)(point.X / _charWidth);
+					var row = (int)(point.Y / _charHeight);
+
+					var button = delta > 0 ? XT.Input.MouseButton.WheelUp : XT.Input.MouseButton.WheelDown;
+					var eventType = delta > 0 ? XT.Input.MouseEventType.WheelUp : XT.Input.MouseEventType.WheelDown;
+
+					var sequence = _terminal.GenerateMouseEvent(button, col, row, eventType, modifiers);
+					if (!string.IsNullOrEmpty(sequence))
+					{
+						// Claim the event BEFORE the first await: an async void handler that awaits
+						// returns to the router with Handled still false, and the parent ScrollViewer
+						// would scroll the page as well.
+						e.Handled = true;
+						await SendToPtyAsync(sequence).ConfigureAwait(false);
+						return;
+					}
+				}
+
+				// 2. Full-screen TUI without mouse reporting: alternate scroll (xterm DECSET 1007).
+				//    There is no scrollback in the alternate buffer, so the only way to make
+				//    less/vim/nano react to the wheel is to send them cursor keys.
+				if (!bypassApplication && _isAlternateBuffer)
+				{
 					e.Handled = true;
+					await SendWheelAsArrowKeysAsync(delta, modifiers).ConfigureAwait(false);
 					return;
 				}
 			}
 
-			if (delta != 0)
-			{
-				// Scroll up (negative delta to ViewportY) when wheel scrolls up (positive delta)
-				// Scroll down (positive delta to ViewportY) when wheel scrolls down (negative delta)
-				int linesToScroll = (int)(-delta * scrollLines);
-
-				// Calculate new viewport position
-				int newViewportY = Math.Clamp(
-					ViewportY + linesToScroll,
-					0,
-					MaxScrollback);
-
-				if (newViewportY != ViewportY)
-				{
-					ViewportY = newViewportY;
-				}
-
+			// 3. Normal buffer: scroll our own scrollback, but only claim the event if the
+			//    viewport could actually move. Otherwise it bubbles to the parent ScrollViewer.
+			if (TryScrollViewportBy(delta))
 				e.Handled = true;
+		}
+
+		/// <summary>
+		/// Scrolls the local scrollback by a wheel delta and reports whether the wheel was
+		/// consumed. Returns <c>false</c> when the viewport cannot move in the requested
+		/// direction (no scrollback, already at the top/bottom, alternate buffer), which is the
+		/// signal for the caller to leave the event unhandled so that it bubbles up.
+		/// </summary>
+		private bool TryScrollViewportBy(double delta)
+		{
+			if (_terminal == null || _isAlternateBuffer)
+				return false;
+
+			// Positive = towards older lines (wheel up). Trackpads and precision wheels send
+			// fractional deltas, so accumulate them instead of truncating every event to 0 lines.
+			var step = -delta;
+			if (_wheelResidual != 0 && Math.Sign(_wheelResidual) != Math.Sign(step))
+				_wheelResidual = 0;
+			_wheelResidual += step;
+
+			var viewportY = ViewportY;
+			var maxScrollback = MaxScrollback;
+
+			// Is there anything left to scroll in this direction? If not, the wheel is not ours.
+			// step < 0 moves towards older lines (ViewportY decreases), so it needs lines above the
+			// viewport; step > 0 moves towards newer lines and needs lines below it. Note that the
+			// buffer follows the output at the BOTTOM of the scrollback (viewportY == maxScrollback),
+			// which is exactly the state in which the wheel must still scroll up.
+			var canScroll = step < 0
+				? viewportY > 0
+				: viewportY < maxScrollback;
+			if (!canScroll)
+			{
+				_wheelResidual = 0;
+				return false;
 			}
+
+			var lines = (int)Math.Truncate(_wheelResidual * WheelScrollLines);
+			if (lines != 0)
+			{
+				var target = Math.Clamp(viewportY + lines, 0, maxScrollback);
+				if (target != viewportY)
+				{
+					ViewportY = target;
+					// Subtract what was actually scrolled, not what was requested: clamped at an edge
+					// the leftover would otherwise keep pushing against the wall on later notches.
+					_wheelResidual -= (double)(target - viewportY) / WheelScrollLines;
+				}
+			}
+
+			// Even a sub-line delta counts as consumed: releasing it here would let the page
+			// jump while the user is wheel-scrolling inside the terminal.
+			return true;
+		}
+
+		/// <summary>
+		/// Translates a wheel notch into cursor keys for a full-screen application that does not
+		/// track the mouse (the alternate buffer has no scrollback to scroll).
+		/// </summary>
+		private async Task SendWheelAsArrowKeysAsync(double delta, XT.Input.KeyModifiers modifiers)
+		{
+			if (_terminal == null || _ptyConnection == null)
+				return;
+
+			var key = delta > 0 ? XT.Input.Key.UpArrow : XT.Input.Key.DownArrow;
+
+			// GenerateKeyInput, not a literal "\x1b[A": the sequence depends on DECCKM
+			// (application cursor keys), which the terminal tracks.
+			var sequence = _terminal.GenerateKeyInput(key, modifiers);
+			if (string.IsNullOrEmpty(sequence))
+				return;
+
+			for (var i = 0; i < WheelArrowLines; i++)
+				await SendToPtyAsync(sequence).ConfigureAwait(false);
 		}
 
 		protected override async void OnGotFocus(FocusChangedEventArgs e)
@@ -1437,10 +1526,14 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalBufferChanged(object? sender, XT.Events.TerminalEvents.BufferChangedEventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var oldValue = _isAlternateBuffer;
 				_isAlternateBuffer = e.Buffer == XT.Common.BufferType.Alternate;
+
+				// Buffers have independent scroll positions; a leftover fractional wheel delta
+				// would make the first notch in the other buffer jump.
+				_wheelResidual = 0;
 
 				if (oldValue != _isAlternateBuffer)
 				{
@@ -1456,7 +1549,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalCursorStyleChanged(object? sender, XT.Events.TerminalEvents.CursorStyleChangedEventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				if (!Equals(CursorStyle, e.Style))
 				{
@@ -1474,7 +1567,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalTitleChanged(object? sender, XT.Events.TerminalEvents.TitleChangeEventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 
 				var args = new TitleChangedEventArgs(e.Title)
@@ -1489,7 +1582,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowMoved(object? sender, XT.Events.TerminalEvents.WindowMovedEventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new WindowMovedEventArgs(e.X, e.Y)
 				{
@@ -1503,7 +1596,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowResized(object? sender, XT.Events.TerminalEvents.WindowResizedEventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new WindowResizedEventArgs(e.Width, e.Height)
 				{
@@ -1517,7 +1610,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowMinimized(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(WindowMinimizedEvent);
 				RaiseEvent(args);
@@ -1527,7 +1620,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowMaximized(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(WindowMaximizedEvent);
 				RaiseEvent(args);
@@ -1537,7 +1630,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowRestored(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(WindowRestoredEvent);
 				RaiseEvent(args);
@@ -1547,7 +1640,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowRaised(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(WindowRaisedEvent);
 				RaiseEvent(args);
@@ -1557,7 +1650,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowLowered(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(WindowLoweredEvent);
 				RaiseEvent(args);
@@ -1567,7 +1660,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowFullscreened(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(WindowFullscreenedEvent);
 				RaiseEvent(args);
@@ -1577,7 +1670,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalBellRang(object? sender, EventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				var args = new RoutedEventArgs(BellRangEvent);
 				RaiseEvent(args);
@@ -1587,7 +1680,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 		private void OnTerminalWindowInfoRequested(object? sender, XT.Events.TerminalEvents.WindowInfoRequestedEventArgs e)
 		{
-			Dispatcher.UIThread.Post(() =>
+			UIDispatcher.Post(() =>
 			{
 				// Raise routed event so any parent can handle it without custom plumbing.
 				var args = new WindowInfoRequestedEventArgs(e.Request)
@@ -1629,7 +1722,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 
 			Interlocked.Exchange(ref _processExitHandled, 1);
 
-			Dispatcher.UIThread.InvokeAsync(() =>
+			UIDispatcher.InvokeAsync(() =>
 			{
 				// Raise event on UI thread so subscribers can safely update UI
 				var args = new ProcessExitedEventArgs(e.ExitCode);
@@ -1858,8 +1951,20 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 		{
 			UpdateTextMetrics();
 
-			return availableSize;
+			var terminal = _terminal;
+			double naturalWidth = terminal == null ? 0 : terminal.Cols * _charWidth;
+			double naturalHeight = terminal == null ? 0 : terminal.Rows * _charHeight;
+
+			// The terminal fills its slot, but an unbounded one - a ScrollViewer measures content with infinity -
+			// must be answered with the grid it holds, or layout throws "Invalid size returned for Measure".
+			return new Size(Fill(availableSize.Width, naturalWidth), Fill(availableSize.Height, naturalHeight));
 		}
+
+		/// <summary>
+		/// The size a slot gets: the offered size when it is known, the natural size when the slot is unbounded.
+		/// </summary>
+		private static double Fill(double available, double natural)
+			=> double.IsFinite(available) ? Math.Max(0, available) : Math.Max(0, natural);
 
 		protected override Size ArrangeOverride(Size finalSize)
 		{
@@ -1875,10 +1980,16 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 				// Only resize if dimensions have changed
 				if (newCols != _terminal.Cols || newRows != _terminal.Rows)
 				{
+					// The buffer keeps its length while the number of visible rows changes, so the bottom line
+					// index moves under the viewport. XTerm re-anchors a viewport that sits at the end by itself
+					// (measured: 37 -> 51 -> 21 for rows 24 -> 10 -> 40), so nothing is restored here.
 					_terminal.Resize(newCols, newRows);
 
-					// Also resize the PTY connection if it exists
-					_ptyConnection?.Resize(newCols, newRows);
+					try
+					{
+						// Also resize the PTY connection if it exists
+						_ptyConnection?.Resize(newCols, newRows);
+					} catch { _ptyConnection = null; }
 
 					RaisePropertyChanged(ViewportLinesProperty, default(int), ViewportLines);
 				}
@@ -2654,7 +2765,7 @@ namespace LLMDesktopAssistant.Desktop.Execution.Terminals
 			public string? PreeditText => _preeditText;
 
 			/// <summary>
-			/// The visual that is rendering the text — this is the terminal view itself.
+			/// The visual that is rendering the text - this is the terminal view itself.
 			/// </summary>
 			public override Visual TextViewVisual => _view;
 

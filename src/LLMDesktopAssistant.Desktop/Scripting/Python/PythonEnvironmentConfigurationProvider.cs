@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using LLMDesktopAssistant.Desktop.Execution;
+using LLMDesktopAssistant.Desktop.Scripting.ExternalProcess;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Scripting;
 using LLMDesktopAssistant.Services;
@@ -10,8 +10,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Python
 	[Service(typeof(IScriptEngineEnvConfigurationProvider))]
 	public class PythonEnvironmentConfigurationProvider(
 		IExplorerOpener explorerOpener,
-		IProcessLauncher processLauncher,
-		PythonHelperService pythonHelperService
+		ExternalProcessEngineRegistry registry
 	) : IScriptEngineEnvConfigurationProvider
 	{
 		public ScriptLanguageType Language => ScriptLanguageType.Python;
@@ -34,34 +33,24 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Python
 		public async Task<ScriptEnvironmentCheckResult> CheckConfigurationAsync(ChatEnvironmentSettings settings,
 			AdditionalEnvironmentSetting configuration, CancellationToken cancellationToken = default)
 		{
-			try
-			{
-				var launchParameters = pythonHelperService.CreateLaunchParameters(settings, "python -V",
-					"Python Check", false, false);
-				var process = processLauncher.Launch(launchParameters, cancellationToken);
-				var exitCode = await process;
+			if (registry.ResolveLanguage(Language) is not { } language)
+				return new ScriptEnvironmentCheckResult { Success = false, Message = $"'{Language}' is not registered." };
 
-				if (exitCode == 0)
-					return new ScriptEnvironmentCheckResult
-					{
-						Success = true,
-						Message = null
-					};
-				else
-					return new ScriptEnvironmentCheckResult
-					{
-						Success = false,
-						Message = process.Output
-					};
-			}
-			catch (Exception ex)
+			// This block edits the native tools' venv; the scriptable addons have one of their own.
+			var availability = await language.Engine
+				.CheckAvailabilityAsync(settings, useAddonEnvironment: false, cancellationToken)
+				.ConfigureAwait(false);
+
+			return new ScriptEnvironmentCheckResult
 			{
-				return new ScriptEnvironmentCheckResult
+				Success = availability.Available,
+				Message = availability switch
 				{
-					Success = false,
-					Message = ex.Message
-				};
-			}
+					{ Available: false } => availability.Problem,
+					{ ExecutablePath: { } path } => $"{availability.Version} ({path})",
+					_ => availability.Version
+				}
+			};
 		}
 	}
 }

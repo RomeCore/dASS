@@ -1,8 +1,11 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Numerics;
 using LLMDesktopAssistant.Calculation;
 using LLMDesktopAssistant.Calculation.Ast;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using RCParsing;
 
 namespace LLMDesktopAssistant.Tools.Implementations
@@ -34,18 +37,18 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					Normal:
 
 					asinh, acosh, tan, atanh, atan2, cbrt, sign, floor, ceil, round, trunc, mod,
-					gamma, factorial, integral, derivative
+					integral, derivative
 
 					Complex:
 
-					mag, conjugate, minmag, maxmag, compgamma
+					mag, conjugate, minmag, maxmag
 
 					Normal and complex:
 
 					sin, sinh, asin, cos, cosh, acos, tanh, atan,
 					sind, cosd, tand, asind, acosd, atand,
 					ln, log, log2, log10, logb, exp, pow, sqrt,
-					abs, min, max
+					abs, min, max, gamma, factorial
 					""",
 				NameKey = Locale.GetKey("tool.name.math-calculate"),
 				DescriptionKey = Locale.GetKey("tool.description.math-calculate"),
@@ -69,7 +72,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					The equation can be written as 'expression = 0' or just 'expression'.
 					If no range is specified, it scans from -100 to 100 by default.
 
-					For complex roots, use 'math-solve-complex'.
+					For complex roots, use 'math-solve_complex'.
 					""",
 				NameKey = Locale.GetKey("tool.name.math-solve"),
 				DescriptionKey = Locale.GetKey("tool.description.math-solve"),
@@ -99,7 +102,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			});
 		}
 
-		private ReactiveToolResult Calculate([Description("Expression to evaluate")] string expression)
+		private ToolExecutionResult Calculate(IToolExecutionContext ctx,
+			[Description("Expression to evaluate")] [MainArgument] string expression)
 		{
 			try
 			{
@@ -109,35 +113,27 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				var result = resultEntity.ToComplexOrThrow();
 				var formatted = FormatComplex(result);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{expression}` = `{formatted}`",
-					ResultContent = formatted
-				}.CompleteWithSuccess();
+				ctx.Call.SetResult(formatted);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{expression}` = `{formatted}`");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (MathEvaluationException mex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{expression}`",
-					ResultContent = "Error evaluating expression: " + mex.Message
-				}.CompleteWithError();
+				ctx.Call.SetResult("Error evaluating expression: " + mex.Message);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{expression}`");
+				return ToolExecutionResult.Failed;
 			}
 			catch (ParsingException pex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{expression}`",
-					ResultContent = "Error parsing expression: " + pex.Message
-				}.CompleteWithError();
+				ctx.Call.SetResult("Error parsing expression: " + pex.Message);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{expression}`");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
-		private ReactiveToolResult Solve(
-			[Description("Equation to solve. Examples: 'x^2 - 4 = 0', 'sin(x) - 0.5', 'x^3 - 2*x - 5 = 0'")] string equation,
+		private ToolExecutionResult Solve(IToolExecutionContext ctx,
+			[Description("Equation to solve. Examples: 'x^2 - 4 = 0', 'sin(x) - 0.5', 'x^3 - 2*x - 5 = 0'")]
+			[MainArgument] string equation,
 			[Description("Variable to solve for. Default: 'x'")] string variable = "x",
 			[Description("Left bound of the search range. Default: -100")] double rangeStart = -100.0,
 			[Description("Right bound of the search range. Default: 100")] double rangeEnd = 100.0,
@@ -158,44 +154,35 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 				if (roots.Length == 0)
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-						StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.no_roots", $"`{equation}`"),
-						ResultContent = "No real roots found in the specified range. Try 'math-solve-complex' for complex roots."
-					}.CompleteWithSuccess();
+					ctx.Call.SetResult("No real roots found in the specified range. Try 'math-solve-complex' for complex roots.");
+					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus,
+						LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.no_roots", $"`{equation}`"));
+					return ToolExecutionResult.Succeeded;
 				}
 
-				var formatted = string.Join(", ", roots.Select(r => r.ToString("G")));
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.status", $"`{equation}`", roots.Length),
-					ResultContent = $"Roots found for '{variable}': {formatted}"
-				}.CompleteWithSuccess();
+				var formatted = string.Join(", ", roots.Select(r => r.ToString("G", CultureInfo.InvariantCulture)));
+				ctx.Call.SetResult($"Roots found for '{variable}': {formatted}");
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus,
+					LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.status", $"`{equation}`", roots.Length));
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (MathEvaluationException mex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{equation}`",
-					ResultContent = "Error evaluating equation: " + mex.Message
-				}.CompleteWithError();
+				ctx.Call.SetResult("Error evaluating equation: " + mex.Message);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{equation}`");
+				return ToolExecutionResult.Failed;
 			}
 			catch (ParsingException pex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{equation}`",
-					ResultContent = "Error parsing equation: " + pex.Message
-				}.CompleteWithError();
+				ctx.Call.SetResult("Error parsing equation: " + pex.Message);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{equation}`");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
-		private ReactiveToolResult SolveComplex(
-			[Description("Equation to solve. Examples: 'x^2 + 1 = 0', 'x^3 - 1 = 0', 'x^2 + x + 1 = 0'")] string equation,
+		private ToolExecutionResult SolveComplex(IToolExecutionContext ctx,
+			[Description("Equation to solve. Examples: 'x^2 + 1 = 0', 'x^3 - 1 = 0', 'x^2 + x + 1 = 0'")]
+			[MainArgument] string equation,
 			[Description("Variable to solve for. Default: 'z'")] string variable = "z",
 			[Description("Half-range for real part. Scans [-reRange, reRange]. Default: 10")] double reRange = 10.0,
 			[Description("Half-range for imaginary part. Scans [-imRange, imRange]. Default: 10")] double imRange = 10.0,
@@ -217,51 +204,46 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 				if (roots.Length == 0)
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-						StatusTitle = $"`{equation}`",
-						ResultContent = "No complex roots found in the specified region. Try increasing reRange/imRange or decreasing gridStep."
-					}.CompleteWithSuccess();
+					ctx.Call.SetResult("No complex roots found in the specified region. Try increasing reRange/imRange or decreasing gridStep.");
+					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{equation}`");
+					return ToolExecutionResult.Succeeded;
 				}
 
 				var formatted = string.Join(", ", roots.Select(r => FormatComplex(r)));
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.status", $"`{equation}`", roots.Length),
-					ResultContent = $"Complex roots found for '{variable}': {formatted}"
-				}.CompleteWithSuccess();
+				ctx.Call.SetResult($"Complex roots found for '{variable}': {formatted}");
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus,
+					LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.status", $"`{equation}`", roots.Length));
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (MathEvaluationException mex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{equation}`",
-					ResultContent = "Error evaluating equation: " + mex.Message
-				}.CompleteWithError();
+				ctx.Call.SetResult("Error evaluating equation: " + mex.Message);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{equation}`");
+				return ToolExecutionResult.Failed;
 			}
 			catch (ParsingException pex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = Material.Icons.MaterialIconKind.Abacus,
-					StatusTitle = $"`{equation}`",
-					ResultContent = "Error parsing equation: " + pex.Message
-				}.CompleteWithError();
+				ctx.Call.SetResult("Error parsing equation: " + pex.Message);
+				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus, $"`{equation}`");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
+		/// <summary>
+		/// Renders a value the way the parser itself accepts it - point decimal, no localized words.
+		/// </summary>
 		private static string FormatComplex(Complex c)
 		{
+			if (double.IsNaN(c.Real) || double.IsNaN(c.Imaginary))
+				return "NaN";
 			if (c.Imaginary == 0)
-				return c.Real.ToString("G");
+				return c.Real.ToString("G", CultureInfo.InvariantCulture);
 			if (c.Real == 0)
-				return $"{c.Imaginary}i";
+				return $"{c.Imaginary.ToString("G", CultureInfo.InvariantCulture)}i";
 
 			string sign = c.Imaginary > 0 ? "+" : "-";
-			return $"{c.Real:G} {sign} {Math.Abs(c.Imaginary):G}i";
+			string imaginary = Math.Abs(c.Imaginary).ToString("G", CultureInfo.InvariantCulture);
+			return $"{c.Real.ToString("G", CultureInfo.InvariantCulture)} {sign} {imaginary}i";
 		}
 	}
 }

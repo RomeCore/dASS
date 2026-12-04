@@ -1,8 +1,3 @@
-using System.Collections.ObjectModel;
-using LLMDesktopAssistant.Agents.Tasks;
-using LLMDesktopAssistant.Utils;
-using RCLargeLanguageModels.Tasks;
-
 namespace LLMDesktopAssistant.LLM.Domain
 {
 	/// <summary>
@@ -28,10 +23,27 @@ namespace LLMDesktopAssistant.LLM.Domain
 		/// </summary>
 		public bool IsUserLike { get; init; }
 
+		private string? _reasoningSignature = null;
+		/// <summary>
+		/// Gets or sets the reasoning signature for the message.
+		/// </summary>
+		/// <remarks>
+		/// Used by some providers to track the real reasoning data that is hidden from API.
+		/// If provider uses signatures, the <see cref="ReasoningContent"/> becomes read-only.
+		/// </remarks>
+		public string? ReasoningSignature
+		{
+			get => _reasoningSignature;
+			set => SetProperty(ref _reasoningSignature, value);
+		}
+
 		private string? _reasoningContent = null;
 		/// <summary>
 		/// Gets or sets the reasoning content of the message.
 		/// </summary>
+		/// <remarks>
+		/// If providers use signatures, this property becomes read-only.
+		/// </remarks>
 		public string? ReasoningContent
 		{
 			get => _reasoningContent;
@@ -49,16 +61,10 @@ namespace LLMDesktopAssistant.LLM.Domain
 		}
 
 		/// <summary>
-		/// Gets or sets the completion token associated with this message.
-		/// </summary>
-		public required CompletionToken CompletionToken { get; init; }
-
-		/// <summary>
 		/// Gets a value indicating whether the message has been completed (e.g. not streaming).
-		/// This means this message has finished streaming or been loaded from database.
+		/// This means this message has finished streaming or been loaded from database. Completion is the
+		/// terminal <see cref="Status"/>; there is no separate completion handle.
 		/// </summary>
-		public bool IsCompleted => CompletionToken.IsCompleted;
-
-		public CompletionToken GetAwaiter() => CompletionToken;
+		public bool IsCompleted => Status.IsTerminal();
 	}
 }

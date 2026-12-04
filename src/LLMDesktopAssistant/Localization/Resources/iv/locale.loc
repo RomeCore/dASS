@@ -1,5 +1,5 @@
-// Default (neutral) locale — English.
-// Structure: %locale — required, %namespace — optional prefix for all keys in this file.
+// Default (neutral) locale - English.
+// Structure: %locale - required, %namespace - optional prefix for all keys in this file.
 // Single-line entry:  key: value
 // Multiline entry:    key """
 //                     value
@@ -26,7 +26,13 @@ remove: Remove
 rename: Rename
 duplicate: Duplicate
 reset: Reset
+code: Code
+copy: Copy
+split: Split view
+wrap: Wrap
 save: Save
+diagram: Diagram
+preview: Preview
 search: Search
 settings: Settings
 help: Help

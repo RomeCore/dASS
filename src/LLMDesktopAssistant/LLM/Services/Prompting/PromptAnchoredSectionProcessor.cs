@@ -3,7 +3,6 @@ using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Prompting.Context;
-using Serilog;
 
 namespace LLMDesktopAssistant.LLM.Services.Prompting
 {
@@ -11,16 +10,24 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 	[ChatService(typeof(IPromptAnchoredSectionProcessor))]
 	public class PromptAnchoredSectionProcessor(
 		Chat chat,
-		IChatSettingsService chatSettings
+		IChatSettingsService chatSettings,
+		IServiceProvider services
 	) : IPromptAnchoredSectionProcessor
 	{
 		/// <inheritdoc/>
-		public PromptStateAnchorMessageData? Process(ChatAgentDescriptor agent,
-			EffectiveChatContext effectiveContext, IEnumerable<IPromptAnchoredSectionProvider> sections)
+		public async Task<PromptStateAnchorMessageData?> ProcessAsync(ChatAgentDescriptor agent,
+			EffectiveChatContext effectiveContext, IEnumerable<PromptContextInfo> contexts,
+			CancellationToken cancellationToken = default)
 		{
 			var promptMode = agent.Context.PromptMode;
 			if (promptMode != PromptContextMode.Hybrid)
 				return null;
+
+			var sections = contexts
+				.Where(context => context.Provider is IPromptAnchoredSectionProvider)
+				.Select(context => (Addon: context, Provider: (IPromptAnchoredSectionProvider)context.Provider))
+				.ToArray();
+			var sectionProviders = sections.Select(section => section.Provider).ToArray();
 
 			if (chat.Messages.Count == 0 ||
 				chat.Messages[^1].Message is not AssistantMessage { IsCompleted: false } pendingAssistantMessage)
@@ -46,7 +53,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 
 			// Live anchor: the newest anchor of this agent positioned after the boundary. Walking the raw history
 			// (not the effective set) keeps an anchor carried by a hidden message reachable.
-			// A single message may hold anchors of multiple agents — scan all of them.
+			// A single message may hold anchors of multiple agents - scan all of them.
 			for (int i = chat.Messages.Count - 1; i > boundaryIndex; i--)
 			{
 				var branchedMessage = chat.Messages[i];
@@ -55,8 +62,6 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					if (candidate.AgentId != agent.Id)
 						continue;
 
-					Log.Debug("Reusing prompt state anchor #{AnchorId} for agent {AgentId} (message index {Index}).",
-						candidate.Id, agent.Id, i);
 					anchor = candidate;
 					messageWithAnchor = i;
 					break;
@@ -92,12 +97,19 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 					var deltas = new List<PromptSectionDeltaBase>();
 					var sb = new StringBuilder();
 
-					foreach (var section in sections)
+					foreach (var (promptContext, section) in sections)
 					{
 						var anchorState = anchor.Sections.FirstOrDefault(s => s.Discriminator == section.Discriminator);
 						var existingDeltas = deltasPerAnchor.GetValueOrDefault(section.Discriminator) ?? [];
 
-						var newDelta = section.CalculateDelta(anchorState, existingDeltas, effectiveContext);
+						var execution = new PromptContextExecutionContext
+						{
+							Chat = effectiveContext.Chat,
+							Context = effectiveContext,
+							PromptContext = promptContext,
+							Services = services
+						};
+						var newDelta = await PromptContextBudget.RunAsync(execution, token => section.CalculateDeltaAsync(anchorState, existingDeltas, execution, token), cancellationToken);
 						if (newDelta is not null)
 						{
 							newDelta.Discriminator = section.Discriminator;
@@ -127,15 +139,11 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 			// Rebaseline: create a new anchor on the first raw message after the boundary.
 			int targetIndex = boundaryIndex + 1;
 			if (targetIndex >= chat.Messages.Count)
-			{
-				Log.Debug("Skipped prompt state anchor creation for agent {AgentId}: no target message after the last checkpoint.",
-					agent.Id);
 				return null;
-			}
 
 			var target = chat.Messages[targetIndex];
-			var states = sections.CaptureStates(agent);
-			var snapshot = sections.RenderHeader(states);
+			var states = await sectionProviders.CaptureStatesAsync(agent, cancellationToken);
+			var snapshot = sectionProviders.RenderHeader(states);
 
 			anchor = new PromptStateAnchorMessageData
 			{
@@ -146,8 +154,6 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 			};
 
 			target.Message.AdditionalData.Add(anchor);
-			Log.Information("Created prompt state anchor #{AnchorId} for agent {AgentId} on message {MessageId} (raw index {Index}).",
-				anchor.Id, agent.Id, target.MessageId, targetIndex);
 			return anchor;
 		}
 

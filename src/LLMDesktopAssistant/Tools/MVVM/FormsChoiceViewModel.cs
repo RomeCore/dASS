@@ -114,6 +114,11 @@ public class FormsChoiceViewModel : AdditionalChatData
 		private set => SetProperty(ref _isResultSet, value);
 	}
 
+	/// <summary>
+	/// Locks the form after it was restored from the database: the tool that awaited the answer is gone.
+	/// </summary>
+	public override void Seal() => IsResultSet = true;
+
 	[BsonIgnore]
 	public IRelayCommand ToggleCommand { get; }
 

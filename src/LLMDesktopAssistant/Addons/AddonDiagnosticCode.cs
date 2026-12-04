@@ -40,6 +40,16 @@ namespace LLMDesktopAssistant.Addons
 		/// <summary>
 		/// The addon's <c>argument-hint</c> starts with an argument but could not be parsed.
 		/// </summary>
-		InvalidArgumentHint = 1UL << 12
+		InvalidArgumentHint = 1UL << 12,
+
+		/// <summary>
+		/// The addon's <c>kind</c> has invalid value.
+		/// </summary>
+		InvalidKind = 1UL << 13,
+
+		/// <summary>
+		/// The addon's <c>params-schema</c> could not be parsed.
+		/// </summary>
+		InvalidParameterSchema = 1UL << 14,
 	}
 }

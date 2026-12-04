@@ -1,27 +1,29 @@
 using System.ComponentModel;
 using System.IO;
-using System.Runtime.InteropServices;
 using LLMDesktopAssistant.Addons.Management;
 using LLMDesktopAssistant.Desktop.Execution;
 using LLMDesktopAssistant.Desktop.Scripting.Python;
 using LLMDesktopAssistant.Desktop.ToolModules.Terminal;
-using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Desktop.ToolModules
 {
 	/// <summary>
 	/// Terminal-based Python execution tool module.
-	/// Runs Python scripts and displays live output in an embedded terminal emulator.
-	/// Replaces PythonInterpreterToolModule with terminal UI support.
 	/// </summary>
 	[ToolModule]
 	public class PythonExecutionToolModule : TerminalBasedToolModule
 	{
+		private static readonly string[] _windowsShellExtensions = [".bat", ".cmd"];
+		private static readonly string[] _unixShellExtensions = [".sh"];
+
 		private readonly IChatSettingsService _chatSettings;
 		private readonly IWorkingDirectoryAccessService _fileAccess;
 		private readonly PythonHelperService _pythonHelperService;
@@ -37,10 +39,13 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = Execute,
-				StreamingAnalyzer = ExecuteStreaming,
-				PreviewExecutor = ExecutePreview,
+				StreamingAnalyzer = AnalyzePython,
+				Recomputer = AnalyzePython,
+				// Reports whatever the script does: a Python run is a process launch, so it excludes every file claim.
+				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
+				Icon = MaterialIconKind.LanguagePython,
 				Name = "execute-python",
-				Description = "Executes Python in isolated virtual environment (global variables are not accessible between scripts) from the working directory. It returns STOUT of the executed code (e.g., print('Hello World!') should return 'Hello World!'). Displays live output in a terminal.",
+				Description = "Executes Python in isolated virtual environment (global variables are not accessible between scripts) from the working directory. It returns STDOUT of the executed code (e.g., print('Hello World!') should return 'Hello World!'). Displays live output in a terminal.",
 				NameKey = Locale.GetKey("tool.name.execute-python"),
 				DescriptionKey = Locale.GetKey("tool.description.execute-python"),
 				CategoryKey = Locale.GetConstKey("Python"),
@@ -50,10 +55,12 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = ExecuteVenvShell,
-				StreamingAnalyzer = ExecuteVenvShellStreaming,
-				PreviewExecutor = ExecuteVenvShellPreview,
+				StreamingAnalyzer = AnalyzeVenvShell,
+				Recomputer = AnalyzeVenvShell,
+				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
+				Icon = MaterialIconKind.LanguagePython,
 				Name = "execute-python_venv_shell",
-				Description = "Executes shell script in a Python's virtual environment from the working directory. Useful for installing packages via 'pip'. Displays live output in a terminal.",
+				Description = "Executes shell code in a Python's virtual environment from the working directory, or a script file by path. Useful for installing packages via 'pip'. Displays live output in a terminal.",
 				NameKey = Locale.GetKey("tool.name.execute-python_venv_shell"),
 				DescriptionKey = Locale.GetKey("tool.description.execute-python_venv_shell"),
 				CategoryKey = Locale.GetConstKey("Python"),
@@ -72,47 +79,76 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 			});
 		}
 
-		public StreamingToolArgumentsAnalysisResult ExecuteStreaming(string? python)
-		{
-			int lines = 0;
-			if (python != null)
-				foreach (var line in python.EnumerateLines())
-					lines++;
+		private static bool IsPythonPath(string? python)
+			=> !string.IsNullOrEmpty(python)
+				&& !python.Contains('\n') && !python.Contains('\r')
+				&& python.EndsWith(".py", StringComparison.OrdinalIgnoreCase);
 
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.LanguagePython,
-				StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.script.lines", lines)
-			};
+		private static string[] ShellExtensions()
+			=> OperatingSystem.IsWindows() ? _windowsShellExtensions : _unixShellExtensions;
+
+		private static object? AnalyzePython(ToolMethodCapability capability, IToolExecutionContext ctx,
+			string? python = null, string? callTitle = null, bool? runTerminal = null)
+		{
+			var streaming = capability == ToolMethodCapability.Streaming;
+			var isPath = IsPythonPath(python);
+
+			var truncated = ScriptPreview.Update(ctx, python,
+				isPath ? null : "python", null, streaming);
+
+			ctx.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, python, streaming));
+
+			if (streaming)
+				return truncated ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
+
+			ctx.Call.ExpectedBehaviour = ctx.DeclaredBehaviour
+				.Without(ToolBehaviour.RunTerminal)
+				.With(runTerminal is true ? ToolBehaviour.RunTerminal : ToolBehaviour.None);
+
+			return null;
 		}
 
-		public PreviewToolExecutionResult ExecutePreview(string python, bool runTerminal)
+		private static object? AnalyzeVenvShell(ToolMethodCapability capability, IToolExecutionContext ctx,
+			string? shell = null, string? callTitle = null, bool? runTerminal = null)
 		{
-			return new PreviewToolExecutionResult
-			{
-				StatusIcon = MaterialIconKind.LanguagePython,
-				StatusTitle = null,
-				ExpectedBehaviour = ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected |
-					(runTerminal ? ToolBehaviour.RunTerminal : 0)
-			};
+			var streaming = capability == ToolMethodCapability.Streaming;
+			var extensions = ShellExtensions();
+			var language = OperatingSystem.IsWindows() ? "batch" : "bash";
+
+			var truncated = ScriptPreview.Update(ctx, shell,
+				ScriptPreview.LanguageFor(shell, language, extensions),
+				ScriptPreview.PromptFor(shell, extensions),
+				streaming);
+
+			ctx.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, shell, streaming));
+
+			if (streaming)
+				return truncated ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
+
+			ctx.Call.ExpectedBehaviour = ctx.DeclaredBehaviour
+				.Without(ToolBehaviour.RunTerminal)
+				.With(runTerminal is true ? ToolBehaviour.RunTerminal : ToolBehaviour.None);
+
+			return null;
 		}
 
 		/// <summary>
 		/// Executes a Python script in the terminal with live output.
-		/// Creates a temporary .py file, runs it via the virtual environment's Python,
-		/// and displays the output in an embedded terminal.
 		/// </summary>
-		public async Task<ReactiveToolResult> Execute(
+		public async Task<ToolExecutionResult> Execute(
+			[Description(ToolArgumentDescriptions.CallTitle)] string callTitle,
 			[Description("The Python code to execute or the path to *.py file.")] string python,
 			[Description("Whether to run the output in an embedded terminal emulator. Use `true` for long-running scripts.")] bool runTerminal,
-			ToolExecutionContext context,
+			IToolExecutionContext context,
 			CancellationToken cancellationToken = default)
 		{
+			context.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, python, streaming: false));
+
 			var workDir = _chatSettings.Settings.Environment.GetEffectiveWorkingDirectories().GetWorkingDirectory();
 
 			string pyFile;
 			bool isTemporaryFile;
-			if (!python.Contains('\n') && !python.Contains('\r') && python.EndsWith(".py"))
+			if (IsPythonPath(python))
 			{
 				// Treat as a file path
 				pyFile = _fileAccess.AccessPath(python, DirectoryAccessMode.Execute);
@@ -152,13 +188,11 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 				// Run in terminal
 				var result = Run(new TerminalToolRunParameters
 				{
-					StatusIcon = MaterialIconKind.LanguagePython,
-					StatusTitle = null,
 					ProcessParameters = _pythonHelperService.CreateLaunchParameters(_chatSettings.Settings.Environment,
 						$"python \"{pyFile}\"", "Python", runTerminal, false)
 				}, context, cancellationToken);
 
-				_ = result.Completion.ContinueWith(t =>
+				_ = result.ContinueWith(t =>
 				{
 					try
 					{
@@ -168,7 +202,7 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 					catch { }
 				}, CancellationToken.None);
 
-				return result;
+				return await result;
 			}
 			catch (Exception ex)
 			{
@@ -179,65 +213,42 @@ namespace LLMDesktopAssistant.Desktop.ToolModules
 				}
 				catch { }
 
-				return new ReactiveToolResult
-				{
-					ResultContent = "Error running Python script: " + ex.Message,
-					StatusIcon = MaterialIconKind.LanguagePython,
-					StatusTitle = null,
-				}.CompleteWithError();
+				context.Call.SetResult("Error running Python script: " + ex.Message);
+				return ToolExecutionResult.Failed;
 			}
-		}
-
-		public StreamingToolArgumentsAnalysisResult ExecuteVenvShellStreaming(string shell)
-		{
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.LanguagePython,
-				StatusTitle = $"`{shell}`"
-			};
-		}
-
-		public PreviewToolExecutionResult ExecuteVenvShellPreview(string shell, bool runTerminal)
-		{
-			return new PreviewToolExecutionResult
-			{
-				StatusIcon = MaterialIconKind.LanguagePython,
-				StatusTitle = $"`{shell}`",
-				ExpectedBehaviour = ToolBehaviour.ExecuteExternalProcess | ToolBehaviour.PossiblyUnexpected |
-					(runTerminal ? ToolBehaviour.RunTerminal : 0)
-			};
 		}
 
 		/// <summary>
 		/// Executes a shell command in the Python virtual environment via terminal.
-		/// Useful for pip install, pip list, etc.
 		/// </summary>
-		public ReactiveToolResult ExecuteVenvShell(
-			[Description("The shell command to run in the Python's virtual environment.")] string shell,
+		public Task<ToolExecutionResult> ExecuteVenvShell(
+			[Description(ToolArgumentDescriptions.CallTitle)] string callTitle,
+			[Description("The shell command to run in the Python's virtual environment, or a path to a script file.")] string shell,
 			[Description("Whether to run the output in an embedded terminal emulator. Use `true` for long-running scripts.")] bool runTerminal,
-			ToolExecutionContext context,
+			IToolExecutionContext context,
 			CancellationToken cancellationToken = default)
 		{
+			context.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, shell, streaming: false));
+
+			var command = shell;
+			if (ScriptPreview.IsPath(shell, ShellExtensions()))
+				command = _fileAccess.AccessPath(shell, DirectoryAccessMode.Execute);
+
 			return Run(new TerminalToolRunParameters
 			{
-				StatusIcon = MaterialIconKind.LanguagePython,
-				StatusTitle = null,
 				ProcessParameters = _pythonHelperService.CreateLaunchParameters(_chatSettings.Settings.Environment,
-					shell, "Python Shell", runTerminal, false)
+					command, "Python Shell", runTerminal, false)
 			}, context, cancellationToken);
 		}
 
 		/// <summary>
 		/// Gets the list of installed packages in the current Python virtual environment.
-		/// Still returns a simple ToolResult since it's a quick query, not a long-running process.
 		/// </summary>
-		public ReactiveToolResult GetInstalledPackagesList(
-			ToolExecutionContext context, CancellationToken cancellationToken = default)
+		public Task<ToolExecutionResult> GetInstalledPackagesList(
+			IToolExecutionContext context, CancellationToken cancellationToken = default)
 		{
 			return Run(new TerminalToolRunParameters
 			{
-				StatusIcon = MaterialIconKind.LanguagePython,
-				StatusTitle = null,
 				ProcessParameters = _pythonHelperService.CreateLaunchParameters(_chatSettings.Settings.Environment,
 					"pip list", "Python Shell", false, false)
 			}, context, cancellationToken);

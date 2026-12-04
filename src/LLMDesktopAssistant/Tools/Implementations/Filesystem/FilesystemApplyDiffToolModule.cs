@@ -2,11 +2,14 @@ using System.ComponentModel;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Utils.Files;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Loading;
 using LLMDesktopAssistant.Addons.Management;
 using Material.Icons;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 {
@@ -29,6 +32,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				Executor = ApplyDiff,
 				StreamingAnalyzer = ApplyDiffStreaming,
 				PreviewExecutor = ApplyDiffPreview,
+				Approval = InitializeApplyDiffApproval,
+				Recomputer = ApplyDiffRecompute,
 				Name = "fs-apply_diff",
 				Description = """
 					Applies diff operations to a file.
@@ -49,97 +54,116 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
-				DefaultSelfHandledDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
-				SynchronizationGroup = FileSystemEditBaseToolModule.SyncGroup
+				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite
 			});
 		}
 
-		private class FSApplyDiffSharedContext
+		private sealed class FSApplyDiffSharedContext : DiffSharedContext
 		{
-			public required string Path { get; init; }
-			public required AddonKind AddonKind { get; init; }
-			public required string NewContent { get; init; }
 		}
 
-		private StreamingToolArgumentsAnalysisResult ApplyDiffStreaming(
+		private StreamingToolAnalysisResult ApplyDiffStreaming(
+			IToolExecutionContext ctx,
 			string? path)
 		{
 			path ??= "?";
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.FileDocumentEdit,
-				StatusTitle = $"**{path}**"
-			};
+			ctx.Call.SetStatus(MaterialIconKind.FileDocumentEdit, $"**{path.MarkdownEscape()}**");
+			return StreamingToolAnalysisResult.Continue;
 		}
 
-		private PreviewToolExecutionResult ApplyDiffPreview(
-			[SharedContext] ref FSApplyDiffSharedContext? sharedCtx,
-			string path, string? deleteLines = null, string? insertBeforeLine = null, string? insertText = null)
+		/// <summary>
+		/// Recomputes the change from the current arguments: the file as preview reads it, the edited content,
+		/// the diff and the card. Runs before preview and after every argument substitution.
+		/// </summary>
+		/// <param name="ctx">The invocation whose arguments changed.</param>
+		/// <param name="path">The file to edit.</param>
+		/// <param name="deleteLines">The range of lines to delete.</param>
+		/// <param name="insertBeforeLine">The line to insert before.</param>
+		/// <param name="insertText">The text to insert.</param>
+		private void ApplyDiffRecompute(
+			IToolExecutionContext ctx,
+			string path, string? deleteLines, string? insertBeforeLine, string? insertText)
 		{
 			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.ReadWrite, out var isAccessed);
 			var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Edit);
 
+			var accessBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
+				AddonKindToolBehaviourConverter.Convert(addonKind);
+			ctx.Call.ExpectedBehaviour = accessBehaviour;
+
 			if (!File.Exists(fullPath))
 			{
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = false,
-					InterruptingContent = $"File or directory not found: {path}",
-					StatusIcon = MaterialIconKind.FileDocumentEdit,
-					StatusTitle = $"**{path}**",
-					ExpectedBehaviour = ToolBehaviour.None |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind)
-				};
+				ctx.SharedContext = new FSApplyDiffSharedContext { Interrupt = false };
+				ctx.Call.SetStatus(MaterialIconKind.FileDocumentEdit, $"**{path.MarkdownEscape()}**");
+				ctx.Call.SetResult($"File or directory not found: {path}");
+				return;
 			}
-			
-			var originalContent = File.ReadAllText(fullPath);
+
+			var source = TextFileContent.Read(fullPath);
+			var originalContent = source.Text;
 			var (newContent, errorMessage) = Edit(originalContent, deleteLines, insertBeforeLine, insertText);
 
 			if (newContent == null || newContent == originalContent)
 			{
-				sharedCtx = new FSApplyDiffSharedContext
+				ctx.SharedContext = new FSApplyDiffSharedContext
 				{
 					Path = fullPath,
 					AddonKind = addonKind,
-					NewContent = originalContent
+					Source = source,
+					OriginalContent = originalContent,
+					PreviewedContent = originalContent,
+					FullDiff = EmptyDiff(),
+					Interrupt = true
 				};
 
-				return new PreviewToolExecutionResult
-				{
-					InterruptingSuccess = true,
-					InterruptingContent = errorMessage ?? "No changes were made to the file. The specified match was not found.",
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"),
-					ExpectedBehaviour = ToolBehaviour.None |
-						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-						AddonKindToolBehaviourConverter.Convert(addonKind),
-				};
+				ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
+					LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
+				ctx.Call.SetResult(errorMessage ??
+					"No changes were made to the file. The specified match was not found.");
+				return;
 			}
 
-			sharedCtx = new FSApplyDiffSharedContext
+			var (diffView, fullDiff) = PrepareDiff(ctx, path, originalContent, newContent);
+			ctx.SharedContext = new FSApplyDiffSharedContext
 			{
-				Path = fullPath,
+				Path = fullPath!,
 				AddonKind = addonKind,
-				NewContent = newContent
+				Source = source,
+				OriginalContent = originalContent,
+				PreviewedContent = newContent,
+				FullDiff = fullDiff,
+				DiffView = diffView
 			};
+
+			ctx.Call.ExpectedBehaviour = ToolBehaviour.FileEdit | accessBehaviour;
+			ctx.Call.SetStatus(MaterialIconKind.FileDocumentEdit, $"**{path.MarkdownEscape()}**");
+		}
+
+		private PreviewToolExecutionResult ApplyDiffPreview(
+			IToolExecutionContext ctx,
+			[SharedContext] FSApplyDiffSharedContext sharedCtx)
+		{
+			if (sharedCtx.Interrupt is { } interrupt)
+				return new PreviewToolExecutionResult { InterruptingSuccess = interrupt };
 
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.FileDocumentEdit,
-				StatusTitle = $"**{path}**",
-				ExpectedBehaviour = ToolBehaviour.FileEdit |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-					AddonKindToolBehaviourConverter.Convert(addonKind)
+				InitializedDecisions = ctx.RunningInUi ? null : ToolPolicyDecision.None
 			};
 		}
 
-		private async Task ApplyDiff(
+		private static Task<ToolApprovalContext?> InitializeApplyDiffApproval(
+			IToolExecutionContext ctx,
 			[SharedContext] FSApplyDiffSharedContext? sharedCtx,
-			ReactiveToolResult result,
-			ToolExecutionContext ctx,
+			CancellationToken cancellationToken) =>
+			InitializeDiffApprovalAsync(ctx, sharedCtx, cancellationToken);
+
+		private async Task<ToolExecutionResult> ApplyDiff(
+			[SharedContext] FSApplyDiffSharedContext? sharedCtx,
+			IToolExecutionContext ctx,
 			CancellationToken cancellationToken,
-			string path,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
 			[Description("Range of lines to delete, e.g. '10-20' or '10'. If not specified, no lines will be deleted.")]
 			string? deleteLines = null,
 			[Description("The line number at which to insert text (specified in 'insertText' or 'deleteLines').")]
@@ -154,35 +178,30 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!File.Exists(fullPath))
 				{
-					result.StatusIcon = MaterialIconKind.FileAlert;
-					result.StatusTitle = $"**{path}**";
-					result.ResultContent = $"File '{path}' not found.";
-					result.CompleteWithError();
-					return;
+					ctx.Call.SetStatus(MaterialIconKind.FileAlert, $"**{path.MarkdownEscape()}**");
+					ctx.Call.SetResult($"File '{path}' not found.");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (FileUtils.IsBinaryFile(fullPath))
 				{
-					result.StatusIcon = MaterialIconKind.FileAlert;
-					result.StatusTitle = $"**{path}**";
-					result.ResultContent = "Cannot apply diff to binary files.";
-					result.CompleteWithError();
-					return;
+					ctx.Call.SetStatus(MaterialIconKind.FileAlert, $"**{path.MarkdownEscape()}**");
+					ctx.Call.SetResult("Cannot apply diff to binary files.");
+					return ToolExecutionResult.Failed;
 				}
 
-				var originalContent = File.ReadAllText(fullPath);
-				var newContent = sharedCtx?.NewContent;
+				var source = sharedCtx?.Source ?? TextFileContent.Read(fullPath!);
+				var originalContent = sharedCtx?.OriginalContent ?? source.Text;
+				var newContent = sharedCtx?.PreviewedContent;
 				if (newContent == null)
 				{
 					var edited = Edit(originalContent, deleteLines, insertBeforeLine, insertText);
 
 					if (edited.Item2 != null)
 					{
-						result.StatusIcon = MaterialIconKind.FileAlert;
-						result.StatusTitle = $"**{path}**";
-						result.ResultContent = edited.Item2;
-						result.CompleteWithError();
-						return;
+						ctx.Call.SetStatus(MaterialIconKind.FileAlert, $"**{path.MarkdownEscape()}**");
+						ctx.Call.SetResult(edited.Item2);
+						return ToolExecutionResult.Failed;
 					}
 
 					newContent = edited.Item1!;
@@ -190,65 +209,60 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (newContent == originalContent)
 				{
-					result.StatusIcon = MaterialIconKind.FileQuestion;
-					result.StatusTitle = $"**{path}** *({LocalizationManager.LocalizeStatic("tool.status.fs-apply_diff.changes_none")})*";
-					result.ResultContent = "No changes applied to the file.";
-					result.CompleteWithSuccess();
-					return;
+					ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
+						$"**{path}** *({LocalizationManager.LocalizeStatic("tool.status.fs-apply_diff.changes_none")})*");
+					ctx.Call.SetResult("No changes applied to the file.");
+					return ToolExecutionResult.Succeeded;
 				}
 
-				var postProcessResult = await PostProcessDiffAsync(fullPath, originalContent, newContent, ctx, result, cancellationToken);
-				string userNotesPostfix = string.IsNullOrWhiteSpace(postProcessResult.UserNotes)
-					? string.Empty
-					: $"""
-							
-							User has provided notes:
-							{postProcessResult.UserNotes}
-							""";
-				if (!postProcessResult.AppliedDiff.HasGroups)
+				var result = sharedCtx is null
+					? BuildUnpreviewedResult(originalContent, newContent)
+					: BuildDiffResult(sharedCtx);
+
+				if (sharedCtx?.Approved == false ||
+					(sharedCtx?.Approved == true && !result.AppliedDiff.HasGroups))
 				{
-					result.StatusIcon = MaterialIconKind.FileDiscard;
-					result.StatusTitle = $"**{path}**";
-					result.ResultContent = postProcessResult.RejectedDiff.HasGroups ?
+					ctx.Call.SetStatus(MaterialIconKind.FileDiscard, $"**{path.MarkdownEscape()}**");
+					ctx.Call.SetResult(result.RejectedDiff.HasGroups ?
 						$"""
 						User has rejected the changes, none has applied.
 						[REJECTED CHANGES BY THE USER, THESE ARE NOT APPLIED]:
-						{postProcessResult.RejectedDiff}{userNotesPostfix}
+						{result.RejectedDiff}
 						""" :
-						$"User has rejected the changes, none has applied.{userNotesPostfix}";
-					result.CompleteWithSuccess();
-					return;
+						"User has rejected the changes, none has applied.");
+					return ToolExecutionResult.Succeeded;
 				}
 
-				File.WriteAllText(fullPath!, postProcessResult.NewContent);
+				await source.WriteAsync(fullPath!, result.NewContent, cancellationToken);
 				_addonInvalidator.Invalidate(addonKind);
 
-				var diff = postProcessResult.AppliedDiff;
+				var diff = result.AppliedDiff;
 				var (removed, added) = diff.GetChangeCounts();
+				var warning = source.GetDecodingWarning();
+				var warningText = warning == null ? string.Empty : $"\n{warning}";
 
-				result.StatusIcon = Material.Icons.MaterialIconKind.FileDocumentEdit;
-				result.StatusTitle = $"**{path}** *(-{removed} +{added})*";
-				result.ResultContent = postProcessResult.RejectedDiff.HasGroups ?
+				ctx.Call.SetStatus(warning != null ? Material.Icons.MaterialIconKind.FileAlert : Material.Icons.MaterialIconKind.FileDocumentEdit,
+					$"**{path.MarkdownEscape()}** *(-{removed} +{added})*");
+				ctx.Call.SetResult(result.RejectedDiff.HasGroups ?
 					$"""
 					File edited successfully. *(-{removed} +{added})*
 					[APPLIED CHANGES]:
 					{diff}
 					[REJECTED CHANGES BY THE USER, THESE ARE NOT APPLIED]:
-					{postProcessResult.RejectedDiff}{userNotesPostfix}
+					{result.RejectedDiff}{warningText}
 					""" :
 					$"""
 					File edited successfully. *(-{removed} +{added})*
 					[APPLIED CHANGES]:
-					{diff}{userNotesPostfix}
-					""";
-				result.CompleteWithSuccess();
+					{diff}{warningText}
+					""");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				result.StatusIcon = MaterialIconKind.FileAlert;
-				result.StatusTitle = $"**{path}**";
-				result.ResultContent = $"Error applying diff: {ex.Message}";
-				result.CompleteWithError();
+				ctx.Call.SetStatus(MaterialIconKind.FileAlert, $"**{path.MarkdownEscape()}**");
+				ctx.Call.SetResult($"Error applying diff: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -265,16 +279,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			}
 
 			var lines = originalContent.Split(["\r\n", "\n", "\r"], StringSplitOptions.None).ToList();
-			var beforeDeletionLines = lines.ToList();
-			var beforeInsertionLines = beforeDeletionLines;
-
-			int deletedStartLine = -1;
-			int deletedEndLine = -1;
-			List<string> deletedContent = [];
-
-			int insertedStartLine = -1;
-			int insertedEndLine = -1;
-			List<string> insertedContent = [];
+			List<string> deletedContent;
 
 			if (!string.IsNullOrEmpty(deleteLines))
 			{
@@ -313,10 +318,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				var (startLine, endLine) = ParseLineRange(deleteLines);
 
-				deletedStartLine = startLine;
-				deletedEndLine = endLine;
 				deletedContent = lines.Skip(startLine - 1).Take(endLine - startLine + 1).ToList();
-				insertText ??= string.Join(Environment.NewLine, deletedContent);
+				insertText ??= string.Join('\n', deletedContent);
 
 				int startIndex = startLine - 1;
 				int countToRemove = endLine - startLine + 1;
@@ -337,17 +340,14 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (_insertBeforeLine != null && insertText != null)
 			{
-				beforeInsertionLines = lines.ToList();
-				insertedStartLine = _insertBeforeLine.Value;
 				var insertLinesList = insertText.Split(["\r\n", "\n", "\r"], StringSplitOptions.None).ToList();
-				insertedContent = insertLinesList;
-				insertedEndLine = _insertBeforeLine.Value + insertLinesList.Count - 1;
-
 				int insertPosition = _insertBeforeLine.Value - 1;
 				lines.InsertRange(insertPosition, insertLinesList);
 			}
 
-			return (string.Join(Environment.NewLine, lines), null);
+			// The file's own line ending is restored on write; joining with the platform default
+			// would rewrite every line of a file that simply uses a different one.
+			return (string.Join('\n', lines), null);
 		}
 
 		private static (int startLine, int endLine) ParseLineRange(string lineRange)

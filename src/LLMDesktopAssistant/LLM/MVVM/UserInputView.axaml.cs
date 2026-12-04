@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using LLMDesktopAssistant.Utils;
 using Serilog;
 
 namespace LLMDesktopAssistant.LLM.MVVM;
@@ -40,10 +41,10 @@ public partial class UserInputView : UserControl
 
 	/// <summary>
 	/// Re-anchors the popup to the caret on the next layout pass: the popup sits on the input's top edge (the placement
-	/// mode) and is shifted to the caret horizontally, which needs the popup's width — known only after it measured.
+	/// mode) and is shifted to the caret horizontally, which needs the popup's width - known only after it measured.
 	/// </summary>
 	private void ScheduleCompletionPopupOffset()
-		=> Dispatcher.UIThread.Post(UpdateCompletionPopupOffset, DispatcherPriority.Loaded);
+		=> UIDispatcher.Post(UpdateCompletionPopupOffset, DispatcherPriority.Loaded);
 
 	private void UpdateCompletionPopupOffset()
 	{
@@ -72,18 +73,58 @@ public partial class UserInputView : UserControl
 	}
 
 	/// <summary>
-	/// Sends the drafted message, or cancels the running generation instead — there is nothing to send while one runs.
+	/// Routes Enter and Ctrl+Enter through the follow-up matrix: a run in progress queues the text or stops the run, an
+	/// empty box flushes the queue, an idle chat sends as usual, and an unanswered tail is repeated when there is
+	/// nothing to send.
 	/// </summary>
 	private static void Send(UserInputViewModel viewModel, bool generate)
 	{
+		// An edit is never queued: committing it is a turn of its own, and that turn stops the run.
+		if (viewModel.EditingMessage != null)
+		{
+			if (!viewModel.IsEmpty)
+				Run(viewModel.SendCurrentUserInputAsync(generate));
+
+			return;
+		}
+
 		if (viewModel.IsGenerating)
-			viewModel.CancelGenerationCommand.Execute(null);
-		else if (!viewModel.IsEmpty)
-			viewModel.SendCurrentUserInputAsync(generate: generate);
+		{
+			if (!viewModel.IsEmpty)
+				Run(viewModel.EnqueueCurrentUserInputAsync(generate));
+			else if (generate)
+				Run(viewModel.StopGenerationAndFlushAsync());
+			else
+				Run(viewModel.StopGenerationAsync());
+
+			return;
+		}
+
+		if (!viewModel.IsEmpty)
+			Run(viewModel.SendCurrentUserInputAsync(generate));
+		else if (viewModel.HasFollowUps)
+			Run(viewModel.FlushFollowUpsAsync());
+		else if (generate && viewModel.CanResendTail)
+			Run(viewModel.ResendTailAsync());
 	}
 
 	/// <summary>
-	/// Applies the completion's accept to the input: the new text and caret. The completion is not closed — the text
+	/// Starts an input action without blocking the key handler, logging whatever it throws instead of losing it.
+	/// </summary>
+	private static void Run(Task task)
+	{
+		_ = task.ContinueWith(t =>
+		{
+			// A cancelled turn is not a failure: stopping is a normal action of this matrix.
+			if (t.Exception?.InnerException is OperationCanceledException)
+				return;
+
+			Log.Error(t.Exception, "Follow-up input action failed");
+		}, TaskContinuationOptions.OnlyOnFaulted);
+	}
+
+	/// <summary>
+	/// Applies the completion's accept to the input: the new text and caret. The completion is not closed - the text
 	/// change recomputes it, so the popup stays open while there is still context to complete (a command's arguments,
 	/// say) and closes on its own when nothing claims the caret anymore. Returns whether anything was accepted.
 	/// </summary>

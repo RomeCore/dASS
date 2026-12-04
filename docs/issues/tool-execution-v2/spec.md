@@ -58,7 +58,7 @@ Carries: `ToolName`, `Arguments` (string, the model's intent), `Status`, `Expect
 
 Extension sugar over `IToolCall`: `SetStatusIcon`, `SetStatusTitle`, `UseMarkdown`, `SetStructuredResult`, `SetProgress`, `SetResult`, `MarkSuccess`, `MarkFailed`, `AppendResultLine`.
 
-**`ToolAttachment`** — the neutral attachment value (the promoted `AgentAttachment`): `{ ToolAttachmentKind Kind; string Url }` (url already carries base64). It is an *argument* of `AddAttachment`, never stored state; the call projects it into the world's native form (`AdditionalChatData` in chat, `AgentAttachment` in a task).
+**`IChatAttachment`** — the single write path. It is a marker implemented by everything a chat object can carry: `AdditionalChatData` (a UI payload — neither branch below), `INativeChatAttachment` (`IAttachment? Native` — the model receives an attachment) and `IContentChatAttachment` (`string Content` — the model receives text appended to the content). `AddAttachment(IChatAttachment)` is the only write method; the call projects the input into the world's native form (an invisible `AdditionalMessageContentPart` / `NativeAttachmentMessagePart` in chat, `AgentContentAttachment` / `AgentNativeAttachment` in a task). Consumers filter by the two branches. `AddAdditionalData` and the old `ToolAttachment` value are gone.
 
 ### 2.3 `IToolExecutionContext` — the per-invocation context
 
@@ -139,9 +139,11 @@ Every stage service is Application-scoped and stateless; all per-chat state flow
 | `ChatRestart` | streaming (Once) → validation → sync{ preview → execution } → settle |
 | `Command` | streaming (Once) → validation → sync{ preview → execution } → settle |
 | `AgentTask` | streaming (drain only) → validation → sync{ preview → policy → confirmation (implicit) → execution } → settle |
-| `Script` | streaming (no-op) → validation → sync{ preview → execution } → settle |
+| `Script` | validation → preview → execution → settle |
 
 Sequences are **explicit imperative code** per orchestrator — no stage engine, no shared inner helper. Shared is only the stage services and the synchronization higher-order wrapper. Per-source: the assembled `ctx`, `EffectiveBehaviours`, the confirmation sink, the streaming mode, parallelism/cancellation, and the stage set.
+
+`Script` skips synchronization deliberately: sync keys are not reentrant, and a nested call made through `dass.tool.call` would wait on the keys its own caller already holds (see `not-implemented.md`).
 
 ### Context creation
 
@@ -174,7 +176,25 @@ The stream is born in the invocation source (the model's `PartialFunctionToolCal
 
 ## 7. Synchronization
 
-Keys are **static** (declared on the descriptor) plus **per-invocation** (derived by `IToolSynchronizationAnalyzer`, which is the one that absolutizes paths — the synchronizer never resolves them). Keys are **typed** (`File`/`Directory`/`Custom`) and **hierarchical** (a held `Directory` conflicts with any `File` beneath it). The synchronizer canonicalizes (normalization; collapsing redundant keys) and acquires **atomically** — no hold-and-wait, hence no deadlock; conflict detection is prefix-aware.
+Keys are **static** (declared on the descriptor) plus **per-invocation** (derived by `IToolSynchronizationAnalyzer`, which is the one that absolutizes paths — the synchronizer never resolves them). Keys are **typed** (`File`/`Directory`/`Custom`/`AllFiles`), **hierarchical** (a held `Directory` conflicts with any `File` beneath it; `AllFiles` conflicts with every file key and with itself, never with `Custom`) and **access-bearing** (`Read`/`Write`, defaulting to `Write`). Two `Read` claims of the same key coexist; anything involving a `Write` excludes. Path keys compare OS-aware (case-insensitive on Windows), `Custom` compares ordinally.
+
+The synchronizer canonicalizes (trimming trailing separators, dedupe, widening `Read` + `Write` of one target to `Write`, collapsing a key under a covering directory — a read directory covers only reads) and acquires **atomically**, so nothing holds one key while waiting for another and no lock order exists. Acquisition is a **FIFO queue over key intersection**: an invocation is granted when nothing held conflicts with it and no conflicting invocation is already waiting ahead of it, which is what stops a reader from overtaking a writer that asked first. Waiters are re-examined after every state change; a cancelled waiter is dropped from the queue with a re-examination, so it cannot keep blocking the ones behind it.
+
+The user may release a queued call through `IToolCall.SynchronizationWait` (a runtime-only `CancellationTokenSource`): cancelling it does not abort the invocation, it runs it **without claiming any key**, and the cancelled source stays installed so the card can mark the run as unsynchronized. There is no timeout — cancellation of the run is the only other way out.
+
+Who claims what:
+
+| Tool family | Keys |
+|---|---|
+| fs writers (`fs-edit`, `fs-write_file`, `fs-apply_diff`, `fs-write_binary_file`, `fs-delete_file`, `web-download`, …) | `Write File(path)` |
+| fs directory writers (`fs-create_directory`, `fs-delete_directory`) | `Write Directory(path)` |
+| `fs-copy_*` / `fs-rename_file` / `fs-move_directory` | `Read` source + `Write` target (`Write` on both for moves) |
+| fs readers (`fs-read_entry`, `fs-glob`, `fs-grep`, `fs-read_binary_file`, `fs-read_document_file`, `fs-get_file_info`, `fs-open_*`, `agent-describe_image`) | `Read`, `File` or `Directory` chosen by a stat |
+| `shell-*`, `execute-python*`, `lua-execute` | `Write AllFiles` (static) |
+| MCP tools | `Read AllFiles` (static, optimistic: an opaque server may write) |
+| scriptable tools | `sync: none \| read \| write` frontmatter, falling back to the declared `behaviours` |
+| unparsable path | `AllFiles` with the call's access |
+
 
 ---
 
@@ -197,7 +217,7 @@ enum ToolDecisionSource { ApprovalLevel, PolicyMask, Specifier, Memorization, Us
 readonly record struct ToolPolicyReason(ToolDecisionSource Source, string? Message);
 ```
 
-**Outputs flow by nature:** consent → the confirmation service; tool-specific edits (enabled hunks) → `SharedContext`; argument edits → `call.Arguments`.
+**Outputs flow by nature:** consent → the confirmation service; tool-specific edits (enabled hunks) → `SharedContext`; argument edits → `call.Arguments`; the user's notes → an invisible `AdditionalMessageContentPart` on the call, which the prompt layer appends to the tool result.
 
 ---
 
@@ -247,8 +267,8 @@ Output:
 ## 13. Trust model for non-agent invocations
 
 - **Agent decisions** (`ChatRun`, `AgentTask`) — full pipeline.
-- **The user's own actions** (`Command`, `ChatRestart`) — skip policy/confirmation, honour the **hard floor** (`AlwaysDisallow`).
-- **Scripts** (`Script`, nested Lua/CSX/Python calls) — **bypass the pipeline entirely** (no policy, no confirmation, no hard floor) — a deliberately powerful area.
+- **The user's own actions** (`Command`, `ChatRestart`) — skip policy, confirmation **and the hard floor**: the user's action is trusted, and `AlwaysDisallow` is a statement about what the agent may do. The floor applies to agent decisions only.
+- **Scripts** (`Script`, nested Lua/Python calls) — **bypass the pipeline entirely** (no policy, no confirmation, no hard floor) — a deliberately powerful area.
 
 ---
 
@@ -332,11 +352,11 @@ public interface IToolCall
     string?           StatusTitle       { get; set; }
 
     // runtime-only (never serialized)
-    TaskCompletionSource<ToolConsentResult>? UserConfirmationSource { get; set; }
-    CancellationTokenSource                  CancellationTokenSource { get; }
+    TaskCompletionSource<ToolApprovalResult>? UserConfirmationSource { get; set; }
+    CancellationTokenSource                   CancellationTokenSource { get; }
 
     // capability methods
-    void AddAttachment(ToolAttachment attachment);
+    void AddAttachment(IChatAttachment attachment);
     void SetProgress(double? value, double min, double max);
 }
 
@@ -349,6 +369,7 @@ public interface IToolExecutionContext
     IToolCall        Call        { get; }
     IToolDescriptor  Descriptor  { get; }
     IToolCallHost?   Host        { get; }                    // the message's sibling tool calls
+    IConfirmationSink Confirmation { get; }                  // the invoking world's confirmation surface
     object?          SharedContext { get; set; }             // a tool's own channel between its stages
     Chat?            Chat        { get; }
     IServiceProvider Services    { get; }
@@ -406,11 +427,14 @@ public sealed class ToolApprovalResult          { public required bool Approved 
 ## A.4 Support
 
 ```csharp
-public enum ToolAttachmentKind { Image, Audio, Video }
-public sealed class ToolAttachment { public required ToolAttachmentKind Kind { get; init; }
-                                     public required string Url { get; init; } }   // url carries base64
+public enum AttachmentKind { Image, Audio, Video }
+public interface IChatAttachment;                                    // a payload addable to a chat object
+public interface INativeChatAttachment : IChatAttachment { IAttachment? Native { get; } }
+public interface IContentChatAttachment : IChatAttachment { string Content { get; } }
+public sealed class ChatNativeAttachment : INativeChatAttachment { /* (IAttachment) or (AttachmentKind, url) */ }
+public sealed class ChatContentAttachment : IContentChatAttachment { /* (string content) */ }
 
-public enum ToolSyncKeyKind { File, Directory, Custom }
+public enum ToolSyncKeyKind { File, Directory, Custom, AllFiles }
 public readonly record struct ToolSyncKey(ToolSyncKeyKind Kind, string Value);
 
 public enum ToolDecisionSource { ApprovalLevel, PolicyMask, Specifier, Memorization, User }
@@ -461,7 +485,7 @@ public readonly record struct ToolContextCreationParams
 ```csharp
 public interface IToolStreamingService       { Task RunAsync(IToolExecutionContext ctx, StreamingMode mode, CancellationToken ct); }
 public interface IToolValidationService      { bool Validate(IToolExecutionContext ctx); }
-public interface IToolSynchronizationService { Task RunAsync(IToolExecutionContext ctx, Func<Task> inner); }
+public interface IToolSynchronizationService { Task RunAsync(IToolExecutionContext ctx, Func<Task> inner, CancellationToken ct); }
 public interface IToolPreviewService         { Task<bool> RunAsync(IToolExecutionContext ctx, CancellationToken ct); }      // false = interrupted
 public interface IToolPolicyService          { Task<ToolPolicyDecision> EvaluateAsync(IToolExecutionContext ctx, CancellationToken ct); }
 public interface IToolConfirmationService    { Task<bool> ConfirmAsync(IToolExecutionContext ctx, CancellationToken ct); } // true = approved
@@ -514,7 +538,7 @@ public sealed class TaskConfirmationSink : IConfirmationSink { /* drives ToolCon
 # Appendix B — Current → new map
 
 ### Deleted
-`ReactiveToolResult`; the old `PreviewToolExecutionResult` class (replaced by the new concrete one); `StreamingToolArgumentsAnalysisResult` (→ `StreamingToolAnalysisResult`); `ChatAgentTool`; `DelegateAgentTool`; `ToolExecutionService`; the four `*ExecutorCreator` classes; the duplicated tool block inside `AgentTaskExecutor.ExecuteToolAsync`.
+`ReactiveToolResult`; the old `PreviewToolExecutionResult` class (replaced by the new concrete one); `StreamingToolArgumentsAnalysisResult` (→ `StreamingToolAnalysisResult`); `ChatAgentTool`; `DelegateAgentTool`; `ToolExecutionService`; the four `*ExecutorCreator` classes; the duplicated tool block inside `AgentTaskExecutor.ExecuteToolAsync`; `ToolAttachment` / `ToolAttachmentKind`; `AgentAttachmentType`; `IToolCall.AddAdditionalData`; `CompletionToken` on `ToolCall` and `AssistantMessage`.
 
 ### Reshaped
 | Current | New |
@@ -526,12 +550,12 @@ public sealed class TaskConfirmationSink : IConfirmationSink { /* drives ToolCon
 | `ToolInfo.SynchronizationGroup` | `IToolDescriptor.StaticSyncKeys` |
 | `DefaultSelfHandledDecisions` | `HandledDecisions` |
 | `IToolApprovalService.ApproveTool` | folded into `IToolPolicyService` |
-| `AgentAttachment` | promoted to neutral `ToolAttachment` |
+| `AgentAttachment` | `AgentNativeAttachment` / `AgentContentAttachment`, both behind `IChatAttachment` |
 | `ToolChange` | gains the new overridable metadata (helper config, …) |
 | `ToolsetCollector` | `ApplyChange` copies the new metadata as it does today |
 
 ### Added
-`IToolDescriptor`, `IToolCall`(interface), `IToolExecutionContext`, `IToolCallHost`, the six executor interfaces, `IToolExecutionContextFactory` + `ToolContextCreationParams`, `ToolAttachment`, `ToolSyncKey`, `IToolArgumentStream`, `IToolArgumentsAccessor`, `ToolPolicyReason`/`ToolDecisionSource`, `ApprovalHelperConfig`/`ApprovalHelperMode`, `IConfirmationSink`, the eight stage services, the `ToolMethodBinder` + `DelegateMainExecutor`, the five orchestrators (`ChatToolOrchestrator`, `ChatRestartOrchestrator`, `ToolCommandOrchestrator`, `AgentTaskToolOrchestrator`, `ScriptToolOrchestrator`), `ToolExecutionResult`, `StreamingToolAnalysisResult`, `ToolApprovalResult`, `DerivedSlashCommandProvider<ToolInfo>`.
+`IToolDescriptor`, `IToolCall`(interface), `IToolExecutionContext`, `IToolCallHost`, the six executor interfaces, `IToolExecutionContextFactory` + `ToolContextCreationParams`, `IChatAttachment`/`INativeChatAttachment`/`IContentChatAttachment`/`AttachmentKind`, `ToolSyncKey`, `IToolArgumentStream`, `IToolArgumentsAccessor`, `ToolPolicyReason`/`ToolDecisionSource`, `ApprovalHelperConfig`/`ApprovalHelperMode`, `IConfirmationSink`, the eight stage services, the `ToolMethodBinder` + `DelegateMainExecutor`, the five orchestrators (`ChatToolOrchestrator`, `ChatRestartOrchestrator`, `ToolCommandOrchestrator`, `AgentTaskToolOrchestrator`, `ScriptToolOrchestrator`), `ToolExecutionResult`, `StreamingToolAnalysisResult`, `ToolApprovalResult`, `DerivedSlashCommandProvider<ToolInfo>`.
 
 ### Kept as-is
 `ToolApprovalLevel`, `ToolPolicyMask`, `ToolPolicyDecision`, `ToolBehaviour` + `ToolBehaviourCategoryClassifier`, `SpecifierEngine`, `IToolMemorizationService`, `ToolConsentPersister`, `ToolConsentMemorizationContext`, `ToolsetCollector`, `DerivedSlashCommandProvider<T>`, the `SlashCommand*` subsystem, `ToolConsentPanel` (extended), `AgentTask`/`AgentTaskExecutor` (tool block removed).
@@ -549,7 +573,7 @@ public sealed class TaskConfirmationSink : IConfirmationSink { /* drives ToolCon
 | **policy** | `ctx.EffectiveBehaviours`, `descriptor.PolicyMask`/`Specifiers`/`Specifier`/`ApprovalLevel`, memorization | `ctx.PolicyDecision`, `ctx.PolicyReason` |
 | **confirmation** | `ctx.PolicyDecision`/`PolicyReason`, `descriptor.HandledDecisions`/`Approval`, `ctx.Host` | `call.Status`, `call.UserConfirmationSource`, memorization, `ctx.Consent`; returns approved |
 | **execution** | `descriptor.Main`, `ctx.Arguments.Effective`, `ctx.SharedContext` | `call.Status`/`ResultContent`/… , returns `ToolExecutionResult` |
-| **settlement** | `call.Status`, `call.ResultContent` | default content, `call.CompletionToken.Complete()` |
+| **settlement** | `call.Status`, `call.ResultContent` | default content (the caller owns its completion state) |
 
 `ctx.Arguments.Effective = ArgumentsOverride ?? parsed(call.Arguments)` — recomputed when either input changes.
 

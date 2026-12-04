@@ -64,6 +64,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 				var task = new AgentTask
 				{
 					Id = Guid.NewGuid(),
+					Executor = this,
 					Parent = null,
 					LaunchParameters = parameters,
 					Completion = Task.FromResult<AgentTask>(null!),
@@ -71,6 +72,10 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 				};
 				task.LastGeneratedContent = ResultContent;
 				return task;
+			}
+
+			public void Continue(AgentTask task, IEnumerable<AgentChatMessage> messages, CancellationToken cancellationToken = default)
+			{
 			}
 		}
 
@@ -82,22 +87,9 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			public void LoadFromProfile(string profileName) { }
 		}
 
-		private sealed class FakeToolsetCache : IToolsetCacheService
-		{
-			public ImmutableDictionary<string, ToolInfo> AvailableTools => [];
-			public ImmutableDictionary<string, ToolInfo> AliasedTools => [];
-			public ImmutableDictionary<string, ToolInfo> ValidTools => [];
-			public ImmutableDictionary<string, ToolInfo> ValidAliasedTools => [];
-
-			public void Invalidate(ChatAgentDescriptor? agent)
-			{
-			}
-		}
-
 		private readonly FakeParamsResolver _resolver = new();
 		private readonly FakeAgentTaskExecutor _executor = new();
 		private readonly FakeChatSettings _chatSettings = new();
-		private readonly FakeToolsetCache _toolsetCache = new();
 
 		public SubAgentCommandExecutorTests()
 		{
@@ -151,7 +143,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 
 		private SubAgentCommandExecutor Executor()
 			=> new(new SubAgentInfo { Name = "web-searcher", Description = "searches the web" },
-				_resolver, _executor, _chatSettings, _toolsetCache);
+				_resolver, _executor, _chatSettings);
 
 		[Fact]
 		public async Task LaunchesTheSubAgent_WhenNotWaiting()

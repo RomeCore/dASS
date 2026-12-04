@@ -1,9 +1,13 @@
 namespace LLMDesktopAssistant.LLM.Settings
 {
 	/// <summary>
-	/// Represents the auto-summarization options group of a chat: the trigger token threshold,
-	/// the number of last rounds to ignore and the summarizer model.
+	/// Represents the auto-summarization options group of a chat: the trigger token threshold and the
+	/// number of last rounds to ignore.
 	/// </summary>
+	/// <remarks>
+	/// The summarizer model is not here: it is a model choice and lives in
+	/// <see cref="ModelSelectionSettings.Models"/> under <see cref="ModelRole.Summarization"/>.
+	/// </remarks>
 	public class SummarizationOptionsSettings : NotifyPropertyChanged
 	{
 		private bool _summarizationEnabled = false;
@@ -37,15 +41,5 @@ namespace LLMDesktopAssistant.LLM.Settings
 			set => SetProperty(ref _ignoreLastRounds, value);
 		}
 
-		private string _summarizerModel = string.Empty;
-		/// <summary>
-		/// The model to use for summarizing the conversation for compacting.
-		/// Format: "ProviderName$ModelName".
-		/// </summary>
-		public string SummarizerModel
-		{
-			get => _summarizerModel;
-			set => SetProperty(ref _summarizerModel, value);
-		}
 	}
 }

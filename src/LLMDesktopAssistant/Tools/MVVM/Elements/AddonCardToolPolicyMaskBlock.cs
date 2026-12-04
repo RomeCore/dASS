@@ -30,7 +30,7 @@ namespace LLMDesktopAssistant.Tools.MVVM.Elements
 			Visibility = AddonCardBlockVisibility.Inline;
 
 			var mask = EffectiveMask;
-			_items = [.. ToolBehaviourFlagInfo.CreateForFlags(context.Addon.DefaultExpectedBehaviour)
+			_items = [.. ToolBehaviourFlagInfo.CreateForFlags(context.Addon.PossibleBehaviour)
 				.Select(info => new ToolBehaviourMaskItem(this, info, GetMaskState(mask, info.Flag), false))];
 
 			Content = new AddonCardToolPolicyMaskViewModel(this, _items, () => IsPolicyBased);

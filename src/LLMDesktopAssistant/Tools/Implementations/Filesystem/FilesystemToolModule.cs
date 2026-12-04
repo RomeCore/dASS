@@ -6,9 +6,14 @@ using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Utils.Files;
 using Material.Icons;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
+using LLMDesktopAssistant.Tools.Execution.Support;
+using LLMDesktopAssistant.Tools.Specifiers;
 using LLMDesktopAssistant.Addons.Loading;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Management;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 {
@@ -33,6 +38,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = GetFileInfo,
 				PreviewExecutor = PreviewGetFileInfo,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzePathRead,
 				Name = "fs-get_file_info",
 				Description = "Returns file information including type classification.",
 				NameKey = Locale.GetKey("tool.name.fs-get_file_info"),
@@ -45,6 +51,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = ReadBinaryFile,
 				PreviewExecutor = PreviewReadBinaryFile,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileRead,
 				Name = "fs-read_binary_file",
 				Description = "Reads binary file content as hex dump from the working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-read_binary_file"),
@@ -57,6 +64,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = ReadDocumentFile,
 				PreviewExecutor = PreviewReadDocumentFile,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileRead,
 				Name = "fs-read_document_file",
 				Description = "Reads complex documents (DOCX, PPTX, PDF) by pages from the working directory. Supported extensions: .pdf, .docx, .pptx. This is not suitable for general text or code files, such as .txt, .py, .md, .cs, .js, etc.",
 				NameKey = Locale.GetKey("tool.name.fs-read_document_file"),
@@ -69,6 +77,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = WriteBinaryFile,
 				PreviewExecutor = PreviewWriteBinaryFile,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite,
 				Name = "fs-write_binary_file",
 				Description = "Writes binary content to a file inside working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-write_binary_file"),
@@ -82,6 +91,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = CreateDirectory,
 				PreviewExecutor = PreviewCreateDirectory,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeDirectoryWrite,
 				Name = "fs-create_directory",
 				Description = "Creates a new directory inside working directory path.",
 				NameKey = Locale.GetKey("tool.name.fs-create_directory"),
@@ -94,13 +104,17 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = DeleteFile,
-				PreviewExecutor = PreviewDeleteFile,
+				StreamingAnalyzer = AnalyzeDeleteFile,
+				Recomputer = AnalyzeDeleteFile,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeFileWrite,
+				Icon = MaterialIconKind.Delete,
 				Name = "fs-delete_file",
 				Description = "Deletes a file inside working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-delete_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-delete_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
-				DefaultExpectedBehaviour = ToolBehaviour.FileDelete | ToolBehaviour.AccessOutsideWorkdir |
+				DefaultExpectedBehaviour = ToolBehaviour.FileDelete,
+				PossibleBehaviour = ToolBehaviour.FileDelete | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
 
@@ -108,6 +122,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = DeleteDirectory,
 				PreviewExecutor = PreviewDeleteDirectory,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeDirectoryWrite,
 				Name = "fs-delete_directory",
 				Description = "Deletes a directory (empty or with contents) from the working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-delete_directory"),
@@ -121,6 +136,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = CopyFile,
 				PreviewExecutor = PreviewCopyFile,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeCopyFile,
 				Name = "fs-copy_file",
 				Description = "Copies a file within the working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-copy_file"),
@@ -134,6 +150,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = CopyDirectory,
 				PreviewExecutor = PreviewCopyDirectory,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeCopyDirectory,
 				Name = "fs-copy_directory",
 				Description = "Copies a directory and all its contents to a new location within the working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-copy_directory"),
@@ -147,6 +164,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = RenameFile,
 				PreviewExecutor = PreviewRenameFile,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeMoveFile,
 				Name = "fs-rename_file",
 				Description = "Renames or moves a file within the working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-rename_file"),
@@ -160,6 +178,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			{
 				Executor = MoveDirectory,
 				PreviewExecutor = PreviewMoveDirectory,
+				SyncAnalyzer = FilesystemSynchronizationAnalyzer.AnalyzeMoveDirectory,
 				Name = "fs-move_directory",
 				Description = "Moves a directory and all its contents to a new location within the working directory.",
 				NameKey = Locale.GetKey("tool.name.fs-move_directory"),
@@ -170,26 +189,54 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			});
 		}
 
-		private PreviewToolExecutionResult PreviewGetFileInfo(string path, [SharedContext] out string fullPath)
+		private PreviewToolExecutionResult PreviewGetFileInfo(IToolExecutionContext context, string path,
+			[SharedContext] out string fullPath)
 		{
 			fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Read, out var isAccessed);
 
 			if (!File.Exists(fullPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"File not found: {path}");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"File not found: {path}"
+					InterruptingSuccess = false
 				};
 			}
 
 			var metrics = FileUtils.GetFileMetrics(fullPath);
+			context.Call.SetStatus(metrics.Type switch
+			{
+				FileType.Binary => MaterialIconKind.File,
+				FileType.Text => MaterialIconKind.FileText,
+				FileType.Code => MaterialIconKind.FileCode,
+				FileType.Image => MaterialIconKind.FileImage,
+				FileType.Audio => MaterialIconKind.FileMusic,
+				FileType.Video => MaterialIconKind.FileVideo,
+				FileType.Executable => MaterialIconKind.Application,
+				FileType.Archive => MaterialIconKind.Archive,
+				FileType.Document => MaterialIconKind.FileDocument,
+				_ => MaterialIconKind.FileQuestion
+			}, $"**{path}** *({FileUtils.BytesToDisplaySize(metrics.Size)})*");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = metrics.Type switch
+				ExpectedBehaviour = ToolBehaviour.FileRead | (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
+			};
+		}
+
+		private ToolExecutionResult GetFileInfo(IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
+			[SharedContext] string? fullPath = null)
+		{
+			try
+			{
+				fullPath ??= _fileAccess.AccessPath(path, DirectoryAccessMode.Read);
+				var metrics = FileUtils.GetFileMetrics(fullPath);
+
+				context.Call.SetStatus(metrics.Type switch
 				{
 					FileType.Binary => MaterialIconKind.File,
 					FileType.Text => MaterialIconKind.FileText,
@@ -201,36 +248,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					FileType.Archive => MaterialIconKind.Archive,
 					FileType.Document => MaterialIconKind.FileDocument,
 					_ => MaterialIconKind.FileQuestion
-				},
-				StatusTitle = $"**{path}** *({FileUtils.BytesToDisplaySize(metrics.Size)})*",
-				ExpectedBehaviour = ToolBehaviour.FileRead | (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
-			};
-		}
-
-		private ReactiveToolResult GetFileInfo(string path, [SharedContext] string? fullPath = null)
-		{
-			try
-			{
-				fullPath ??= _fileAccess.AccessPath(path, DirectoryAccessMode.Read);
-				var metrics = FileUtils.GetFileMetrics(fullPath);
-
-				var result = new ReactiveToolResult
-				{
-					StatusIcon = metrics.Type switch
-					{
-						FileType.Binary => MaterialIconKind.File,
-						FileType.Text => MaterialIconKind.FileText,
-						FileType.Code => MaterialIconKind.FileCode,
-						FileType.Image => MaterialIconKind.FileImage,
-						FileType.Audio => MaterialIconKind.FileMusic,
-						FileType.Video => MaterialIconKind.FileVideo,
-						FileType.Executable => MaterialIconKind.Application,
-						FileType.Archive => MaterialIconKind.Archive,
-						FileType.Document => MaterialIconKind.FileDocument,
-						_ => MaterialIconKind.FileQuestion
-					},
-					StatusTitle = $"**{path}** *({FileUtils.BytesToDisplaySize(metrics.Size)})*"
-				};
+				}, $"**{path}** *({FileUtils.BytesToDisplaySize(metrics.Size)})*");
 
 				var additional = metrics.LineCount != null
 					? $"Lines: {metrics.LineCount}"
@@ -246,16 +264,18 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					Attributes: {metrics.Attributes}
 					""";
 
-				result.ResultContent = output;
-				return result.Complete(true);
+				context.Call.SetResult(output);
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return ReactiveToolResult.CreateError($"Error getting file info: {ex.Message}");
+				context.Call.SetResult($"Error getting file info: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
 		private PreviewToolExecutionResult PreviewReadBinaryFile(
+			IToolExecutionContext context,
 			string path, [SharedContext] out string fullPath,
 			int startByte = 1,
 			int endByte = 4096)
@@ -264,13 +284,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (!File.Exists(fullPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"File not found: {path}");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"File not found: {path}"
+					InterruptingSuccess = false
 				};
 			}
 
@@ -278,32 +298,33 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (endByte < startByte)
 			{
+				context.Call.SetStatus(MaterialIconKind.FileCode, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult("Invalid byte range.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileCode,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = expectedBehaviour,
-					InterruptingSuccess = false,
-					InterruptingContent = "Invalid byte range."
+					InterruptingSuccess = false
 				};
 			}
 			else
 			{
 				var fileInfo = new FileInfo(fullPath);
 				var totalBytes = fileInfo.Length;
+				context.Call.SetStatus(MaterialIconKind.FileCode, startByte == 1 && endByte >= totalBytes
+					? $"**{path}**"
+					: $"**{path}** *({startByte}~{Math.Min(endByte, totalBytes)} / {totalBytes})*");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileCode,
-					StatusTitle = startByte == 1 && endByte >= totalBytes
-						? $"**{path}**"
-						: $"**{path}** *({startByte}~{Math.Min(endByte, totalBytes)} / {totalBytes})*",
 					ExpectedBehaviour = expectedBehaviour
 				};
 			}
 		}
 
-		private ReactiveToolResult ReadBinaryFile(
-			string path,
+		private ToolExecutionResult ReadBinaryFile(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
 			[Description("The 1-based index of the first byte to read.")]
 			int startByte = 1,
 			int endByte = 4096,
@@ -314,10 +335,16 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				fullPath ??= _fileAccess.AccessPath(path, DirectoryAccessMode.Read);
 
 				if (!File.Exists(fullPath))
-					return ReactiveToolResult.CreateError("File not found.");
+				{
+					context.Call.SetResult("File not found.");
+					return ToolExecutionResult.Failed;
+				}
 
 				if (endByte < startByte)
-					return ReactiveToolResult.CreateError("Invalid byte range.");
+				{
+					context.Call.SetResult("Invalid byte range.");
+					return ToolExecutionResult.Failed;
+				}
 
 				var fileInfo = new FileInfo(fullPath);
 				var totalBytes = fileInfo.Length;
@@ -328,18 +355,14 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					endByte - startByte + 1);
 				var endShown = startByte + read - 1;
 
-				var result = new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FileCode,
-					StatusTitle = endShown == totalBytes ?
-						(startByte == 1 ? $"**{path}**" : $"**{path}** *({startByte}~{endShown})*") :
-						$"**{path}** *({startByte}~{endShown} / {totalBytes})*"
-				};
+				context.Call.SetStatus(MaterialIconKind.FileCode, endShown == totalBytes ?
+					(startByte == 1 ? $"**{path}**" : $"**{path}** *({startByte}~{endShown})*") :
+					$"**{path}** *({startByte}~{endShown} / {totalBytes})*");
 
 				if (read == 0)
 				{
-					result.ResultContent = "No content.";
-					return result.Complete(true);
+					context.Call.SetResult("No content.");
+					return ToolExecutionResult.Succeeded;
 				}
 
 				var output = $"""
@@ -350,16 +373,18 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					{string.Join(Environment.NewLine, lines)}
 					""";
 
-				result.ResultContent = output;
-				return result.Complete(true);
+				context.Call.SetResult(output);
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return ReactiveToolResult.CreateError($"Error reading binary file: {ex.Message}");
+				context.Call.SetResult($"Error reading binary file: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
 		private PreviewToolExecutionResult PreviewReadDocumentFile(
+			IToolExecutionContext context,
 			string path, [SharedContext] out string fullPath,
 			int startPage = 1,
 			int endPage = 30)
@@ -368,13 +393,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (!File.Exists(fullPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"File not found: {path}");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"File not found: {path}"
+					InterruptingSuccess = false
 				};
 			}
 
@@ -382,26 +407,27 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (endPage < startPage)
 			{
+				context.Call.SetStatus(MaterialIconKind.FileDocument, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult("Invalid page range.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileDocument,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = expectedBehaviour,
-					InterruptingSuccess = false,
-					InterruptingContent = "Invalid page range."
+					InterruptingSuccess = false
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.FileDocument, $"**{path.MarkdownEscape()}** *({startPage}~{endPage})*");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.FileDocument,
-				StatusTitle = $"**{path}** *({startPage}~{endPage})*",
 				ExpectedBehaviour = expectedBehaviour
 			};
 		}
 
-		private ReactiveToolResult ReadDocumentFile(
-			string path,
+		private ToolExecutionResult ReadDocumentFile(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
 			[Description("The 1-based index of the first page to read.")]
 			int startPage = 1,
 			[Description("The 1-based index of the last page to read.")]
@@ -413,26 +439,28 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				fullPath ??= _fileAccess.AccessPath(path, DirectoryAccessMode.Read);
 
 				if (!File.Exists(fullPath))
-					return ReactiveToolResult.CreateError("File not found.");
+				{
+					context.Call.SetResult("File not found.");
+					return ToolExecutionResult.Failed;
+				}
 
 				if (endPage < startPage)
-					return ReactiveToolResult.CreateError("Invalid page range.");
+				{
+					context.Call.SetResult("Invalid page range.");
+					return ToolExecutionResult.Failed;
+				}
 
 				var text = _documentReader.ExtractText(
 					fullPath,
 					startPage,
 					endPage - startPage + 1);
 
-				var result = new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FileDocument,
-					StatusTitle = $"**{path}** *({startPage}~{endPage})*"
-				};
+				context.Call.SetStatus(MaterialIconKind.FileDocument, $"**{path.MarkdownEscape()}** *({startPage}~{endPage})*");
 
 				if (string.IsNullOrWhiteSpace(text))
 				{
-					result.ResultContent = "No text content extracted.";
-					return result.Complete(true);
+					context.Call.SetResult("No text content extracted.");
+					return ToolExecutionResult.Succeeded;
 				}
 
 				var output = $"""
@@ -442,12 +470,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					{text}
 					""";
 
-				result.ResultContent = output;
-				return result.Complete(true);
+				context.Call.SetResult(output);
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return ReactiveToolResult.CreateError($"Error reading document file: {ex.Message}");
+				context.Call.SetResult($"Error reading document file: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -477,7 +506,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			public required AddonKind AddonKind { get; init; }
 		}
 
-		private PreviewToolExecutionResult PreviewWriteBinaryFile(string path, string hex,
+		private PreviewToolExecutionResult PreviewWriteBinaryFile(IToolExecutionContext context, string path, string hex,
 			[SharedContext] out WriteBinaryFileContext? ctx, bool append = false)
 		{
 			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
@@ -495,12 +524,12 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					Bytes = bytes,
 					AddonKind = addonKind
 				};
+				context.Call.SetStatus(fileExisted ?
+					(append ? MaterialIconKind.FileEdit : MaterialIconKind.FileCheck) :
+					MaterialIconKind.FilePlus, $"**{path}**");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = fileExisted ?
-						(append ? MaterialIconKind.FileEdit : MaterialIconKind.FileCheck) :
-						MaterialIconKind.FilePlus,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = (fileExisted ? ToolBehaviour.FileEdit : ToolBehaviour.FileDirectoryCreate) |
 						(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind)
@@ -509,20 +538,21 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			catch (Exception ex)
 			{
 				ctx = null;
+				context.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Error writing binary file: {ex.Message}");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileDocumentError,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = $"Error writing binary file: {ex.Message}"
+					InterruptingSuccess = false
 				};
 			}
 		}
 
-		private ReactiveToolResult WriteBinaryFile(
-			string path,
+		private ToolExecutionResult WriteBinaryFile(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
 			[Description("Hexadecimal string representing binary data in format '01 F8 2A'")]
 			string hex,
 			bool append = false,
@@ -568,28 +598,22 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				var fileInfo = new FileInfo(fullPath);
 				var size = FileUtils.BytesToDisplaySize(fileInfo.Length);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = fileExisted ?
-						(append ? MaterialIconKind.FileEdit : MaterialIconKind.FileCheck) :
-						MaterialIconKind.FilePlus,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"""
-						File: {path}
-						Operation: {(append ? "Append" : "Write")}
-						Bytes written: {bytes.Length}
-						Total size: {fileInfo.Length} bytes ~ ({size})
-						"""
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(fileExisted ?
+					(append ? MaterialIconKind.FileEdit : MaterialIconKind.FileCheck) :
+					MaterialIconKind.FilePlus, $"**{path}**");
+				context.Call.SetResult($"""
+					File: {path}
+					Operation: {(append ? "Append" : "Write")}
+					Bytes written: {bytes.Length}
+					Total size: {fileInfo.Length} bytes ~ ({size})
+					""");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FileDocumentError,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"Error writing binary file: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Error writing binary file: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -599,7 +623,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			public required AddonKind AddonKind { get; init; }
 		}
 
-		private PreviewToolExecutionResult PreviewCreateDirectory(string path, [SharedContext] out CreateDirectoryContext? ctx)
+		private PreviewToolExecutionResult PreviewCreateDirectory(IToolExecutionContext context, string path,
+			[SharedContext] out CreateDirectoryContext? ctx)
 		{
 			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
 			var addonKind = _addonDetector.Detect(path, isFile: false, FileOperation.Create,
@@ -608,27 +633,29 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (Directory.Exists(fullPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult("Directory already exists.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FolderQuestion,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = true,
-					InterruptingContent = "Directory already exists."
+					InterruptingSuccess = true
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.FolderPlus, $"**{path.MarkdownEscape()}**");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.FolderPlus,
-				StatusTitle = $"**{path}**",
 				ExpectedBehaviour = ToolBehaviour.FileDirectoryCreate |
 					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 					AddonKindToolBehaviourConverter.Convert(addonKind)
 			};
 		}
 
-		private ReactiveToolResult CreateDirectory(string path, [SharedContext] CreateDirectoryContext? ctx = null)
+		private ToolExecutionResult CreateDirectory(IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = false, Directory = true)] string path,
+			[SharedContext] CreateDirectoryContext? ctx = null)
 		{
 			try
 			{
@@ -638,32 +665,23 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (Directory.Exists(fullPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FolderQuestion,
-						StatusTitle = $"**{path}**",
-						ResultContent = "Directory already exists."
-					}.CompleteWithSuccess();
+					context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{path.MarkdownEscape()}**");
+					context.Call.SetResult("Directory already exists.");
+					return ToolExecutionResult.Succeeded;
 				}
 
 				Directory.CreateDirectory(fullPath);
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FolderPlus,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"Directory '{path}' created successfully."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.FolderPlus, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Directory '{path}' created successfully.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FolderPlus,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"Error creating directory: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.FolderPlus, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Error creating directory: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -673,36 +691,57 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			public required AddonKind AddonKind { get; init; }
 		}
 
-		private PreviewToolExecutionResult PreviewDeleteFile(string path, [SharedContext] out DeleteFileContext? ctx)
+		private object? AnalyzeDeleteFile(ToolMethodCapability capability, IToolExecutionContext context,
+			string? path)
 		{
-			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
-			var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Delete);
-			ctx = new DeleteFileContext { FullPath = fullPath, AddonKind = addonKind };
+			var title = $"**{(path ?? "?").MarkupEscape()}**";
 
-			if (!File.Exists(fullPath))
+			if (capability == ToolMethodCapability.Streaming)
 			{
-				return new PreviewToolExecutionResult
-				{
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = $"**{path}**",
-					ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None,
-					InterruptingSuccess = false,
-					InterruptingContent = $"File not found: {path}"
-				};
+				context.Call.SetStatusTitle(title);
+				return StreamingToolAnalysisResult.Continue;
 			}
 
-			return new PreviewToolExecutionResult
+			if (path is null)
+				return null;
+
+			try
 			{
-				StatusIcon = MaterialIconKind.Delete,
-				StatusTitle = $"**{path}**",
-				ExpectedBehaviour = ToolBehaviour.FileDelete |
-					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
-					AddonKindToolBehaviourConverter.Convert(addonKind)
-			};
+				var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
+				var addonKind = _addonDetector.Detect(path, isFile: true, FileOperation.Delete);
+				context.SharedContext = new DeleteFileContext { FullPath = fullPath, AddonKind = addonKind };
+
+				if (File.Exists(fullPath))
+				{
+					context.Call.ExpectedBehaviour = context.DeclaredBehaviour
+						.With(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None)
+						.With(AddonKindToolBehaviourConverter.Convert(addonKind));
+					context.Call.SetStatusTitle(title);
+				}
+				else
+				{
+					// Nothing will be deleted, so the call performs no behaviour at all,
+					// but we still need to mark attempt to go outside workdir.
+					context.Call.ExpectedBehaviour = !isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None;
+					context.Call.SetStatus(MaterialIconKind.FileQuestion,
+						Locale.Format("tool.status.fs-delete_file.missing", title));
+				}
+
+				return null;
+			}
+			catch (Exception)
+			{
+				context.Call.SetStatusTitle(title);
+				return null;
+			}
 		}
 
-		private ReactiveToolResult DeleteFile(string path, [SharedContext] DeleteFileContext? ctx = null)
+		private ToolExecutionResult DeleteFile(IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string path,
+			[SharedContext] DeleteFileContext? ctx = null)
 		{
+			var title = $"**{path.MarkupEscape()}**";
+
 			try
 			{
 				var fullPath = ctx?.FullPath ?? _fileAccess.AccessPath(path, DirectoryAccessMode.Write);
@@ -710,32 +749,26 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!File.Exists(fullPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FileQuestion,
-						StatusTitle = $"**{path}**",
-						ResultContent = $"File not found: {path}"
-					}.CompleteWithSuccess();
+					context.Call.SetStatus(MaterialIconKind.FileQuestion,
+						Locale.Format("tool.status.fs-delete_file.missing", title));
+					context.Call.SetResult($"File not found: {path}");
+					return ToolExecutionResult.Failed;
 				}
 
 				File.Delete(fullPath);
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.Delete,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"File '{path}' deleted successfully."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.Delete,
+					LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.deleted", title));
+				context.Call.SetResult($"File '{path}' deleted successfully.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FileDocumentError,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"Error deleting file: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.FileDocumentError,
+					LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.failed", title));
+				context.Call.SetResult($"Error deleting file: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -745,7 +778,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			public required AddonKind AddonKind { get; init; }
 		}
 
-		private PreviewToolExecutionResult PreviewDeleteDirectory(string path, [SharedContext] out DeleteDirectoryContext? ctx)
+		private PreviewToolExecutionResult PreviewDeleteDirectory(IToolExecutionContext context, string path,
+			[SharedContext] out DeleteDirectoryContext? ctx)
 		{
 			var fullPath = _fileAccess.CheckedAccessPath(path, DirectoryAccessMode.Write, out var isAccessed);
 			var addonKind = _addonDetector.Detect(path, isFile: false, FileOperation.Delete);
@@ -753,34 +787,34 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (path == "." || path == "" || path == "/")
 			{
+				context.Call.SetStatus(MaterialIconKind.FolderRemove, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult("Cannot delete the root working directory.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FolderRemove,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Cannot delete the root working directory."
+					InterruptingSuccess = false
 				};
 			}
 
 			if (!Directory.Exists(fullPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Directory not found: {path}");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FolderQuestion,
-					StatusTitle = $"**{path}**",
 					ExpectedBehaviour = (!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = $"Directory not found: {path}"
+					InterruptingSuccess = false
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.FolderRemove, $"**{path.MarkdownEscape()}**");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.FolderRemove,
-				StatusTitle = $"**{path}**",
 				ExpectedBehaviour = ToolBehaviour.DirectoryDelete |
 					(Directory.GetFileSystemEntries(fullPath).Length > 0 ? ToolBehaviour.FileDelete : ToolBehaviour.None) |
 					(!isAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
@@ -788,19 +822,18 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			};
 		}
 
-		private ReactiveToolResult DeleteDirectory(string path, [SharedContext] DeleteDirectoryContext? ctx = null)
+		private ToolExecutionResult DeleteDirectory(IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = false, Directory = true)] string path,
+			[SharedContext] DeleteDirectoryContext? ctx = null)
 		{
 			try
 			{
 				// Prevent deleting the root working directory
 				if (path == "." || path == "" || path == "/")
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FolderRemove,
-						StatusTitle = $"**{path}**",
-						ResultContent = "Cannot delete the root working directory."
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FolderRemove, $"**{path.MarkdownEscape()}**");
+					context.Call.SetResult("Cannot delete the root working directory.");
+					return ToolExecutionResult.Failed;
 				}
 
 				var fullPath = ctx?.FullPath ?? _fileAccess.AccessPath(path, DirectoryAccessMode.Write);
@@ -808,32 +841,23 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!Directory.Exists(fullPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FolderQuestion,
-						StatusTitle = $"**{path}**",
-						ResultContent = $"Directory not found: {path}"
-					}.CompleteWithSuccess();
+					context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{path.MarkdownEscape()}**");
+					context.Call.SetResult($"Directory not found: {path}");
+					return ToolExecutionResult.Succeeded;
 				}
 
 				Directory.Delete(fullPath, recursive: true);
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FolderRemove,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"Directory '{path}' deleted successfully."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.FolderRemove, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Directory '{path}' deleted successfully.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FolderRemove,
-					StatusTitle = $"**{path}**",
-					ResultContent = $"Error deleting directory: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.FolderRemove, $"**{path.MarkdownEscape()}**");
+				context.Call.SetResult($"Error deleting directory: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -845,6 +869,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 		}
 
 		private PreviewToolExecutionResult PreviewRenameFile(
+			IToolExecutionContext context,
 			string oldPath,
 			string newPath,
 			[SharedContext] out RenameFileContext? ctx,
@@ -859,43 +884,44 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (!File.Exists(fullOldPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{oldPath.MarkdownEscape()}**");
+				context.Call.SetResult("Source file not found.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = $"**{oldPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Source file not found."
+					InterruptingSuccess = false
 				};
 			}
 
 			if (File.Exists(fullNewPath) && !overwrite)
 			{
+				context.Call.SetStatus(MaterialIconKind.PencilRemove, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult("Destination file already exists.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.PencilRemove,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Destination file already exists."
+					InterruptingSuccess = false
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.Pencil, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.Pencil,
-				StatusTitle = $"**{oldPath}** → **{newPath}**",
 				ExpectedBehaviour = ToolBehaviour.FileEdit |
 					(!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 					AddonKindToolBehaviourConverter.Convert(addonKind)
 			};
 		}
 
-		private ReactiveToolResult RenameFile(
-			string oldPath,
-			string newPath,
+		private ToolExecutionResult RenameFile(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string oldPath,
+			[PathArgument(File = true, Directory = false)] string newPath,
 			bool overwrite = false,
 			[SharedContext] RenameFileContext? ctx = null)
 		{
@@ -910,22 +936,16 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!File.Exists(fullOldPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FileQuestion,
-						StatusTitle = $"**{oldPath}** → **{newPath}**",
-						ResultContent = $"Source file not found: {oldPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+					context.Call.SetResult($"Source file not found: {oldPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (File.Exists(fullNewPath) && !overwrite)
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.PencilRemove,
-						StatusTitle = $"**{oldPath}** → **{newPath}**",
-						ResultContent = $"Destination file already exists: {newPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.PencilRemove, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+					context.Call.SetResult($"Destination file already exists: {newPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (Path.GetDirectoryName(fullNewPath) is string dir)
@@ -934,21 +954,15 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				File.Move(fullOldPath, fullNewPath, overwrite);
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.Pencil,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
-					ResultContent = $"File renamed from '{oldPath}' to '{newPath}'."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.Pencil, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult($"File renamed from '{oldPath}' to '{newPath}'.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.PencilRemove,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
-					ResultContent = $"Error renaming file: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.PencilRemove, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult($"Error renaming file: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -960,6 +974,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 		}
 
 		private PreviewToolExecutionResult PreviewMoveDirectory(
+			IToolExecutionContext context,
 			string oldPath,
 			string newPath,
 			[SharedContext] out MoveDirectoryContext? ctx,
@@ -974,43 +989,44 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (!Directory.Exists(fullOldPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{oldPath.MarkdownEscape()}**");
+				context.Call.SetResult("Source directory not found.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FolderQuestion,
-					StatusTitle = $"**{oldPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Source directory not found."
+					InterruptingSuccess = false
 				};
 			}
 
 			if (Directory.Exists(fullNewPath) && !overwrite)
 			{
+				context.Call.SetStatus(MaterialIconKind.PencilRemove, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult("Destination directory already exists.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.PencilRemove,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Destination directory already exists."
+					InterruptingSuccess = false
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.Folder, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.Folder,
-				StatusTitle = $"**{oldPath}** → **{newPath}**",
 				ExpectedBehaviour = ToolBehaviour.DirectoryEdit |
 					(!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 					AddonKindToolBehaviourConverter.Convert(addonKind)
 			};
 		}
 
-		private ReactiveToolResult MoveDirectory(
-			string oldPath,
-			string newPath,
+		private ToolExecutionResult MoveDirectory(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = false, Directory = true)] string oldPath,
+			[PathArgument(File = false, Directory = true)] string newPath,
 			bool overwrite = false,
 			[SharedContext] MoveDirectoryContext? ctx = null)
 		{
@@ -1025,43 +1041,31 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!Directory.Exists(fullOldPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FolderQuestion,
-						StatusTitle = $"**{oldPath}** → **{newPath}**",
-						ResultContent = $"Source directory not found: {oldPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+					context.Call.SetResult($"Source directory not found: {oldPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (Directory.Exists(fullNewPath) && !overwrite)
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.PencilRemove,
-						StatusTitle = $"**{oldPath}** → **{newPath}**",
-						ResultContent = $"Destination directory already exists: {newPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.PencilRemove, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+					context.Call.SetResult($"Destination directory already exists: {newPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				Directory.CreateDirectory(Path.GetDirectoryName(fullNewPath)!);
 				Directory.Move(fullOldPath, fullNewPath);
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.Folder,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
-					ResultContent = $"Directory moved from '{oldPath}' to '{newPath}'."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.Folder, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult($"Directory moved from '{oldPath}' to '{newPath}'.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.PencilRemove,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
-					ResultContent = $"Error moving directory: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.PencilRemove, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult($"Error moving directory: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -1073,6 +1077,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 		}
 
 		private PreviewToolExecutionResult PreviewCopyFile(
+			IToolExecutionContext context,
 			string oldPath,
 			string newPath,
 			[SharedContext] out CopyFileContext? ctx,
@@ -1088,43 +1093,44 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (!File.Exists(fullOldPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{oldPath.MarkdownEscape()}**");
+				context.Call.SetResult("Source file not found.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FileQuestion,
-					StatusTitle = $"**{oldPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Source file not found."
+					InterruptingSuccess = false
 				};
 			}
 
 			if (destExisted && !overwrite)
 			{
+				context.Call.SetStatus(MaterialIconKind.ContentCopy, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult("Destination file already exists.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.ContentCopy,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Destination file already exists."
+					InterruptingSuccess = false
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.ContentCopy, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.ContentCopy,
-				StatusTitle = $"**{oldPath}** → **{newPath}**",
 				ExpectedBehaviour = ToolBehaviour.FileDirectoryCreate |
 					(!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 					AddonKindToolBehaviourConverter.Convert(addonKind)
 			};
 		}
 
-		private ReactiveToolResult CopyFile(
-			string oldPath,
-			string newPath,
+		private ToolExecutionResult CopyFile(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = true, Directory = false)] string oldPath,
+			[PathArgument(File = true, Directory = false)] string newPath,
 			bool overwrite = false,
 			[SharedContext] CopyFileContext? ctx = null)
 		{
@@ -1139,22 +1145,16 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!File.Exists(fullOldPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FileQuestion,
-						StatusTitle = $"**{oldPath}** → **{newPath}**+",
-						ResultContent = $"Source file not found: {oldPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+					context.Call.SetResult($"Source file not found: {oldPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (fileExisted && !overwrite)
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FileQuestion,
-						StatusTitle = $"**{oldPath}** → **{newPath}**+",
-						ResultContent = $"Destination file already exists: {newPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FileQuestion, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+					context.Call.SetResult($"Destination file already exists: {newPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (Path.GetDirectoryName(fullNewPath) is string dir)
@@ -1163,21 +1163,15 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				File.Copy(fullOldPath, fullNewPath, overwrite);
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.ContentCopy,
-					StatusTitle = $"**{oldPath}** → **{newPath}**+",
-					ResultContent = $"File copied from '{oldPath}' to '{newPath}'."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.ContentCopy, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+				context.Call.SetResult($"File copied from '{oldPath}' to '{newPath}'.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FileDocumentError,
-					StatusTitle = $"**{oldPath}** → **{newPath}**+",
-					ResultContent = $"Error copying file: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+				context.Call.SetResult($"Error copying file: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 
@@ -1189,6 +1183,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 		}
 
 		private PreviewToolExecutionResult PreviewCopyDirectory(
+			IToolExecutionContext context,
 			string oldPath,
 			string newPath,
 			[SharedContext] out CopyDirectoryContext? ctx,
@@ -1204,43 +1199,44 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 			if (!Directory.Exists(fullOldPath))
 			{
+				context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{oldPath.MarkdownEscape()}**");
+				context.Call.SetResult("Source directory not found.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.FolderQuestion,
-					StatusTitle = $"**{oldPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Source directory not found."
+					InterruptingSuccess = false
 				};
 			}
 
 			if (destExisted && !overwrite)
 			{
+				context.Call.SetStatus(MaterialIconKind.ContentCopy, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+				context.Call.SetResult("Destination directory already exists.");
+
 				return new PreviewToolExecutionResult
 				{
-					StatusIcon = MaterialIconKind.ContentCopy,
-					StatusTitle = $"**{oldPath}** → **{newPath}**",
 					ExpectedBehaviour = (!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 						AddonKindToolBehaviourConverter.Convert(addonKind),
-					InterruptingSuccess = false,
-					InterruptingContent = "Destination directory already exists."
+					InterruptingSuccess = false
 				};
 			}
 
+			context.Call.SetStatus(MaterialIconKind.ContentCopy, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**");
+
 			return new PreviewToolExecutionResult
 			{
-				StatusIcon = MaterialIconKind.ContentCopy,
-				StatusTitle = $"**{oldPath}** → **{newPath}**",
 				ExpectedBehaviour = ToolBehaviour.FileDirectoryCreate |
 					(!isOldAccessed || !isNewAccessed ? ToolBehaviour.AccessOutsideWorkdir : ToolBehaviour.None) |
 					AddonKindToolBehaviourConverter.Convert(addonKind)
 			};
 		}
 
-		private ReactiveToolResult CopyDirectory(
-			string oldPath,
-			string newPath,
+		private ToolExecutionResult CopyDirectory(
+			IToolExecutionContext context,
+			[MainArgument] [PathArgument(File = false, Directory = true)] string oldPath,
+			[PathArgument(File = false, Directory = true)] string newPath,
 			bool overwrite = false,
 			[SharedContext] CopyDirectoryContext? ctx = null)
 		{
@@ -1255,22 +1251,16 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (!Directory.Exists(fullOldPath))
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FolderQuestion,
-						StatusTitle = $"**{oldPath}** → **{newPath}**+",
-						ResultContent = $"Source directory not found: {oldPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FolderQuestion, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+					context.Call.SetResult($"Source directory not found: {oldPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				if (destExisted && !overwrite)
 				{
-					return new ReactiveToolResult
-					{
-						StatusIcon = MaterialIconKind.FolderAlert,
-						StatusTitle = $"**{oldPath}** → **{newPath}**+",
-						ResultContent = $"Destination directory already exists: {newPath}"
-					}.CompleteWithError();
+					context.Call.SetStatus(MaterialIconKind.FolderAlert, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+					context.Call.SetResult($"Destination directory already exists: {newPath}");
+					return ToolExecutionResult.Failed;
 				}
 
 				Directory.CreateDirectory(fullNewPath);
@@ -1285,21 +1275,15 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				_addonInvalidator.Invalidate(addonKind);
 
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.ContentCopy,
-					StatusTitle = $"**{oldPath}** → **{newPath}**+",
-					ResultContent = $"Directory copied from '{oldPath}' to '{newPath}'."
-				}.CompleteWithSuccess();
+				context.Call.SetStatus(MaterialIconKind.ContentCopy, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+				context.Call.SetResult($"Directory copied from '{oldPath}' to '{newPath}'.");
+				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
-				return new ReactiveToolResult
-				{
-					StatusIcon = MaterialIconKind.FolderAlert,
-					StatusTitle = $"**{oldPath}** → **{newPath}**+",
-					ResultContent = $"Error copying directory: {ex.Message}"
-				}.CompleteWithError();
+				context.Call.SetStatus(MaterialIconKind.FolderAlert, $"**{oldPath.MarkdownEscape()}** → **{newPath.MarkdownEscape()}**+");
+				context.Call.SetResult($"Error copying directory: {ex.Message}");
+				return ToolExecutionResult.Failed;
 			}
 		}
 	}

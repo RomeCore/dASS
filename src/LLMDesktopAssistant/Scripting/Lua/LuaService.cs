@@ -3,7 +3,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.LLM.Services;
-using LLMDesktopAssistant.Settings.Application;
+using LLMDesktopAssistant.StructuredValues.Converters;
 using Serilog;
 
 namespace LLMDesktopAssistant.Scripting.Lua
@@ -15,9 +15,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private readonly List<string?> _namespaces;
 
 		private readonly Lock _lock = new();
-		private readonly ILuaScriptsetStateWatcher _scriptsetStateWatcher;
+		private readonly IAddonSetCollector<LuaScriptInfo> _scriptSetCollector;
+		private readonly AddonSet<LuaScriptInfo> _scripts;
 		private readonly LuaTable _globalTableSnapshot;
-		private readonly Dictionary<LuaType, LuaMetatable> _typeMetatablesSnapshot;
+		private readonly Dictionary<LuaType, LuaTable> _typeMetatablesSnapshot;
 		private readonly List<string?> _namespacesSnapshot;
 		private readonly Stack<Action> _cleanups;
 
@@ -26,11 +27,18 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		public IReadOnlyList<string?> Namespaces { get; }
 
-		public LuaService(ILuaScriptsetStateWatcher scriptsetStateWatcher)
+		public LuaService(IAddonSetCollector<LuaScriptInfo> scriptSetCollector, IServiceProvider services)
 		{
-			_scriptsetStateWatcher = scriptsetStateWatcher;
+			_scriptSetCollector = scriptSetCollector;
+			_scripts = scriptSetCollector.GetAddonsForChat();
+			_scripts.Addons.CollectionChanged += ScriptsCollectionChanged;
 
 			_lua = new LuaState().LoadDefaultLibraries();
+			_lua.AmbientContext = new LuaAmbientContext
+			{
+				Lua = this,
+				Services = services
+			};
 			_namespaces = [ null ];
 			_cleanups = [];
 
@@ -44,8 +52,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			_namespacesSnapshot = [.. _namespaces];
 			_typeMetatablesSnapshot = _lua.TypeMetatables.ToDictionary();
 
-			RefreshScripts();
-			_scriptsetStateWatcher.OnStateChanged += RefreshScripts;
+			RefreshAllScripts();
+		}
+
+		private void ScriptsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+		{
+			RefreshAllScripts();
 		}
 
 		protected override void Dispose(bool disposing)
@@ -55,7 +67,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (disposing)
 			{
 				Cleanup();
-				_scriptsetStateWatcher.OnStateChanged -= RefreshScripts;
+				_scripts.Addons.CollectionChanged -= ScriptsCollectionChanged;
 			}
 		}
 
@@ -63,9 +75,23 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var globals = _lua.Globals;
 			var ns = script.Namespace != null ? ResolveNamespace(script.Namespace) : null;
-			var cleanup = script.Loader(globals, ns, this);
-			if (cleanup is not null)
-				_cleanups.Push(cleanup);
+			var parameters = script.ResolveParams();
+
+			// The load is the script's only input surface: `params` exists while the body runs and never leaks
+			// into the shared state or into the next script.
+			if (parameters is not null)
+				globals["params"] = parameters.ToLuaValue();
+
+			try
+			{
+				var cleanup = script.Loader(globals, ns, this);
+				if (cleanup is not null)
+					_cleanups.Push(cleanup);
+			}
+			finally
+			{
+				globals.Remove("params");
+			}
 
 			if (ns is not null)
 			{
@@ -117,7 +143,16 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			_namespaces.AddRange(_namespacesSnapshot);
 		}
 
-		private void RefreshScripts()
+		/// <summary>
+		/// Drops the shared Lua state back to the snapshot taken before any script loaded and runs every script addon
+		/// again, the native API addons included.
+		/// </summary>
+		/// <remarks>
+		/// This is the way back from a script that overwrote an API member - <c>dass.chat.get_messages</c> being the
+		/// classic casualty - because the state belongs to this service and no Lua-side code can rebuild it. A refresh
+		/// already in progress makes the call a no-op, since the running refresh is about to do exactly this.
+		/// </remarks>
+		public void RefreshAllScripts()
 		{
 			if (!_lock.TryEnter())
 				return;
@@ -125,9 +160,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			try
 			{
 				ResetEnvironment();
-				var scripts = _scriptsetStateWatcher.GetEffectiveScripts();
 
-				foreach (var script in scripts)
+				foreach (var script in _scripts)
 				{
 					try
 					{

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Unicode;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -19,7 +20,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string? Namespace => "json";
 
 		public override string? Manuals => """
-		--- json — JSON encoding and decoding API
+		--- json - JSON encoding and decoding API
 
 		Provides JSON serialization and deserialization functions.
 		Handles nil, tables, arrays, strings, numbers and booleans.
@@ -27,17 +28,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		FUNCTIONS:
 
 		--- json.decode(str)
-		--- json.parse(str) (alias)
-		--- json.deserialize(str) (alias)
 		  Parses a strict JSON string into a Lua value.
 		  Parameters:
-		    - str: string — JSON string to parse
+		    - str: string - JSON string to parse
 		  Returns: Lua value (table, string, number, boolean, nil)
 		  Throws on invalid JSON.
 
 		--- json.decode_tolerant(str)
-		--- json.parse_tolerant(str) (alias)
-		--- json.deserialize_tolerant(str) (alias)
 		  Parses a lenient JSON string using a tolerant parser that handles:
 		    - Single-quoted strings ('...')
 		    - Missing quotes around keys/values
@@ -48,27 +45,28 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		    - Wrong escape sequences
 		    - Unquoted string values
 		  Parameters:
-		    - str: string — lenient JSON string to parse
+		    - str: string - lenient JSON string to parse
 		  Returns: Lua value (table, string, number, boolean, nil)
 		  Returns nil on parse failure instead of throwing.
 
 		--- json.encode(value, [indented])
-		--- json.stringify(value, [indented]) (alias)
-		--- json.serialize(value, [indented]) (alias)
 		  Serializes a Lua value into a JSON string.
 		  Parameters:
-		    - value: any — Lua value to serialize (table, string, number, boolean, nil)
-		    - indented: boolean — If true, the output will be formatted for readability
+		    - value: any - Lua value to serialize (table, string, number, boolean, nil)
+		    - indented: boolean - If true, the output will be formatted for readability
 		  Returns: string
 
 		NOTES:
 		  - Use json.decode_tolerant() for parsing LLM output that often
-		    contains malformed JSON (missing quotes, trailing commas, etc.)
+		    contains uncompleted or malformed JSON (missing quotes, trailing commas, etc.)
 		  - Lua tables with sequential integer keys (1..n) are encoded as JSON arrays.
 		  - Lua tables with string/non-sequential keys are encoded as JSON objects.
 		  - Mixed tables (array part + object part) are encoded as objects,
 		    with numeric keys converted to strings.
-		  - Userdata, functions, and threads are encoded as null.
+		  - Empty tables are encoded as JSON objects by default, but tables
+		    previously decoded from arrays or created using table.empty_array() will be encoded as arrays.
+		  - Values that cannot be encoded (functions, userdata, threads) are dropped: an object key disappears,
+		    and an array element disappears with the later elements shifting down.
 
 		EXAMPLES:
 
@@ -77,7 +75,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		  print(t.name) -- "John"
 		  print(t.age)  -- 30
 
-		  -- Decode (tolerant) — handles malformed JSON from LLMs
+		  -- Decode (tolerant) - handles malformed JSON from LLMs
 		  local t = json.decode_tolerant("{ name: 'John', age: 30, }")
 		  print(t.name) -- "John"
 
@@ -104,14 +102,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["decode"] = new LuaCallbackFunction(Decode);
-			ns["parse"] = ns["decode"];
-			ns["deserialize"] = ns["decode"];
 			ns["decode_tolerant"] = new LuaCallbackFunction(DecodeTolerant);
-			ns["parse_tolerant"] = ns["decode_tolerant"];
-			ns["deserialize_tolerant"] = ns["decode_tolerant"];
 			ns["encode"] = new LuaCallbackFunction(Encode);
-			ns["stringify"] = ns["encode"];
-			ns["serialize"] = ns["encode"];
 			return null;
 		}
 
@@ -126,7 +118,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					throw new LuaRuntimeException($"json.decode(str): expected a string, got {args[0].TypeName}.");
 
 				var node = JsonNode.Parse(jsonStr.Value);
-				return new LuaTuple(StructuredLuaConverter.JsonNodeToLuaValue(node));
+				return new LuaTuple(node.ToConstNodeValue().ToLuaValue());
 			}
 			catch (LuaRuntimeException)
 			{
@@ -149,7 +141,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					throw new LuaRuntimeException($"json.decode_tolerant(str): expected a string, got {args[0].TypeName}.");
 
 				var node = TolerantJsonParser.Parse(jsonStr.Value);
-				return new LuaTuple(StructuredLuaConverter.JsonNodeToLuaValue(node));
+				return new LuaTuple(node.ToConstNodeValue().ToLuaValue());
 			}
 			catch (LuaRuntimeException)
 			{
@@ -173,7 +165,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					indented = true;
 
 				var value = args[0];
-				var node = StructuredLuaConverter.LuaValueToJsonNode(value);
+				var node = value.ToConstNodeValue(tolerant: true).ToJsonNode();
 				var options = indented ? _indentedSerializationOptions : _serializationOptions;
 				string s = node?.ToJsonString(options) ?? "null";
 				return new LuaTuple(new LuaString(s));

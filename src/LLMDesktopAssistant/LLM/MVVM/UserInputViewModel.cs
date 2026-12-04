@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using Avalonia.Input;
@@ -6,6 +7,7 @@ using Avalonia.Platform.Storage;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Controls.Dialogs;
 using LLMDesktopAssistant.Controls.Text;
+using LLMDesktopAssistant.Hooks.Chat;
 using LLMDesktopAssistant.InputCompletion;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
@@ -59,7 +61,8 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 			public bool CanExecute(object? parameter)
 			{
-				return _vm._executionTokens.ExecutionCancellationToken == null;
+				// The box stays usable while a run is going: the matrix decides between queueing and stopping.
+				return true;
 			}
 
 			public async void Execute(object? parameter)
@@ -135,7 +138,8 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			{
 				try
 				{
-					_vm._executionTokens.ExecutionCancellationToken?.Cancel();
+					// The Stop button is a hard stop: it never injects the queue.
+					_ = _vm.StopGenerationAsync();
 				}
 				catch (Exception ex)
 				{
@@ -143,6 +147,10 @@ namespace LLMDesktopAssistant.LLM.MVVM
 				}
 			}
 		}
+
+		// The draft parts are owned by the persisted UserInputState; the edit parts live only in memory.
+		private readonly AdditionalChatDataCollectionViewModel _draftData;
+		private readonly AdditionalChatDataCollectionViewModel _editData;
 
 		/// <summary>
 		/// Gets the current chat instance.
@@ -155,14 +163,14 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		public ChatViewModel ChatViewModel { get; }
 
 		/// <summary>
+		/// Gets the editing user input state.
+		/// </summary>
+		public UserInputState EditUserInputState { get; } = new();
+
+		/// <summary>
 		/// Gets the persisted user input state (the NEW-message draft: text, parts, sender and visibility).
 		/// </summary>
 		public UserInputState UserInputState => Chat.UserInputState;
-
-		// The draft parts are owned by the persisted UserInputState; the edit parts live only in memory.
-		private readonly AdditionalChatDataCollectionViewModel _draftData;
-		private readonly AdditionalChatDataCollection _editParts = new();
-		private readonly AdditionalChatDataCollectionViewModel _editData;
 
 		/// <summary>
 		/// Gets the message parts currently shown in the input: the edited message parts while editing,
@@ -183,11 +191,10 @@ namespace LLMDesktopAssistant.LLM.MVVM
 				{
 					RaisePropertyChanged(nameof(AdditionalData));
 					RaisePropertyChanged(nameof(Text));
+					RaiseInputStateDependentProperties();
 				}
 			}
 		}
-
-		private string _editText = string.Empty;
 
 		/// <summary>
 		/// Gets or sets the text shown in the input.
@@ -195,21 +202,22 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public string Text
 		{
-			get => EditingMessage != null ? _editText : UserInputState.Text;
+			get => EditingMessage != null ? EditUserInputState.Content : UserInputState.Content;
 			set
 			{
 				if (EditingMessage != null)
 				{
-					if (_editText != value)
+					if (EditUserInputState.Content != value)
 					{
-						_editText = value;
-						RaisePropertyChanged(nameof(Text));
+						EditUserInputState.Content = value;
+						RaiseInputStateDependentProperties();
 						CompletionViewModel.Update(value, _completionCaretIndex);
 					}
 				}
-				else if (UserInputState.Text != value)
+				else if (UserInputState.Content != value)
 				{
-					UserInputState.Text = value;
+					UserInputState.Content = value;
+					RaiseInputStateDependentProperties();
 					CompletionViewModel.Update(value, _completionCaretIndex);
 				}
 			}
@@ -222,10 +230,37 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		public bool IsGenerating
 		{
 			get => _isGenerating;
-			private set => SetProperty(ref _isGenerating, value);
+			private set
+			{
+				if (SetProperty(ref _isGenerating, value))
+					RaiseInputStateDependentProperties();
+			}
 		}
 
 		private readonly IChatExecutionTokenService _executionTokens;
+		private readonly IFollowUpChatMessageQueue _followUps;
+
+		/// <summary>
+		/// Gets a value indicating whether the chat holds pending follow-ups.
+		/// </summary>
+		public bool HasFollowUps => _followUps.HasAny;
+
+		/// <summary>
+		/// Gets or sets the level the next queued message is composed with. Persisted with the queue itself, so the last
+		/// picked value survives a restart.
+		/// </summary>
+		public FollowUpInjectionLevel SelectedLevel
+		{
+			get => _followUps.DefaultLevel;
+			set
+			{
+				if (_followUps.DefaultLevel == value)
+					return;
+
+				_followUps.DefaultLevel = value;
+				RaisePropertyChanged(nameof(SelectedLevel));
+			}
+		}
 
 		private int _completionCaretIndex;
 
@@ -268,22 +303,29 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public ICommand CancelGenerationCommand { get; }
 
+		/// <summary>
+		/// Gets the chips shown above the input: the pending follow-up queue and the message being edited.
+		/// </summary>
+		public UserInputChipsViewModel Chips { get; }
+
 		public UserInputViewModel(ChatViewModel chatVM)
 		{
 			Chat = chatVM.Chat;
 			ChatViewModel = chatVM;
 			_executionTokens = Chat.Services.GetRequiredService<IChatExecutionTokenService>();
+			_followUps = Chat.Services.GetRequiredService<IFollowUpChatMessageQueue>();
 
 			var inputCompletionService = Chat.Services.GetRequiredService<IInputCompletionService>();
 			CompletionViewModel = new InputCompletionViewModel(inputCompletionService);
 			CompletionTransformProvider = inputCompletionService.CompletionTransformProvider;
 
-			_draftData = new AdditionalChatDataCollectionViewModel(Chat.UserInputState.Parts);
-			_draftData.Parts.IsEditing = true;
-
-			_editData = new AdditionalChatDataCollectionViewModel(_editParts);
+			_editData = new AdditionalChatDataCollectionViewModel(EditUserInputState.Parts);
 			_editData.Parts.IsEditing = true;
 
+			_draftData = new AdditionalChatDataCollectionViewModel(UserInputState.Parts);
+			_draftData.Parts.IsEditing = true;
+
+			EditUserInputState.PropertyChanged += OnUserInputStatePropertyChanged;
 			UserInputState.PropertyChanged += OnUserInputStatePropertyChanged;
 
 			SendMessageCommand = new SendMessageCommandObject(this, generate: false);
@@ -293,6 +335,12 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 			IsGenerating = _executionTokens.ExecutionCancellationToken != null;
 			_executionTokens.ExecutionCancellationTokenChanged += OnExecutionStateChanged;
+
+			// The placeholder names what Enter will do, so it has to follow both the history and the queue.
+			Chat.Messages.CollectionChanged += OnChatMessagesChanged;
+			_followUps.Changed += OnFollowUpsChanged;
+
+			Chips = new UserInputChipsViewModel(this);
 		}
 
 		private void OnExecutionStateChanged()
@@ -302,8 +350,23 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 		private void OnUserInputStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName == nameof(UserInputState.Text) && EditingMessage == null)
+			if (e.PropertyName == nameof(UserInputState.Content))
 				RaisePropertyChanged(nameof(Text));
+		}
+
+		private void OnChatMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+			=> InvokeUI(RaiseInputStateDependentProperties);
+
+		private void OnFollowUpsChanged() => InvokeUI(RaiseInputStateDependentProperties);
+
+		/// <summary>
+		/// Raises the properties that read the whole input state: the placeholder text and whether the last turn can
+		/// be repeated.
+		/// </summary>
+		private void RaiseInputStateDependentProperties()
+		{
+			RaisePropertyChanged(nameof(PlaceholderKey));
+			RaisePropertyChanged(nameof(CanResendTail));
 		}
 
 		/// <summary>
@@ -311,35 +374,63 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public bool IsEmpty =>
 			EditingMessage != null
-				? string.IsNullOrWhiteSpace(_editText) && _editParts.Count == 0
+				? EditUserInputState.IsEmpty
 				: UserInputState.IsEmpty;
 
-		public UserInput? GetCurrentUserInput()
+		/// <summary>
+		/// Gets a value indicating whether the history's tail is a user message with no answer - the state in which
+		/// Enter repeats that turn instead of sending an empty message.
+		/// </summary>
+		public bool CanResendTail =>
+			!IsGenerating && IsEmpty && !HasFollowUps &&
+			Chat.Messages.Count > 0 && Chat.Messages[Chat.Messages.Count - 1].Message is UserMessage;
+
+		/// <summary>
+		/// The placeholder of the input: it names what Enter will do in the current state, so the key matrix is visible
+		/// before the key is pressed.
+		/// </summary>
+		public LocaleKeyBase PlaceholderKey
+		{
+			get
+			{
+				if (EditingMessage != null)
+					return Locale.GetKey(IsEmpty ? "chat.input.hint.edit_empty" : "chat.input.hint.edit");
+
+				if (IsGenerating)
+				{
+					if (!IsEmpty)
+						return Locale.GetKey("chat.input.hint.queue");
+
+					return Locale.GetKey(HasFollowUps ? "chat.input.hint.stop_flush" : "chat.input.hint.stop");
+				}
+
+				if (!IsEmpty)
+					return Locale.GetKey("chat.input.hint.send");
+				if (HasFollowUps)
+					return Locale.GetKey("chat.input.hint.flush");
+				if (CanResendTail)
+					return Locale.GetKey("chat.input.hint.answer_last");
+				if (Chat.Messages.Count == 0)
+					return Locale.GetKey("chat.input.hint.first");
+
+				return Locale.GetKey("chat.input.hint");
+			}
+		}
+
+		public UserInputState? GetCurrentUserInput()
 		{
 			if (EditingMessage != null)
 			{
-				if (string.IsNullOrWhiteSpace(_editText) && _editParts.Count == 0)
+				if (EditUserInputState.IsEmpty)
 					return null;
 
-				return new UserInput
-				{
-					Content = _editText,
-					SenderLogin = UserInputState.SenderLogin,
-					Parts = [.. _editParts],
-					Visibility = UserInputState.Visibility,
-				};
+				return EditUserInputState.Clone();
 			}
 
 			if (UserInputState.IsEmpty)
 				return null;
 
-			return new UserInput
-			{
-				Content = UserInputState.Text,
-				SenderLogin = UserInputState.SenderLogin,
-				Parts = [.. UserInputState.Parts],
-				Visibility = UserInputState.Visibility,
-			};
+			return UserInputState.Clone();
 		}
 
 		/// <summary>
@@ -351,19 +442,14 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			if (branchedMessage.Message is not UserMessage userMessage)
 				throw new ArgumentException("The branched message does not contain a user message.");
 
-			_editParts.Clear();
-			foreach (var part in userMessage.AdditionalData.GetRestorableParts())
-				_editParts.Add(part.Clone());
-
-			_editText = userMessage.Content ?? string.Empty;
+			EditUserInputState.FillFromMessage(userMessage);
 			EditingMessage = branchedMessage;
 		}
 
 		public void Clear()
 		{
 			EndEditing();
-			UserInputState.Text = string.Empty;
-			UserInputState.Parts.Clear();
+			UserInputState.Clear();
 			CompletionViewModel.Close();
 		}
 
@@ -373,7 +459,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		public void AddPart(AdditionalChatData part)
 		{
 			if (EditingMessage != null)
-				_editParts.Add(part);
+				EditUserInputState.Parts.Add(part);
 			else
 				UserInputState.Parts.Add(part);
 		}
@@ -383,12 +469,11 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public void EndEditing()
 		{
-			if (EditingMessage == null && _editParts.Count == 0 && string.IsNullOrEmpty(_editText))
+			if (EditingMessage == null && EditUserInputState.IsEmpty)
 				return;
 
 			EditingMessage = null;
-			_editText = string.Empty;
-			_editParts.Clear();
+			EditUserInputState.Clear();
 		}
 
 		public async Task AcceptDropAsync(DragEventArgs args)
@@ -417,22 +502,23 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		/// <param name="generate">Whether to start generation after sending.</param>
 		/// <param name="cts">The cancellation token to monitor for cancellation requests.</param>
-		public Task SendCurrentUserInputAsync(bool generate, CancellationToken cts = default)
+		public async Task SendCurrentUserInputAsync(bool generate, CancellationToken cts = default)
 		{
 			var editingMessage = EditingMessage;
 			var userInput = GetCurrentUserInput();
 
 			if (userInput is null)
-				return Task.CompletedTask;
+				return;
 
-			// Pre-flight: an unknown command or an invalid argument list refuses the send before the draft is cleared,
-			// so the user's text survives a refusal.
+			// Pre-flight: an unknown command, an invalid argument list or a submit hook refuses the send before the draft
+			// is cleared, so the user's text survives a refusal.
 			var insertion = Chat.Services.GetRequiredService<IChatMessageInsertionService>();
-			var check = insertion.CanInsertUserInput(userInput, generate, editingMessage?.MessageIndex);
+			var kind = editingMessage != null ? UserSubmitKind.Edit : UserSubmitKind.Direct;
+			var check = await insertion.CanInsertUserInputAsync(userInput, kind, generate, cts);
 			if (!check.Success)
 			{
 				Chat.Services.GetRequiredService<IToastService>().ShowError(check.Error!.Value);
-				return Task.CompletedTask;
+				return;
 			}
 
 			if (editingMessage != null)
@@ -443,14 +529,78 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			else
 			{
 				// Sending a new message: clear the just-sent draft.
-				UserInputState.Text = string.Empty;
+				UserInputState.Content = string.Empty;
 				UserInputState.Parts.Clear();
 			}
 
 			var chatOperator = Chat.Services.GetRequiredService<IChatOperationService>();
 			if (editingMessage != null)
-				return chatOperator.SendEditedUserInputAsync(editingMessage.MessageIndex, userInput, generate, cts);
-			return chatOperator.SendUserInputAsync(userInput, generate, cts);
+			{
+				await chatOperator.SendEditedUserInputAsync(editingMessage.MessageIndex, userInput, generate, cts);
+				return;
+			}
+
+			await chatOperator.SendUserInputAsync(userInput, generate, cts);
+		}
+
+		/// <summary>
+		/// Puts the current draft into the follow-up queue instead of sending it, for the case where a run is going.
+		/// </summary>
+		/// <param name="generate">Whether the message asks for an answer once it is injected.</param>
+		public async Task EnqueueCurrentUserInputAsync(bool generate)
+		{
+			var userInput = GetCurrentUserInput();
+			if (userInput is null)
+				return;
+
+			// Same pre-flight as a send: a refused command or hook keeps the text where the user can see it.
+			var insertion = Chat.Services.GetRequiredService<IChatMessageInsertionService>();
+			var check = await insertion.CanInsertUserInputAsync(userInput, UserSubmitKind.Queue, generate);
+			if (!check.Success)
+			{
+				Chat.Services.GetRequiredService<IToastService>().ShowError(check.Error!.Value);
+				return;
+			}
+
+			var chatOperator = Chat.Services.GetRequiredService<IChatOperationService>();
+			var queued = chatOperator.QueueUserInputAsync(userInput, generate);
+
+			// The entry already exists: QueueUserInputAsync does all its queue work before its first await, so the draft
+			// can be dropped now even when an immediate entry then stops and drains the run.
+			UserInputState.Content = string.Empty;
+			UserInputState.Parts.Clear();
+
+			await queued;
+		}
+
+		/// <summary>
+		/// Drains the pending follow-ups as a turn: they are inserted in order and generate if any of them asked for it.
+		/// </summary>
+		public Task FlushFollowUpsAsync() =>
+			Chat.Services.GetRequiredService<IChatOperationService>().FlushFollowUpsAsync(generate: false);
+
+		/// <summary>
+		/// Stops the running turn, waits for it to unwind, then drains the queue and generates again.
+		/// </summary>
+		public Task StopGenerationAndFlushAsync() =>
+			Chat.Services.GetRequiredService<IChatOperationService>().StopAndFlushAsync();
+
+		/// <summary>
+		/// Stops the running turn and leaves the queue untouched.
+		/// </summary>
+		public Task StopGenerationAsync() =>
+			Chat.Services.GetRequiredService<IChatOperationService>().StopGenerationAsync();
+
+		/// <summary>
+		/// Repeats the history's last turn: the tail is an unanswered user message, and the answer is asked for again
+		/// without inserting anything new.
+		/// </summary>
+		public Task ResendTailAsync()
+		{
+			if (Chat.Messages.Count == 0)
+				return Task.CompletedTask;
+
+			return Chat.Services.GetRequiredService<IChatOperationService>().ResendMessageAsync(Chat.Messages.Count - 1);
 		}
 
 		protected override void Dispose(bool disposing)
@@ -459,12 +609,16 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 			if (disposing)
 			{
+				EditUserInputState.PropertyChanged -= OnUserInputStatePropertyChanged;
 				UserInputState.PropertyChanged -= OnUserInputStatePropertyChanged;
 				_executionTokens.ExecutionCancellationTokenChanged -= OnExecutionStateChanged;
+				Chat.Messages.CollectionChanged -= OnChatMessagesChanged;
+				_followUps.Changed -= OnFollowUpsChanged;
+				Chips.Dispose();
 
+				EditUserInputState.Dispose();
 				_draftData.Dispose();
 				_editData.Dispose();
-				_editParts.Dispose();
 			}
 		}
 	}

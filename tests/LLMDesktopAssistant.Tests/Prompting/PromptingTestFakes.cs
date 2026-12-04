@@ -5,14 +5,10 @@ using LLMDesktopAssistant.LLM.Services.Prompting;
 using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Prompting.Context;
+using LLMDesktopAssistant.Tests.Fakes;
 using RCLargeLanguageModels.Tasks;
 
 namespace LLMDesktopAssistant.Tests.Prompting;
-
-internal sealed class EmptyServiceProvider : IServiceProvider
-{
-	public object? GetService(Type serviceType) => null;
-}
 
 /// <summary>
 /// A <see cref="IMessageVisibilityService"/> fake with configurable predicates (everything visible by default).
@@ -60,10 +56,11 @@ internal sealed class FakeSection(int order, string text, params SerializableToo
 
 	public ChatAgentDescriptor? LastCaptureAgent { get; private set; }
 
-	public PromptSectionStateBase CaptureState(ChatAgentDescriptor agent)
+	public Task<PromptSectionStateBase?> CaptureStateAsync(ChatAgentDescriptor agent,
+		CancellationToken cancellationToken = default)
 	{
 		LastCaptureAgent = agent;
-		return new FakeSectionState();
+		return Task.FromResult<PromptSectionStateBase?>(new FakeSectionState());
 	}
 
 	public SystemPromptSnapshot RenderState(PromptSectionStateBase state) => new()
@@ -72,8 +69,9 @@ internal sealed class FakeSection(int order, string text, params SerializableToo
 		Tools = [..tools]
 	};
 
-	public PromptSectionDeltaBase? CalculateDelta(PromptSectionStateBase? anchorState,
-		IEnumerable<PromptSectionDeltaBase> existingDeltas, EffectiveChatContext context) => null;
+	public Task<PromptSectionDeltaBase?> CalculateDeltaAsync(PromptSectionStateBase? anchorState,
+		IEnumerable<PromptSectionDeltaBase> existingDeltas, PromptContextExecutionContext context,
+		CancellationToken cancellationToken = default) => Task.FromResult<PromptSectionDeltaBase?>(null);
 
 	public string RenderDelta(PromptSectionDeltaBase delta) => string.Empty;
 }
@@ -102,8 +100,7 @@ internal static class PromptingTestHelpers
 			Content = content,
 			CreatedAt = DateTime.UtcNow,
 			SenderAgentId = senderAgentId ?? Guid.NewGuid(),
-			AgentStageId = Guid.NewGuid(),
-			CompletionToken = new CompletionSource().Token
+			AgentStageId = Guid.NewGuid()
 		},
 		MessageId = index,
 		MessageIndex = index
@@ -117,7 +114,7 @@ internal static class PromptingTestHelpers
 			CreatedAt = DateTime.UtcNow,
 			SenderAgentId = agentId,
 			AgentStageId = Guid.NewGuid(),
-			CompletionToken = CompletionToken.Success
+			Status = AssistantMessageStatus.Success
 		},
 		MessageId = index,
 		MessageIndex = index
@@ -130,6 +127,31 @@ internal static class PromptingTestHelpers
 			chat.Messages.Add(message);
 		return chat;
 	}
+
+	/// <summary>
+	/// Wraps a provider into the context addon the processors expect: they receive addons, not bare providers,
+	/// so that every provider knows which context it belongs to.
+	/// </summary>
+	public static PromptContextInfo Section(IPromptContextProvider provider, string name = "section") => new()
+	{
+		Name = name,
+		Description = name,
+		Provider = provider,
+		Kind = PromptContextProviderKind.Anchored
+	};
+
+	/// <summary>
+	/// Projects an effective context onto the execution context a provider receives, taking the chat-scoped
+	/// services from the chat itself.
+	/// </summary>
+	public static PromptContextExecutionContext ToExecutionContext(this EffectiveChatContext context)
+		=> new()
+		{
+			Chat = context.Chat,
+			Context = context,
+			PromptContext = new PromptContextInfo { Name = "test", Description = "test" },
+			Services = context.Chat.Services
+		};
 
 	/// <summary>
 	/// Creates an agent with all context settings inheriting from the agent level (own values),

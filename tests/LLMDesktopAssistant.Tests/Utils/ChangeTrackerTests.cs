@@ -433,15 +433,31 @@ public class ChangeTrackerTests
 	}
 
 	[Fact]
-	public void DuplicateReference_Value_IsUntrackedAfterFirstRemoval()
+	public void DuplicateReference_Value_StaysTrackedAfterFirstRemoval()
 	{
-		// Known ChangeTracker limitation: the same value object stored under multiple keys
-		// is untracked when the first key is removed, even though it is still present.
+		// A value stored under two keys is still reachable after one of them is gone, so it keeps being
+		// tracked until the last reference is removed.
 		var ctx = new TrackedItemContext();
 		var item = new ObservableItem();
 		ctx.Dict.Add("a", item);
 		ctx.Dict.Add("b", item);
 		ctx.Dict.Remove("a");
+		ctx.Changed = 0;
+
+		item.Value = 1;
+
+		Assert.Equal(1, ctx.Changed);
+	}
+
+	[Fact]
+	public void DuplicateReference_Value_IsUntrackedAfterLastRemoval()
+	{
+		var ctx = new TrackedItemContext();
+		var item = new ObservableItem();
+		ctx.Dict.Add("a", item);
+		ctx.Dict.Add("b", item);
+		ctx.Dict.Remove("a");
+		ctx.Dict.Remove("b");
 		ctx.Changed = 0;
 
 		item.Value = 1;

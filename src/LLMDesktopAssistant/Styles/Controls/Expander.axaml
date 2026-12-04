@@ -1,0 +1,89 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+										xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+										xmlns:ico="using:LLMDesktopAssistant.Controls.Icons">
+
+	<!--
+		Only the downward direction is implemented: the app never asks for another one, and a real
+		sideways expander needs different geometry, not a different chevron. The header is a keyed
+		ToggleButton so the app-wide one (32px, wash, border) does not leak into it.
+	-->
+
+	<ControlTheme x:Key="ExpanderHeaderButton" TargetType="ToggleButton">
+		<Setter Property="Background" Value="#00000000" />
+		<Setter Property="BorderThickness" Value="0" />
+		<Setter Property="Padding" Value="0,5" />
+		<Setter Property="Cursor" Value="Hand" />
+		<Setter Property="Focusable" Value="False" />
+		<Setter Property="HorizontalAlignment" Value="Stretch" />
+		<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Background="{TemplateBinding Background}"
+								CornerRadius="{DynamicResource RadiusS}"
+								Padding="{TemplateBinding Padding}">
+					<Grid ColumnDefinitions="Auto,*">
+						<ico:VisualIcon Kind="ChevronRight"
+														Width="14"
+														Height="14"
+														VerticalAlignment="Center"
+														Foreground="{DynamicResource TextTertiary}"
+														RenderTransform="rotate(0deg)">
+							<ico:VisualIcon.Transitions>
+								<Transitions>
+									<TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut" />
+								</Transitions>
+							</ico:VisualIcon.Transitions>
+						</ico:VisualIcon>
+						<ContentPresenter Grid.Column="1"
+															Background="#00000000"
+															Margin="6,0,0,0"
+															Content="{TemplateBinding Content}"
+															ContentTemplate="{TemplateBinding ContentTemplate}"
+															HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+															VerticalAlignment="Center"
+															Foreground="{DynamicResource TextSecondary}"
+															RecognizesAccessKey="True" />
+					</Grid>
+				</Border>
+			</ControlTemplate>
+		</Setter>
+
+		<Style Selector="^:checked /template/ ico|VisualIcon">
+			<Setter Property="RenderTransform" Value="rotate(90deg)" />
+		</Style>
+		<Style Selector="^:pointerover /template/ ContentPresenter">
+			<Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+		</Style>
+		<Style Selector="^:disabled">
+			<Setter Property="Opacity" Value="0.45" />
+		</Style>
+	</ControlTheme>
+
+	<ControlTheme x:Key="{x:Type Expander}" TargetType="Expander">
+		<Setter Property="Padding" Value="0,2,0,8" />
+		<Setter Property="Focusable" Value="False" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<StackPanel MinWidth="{TemplateBinding MinWidth}"
+										MaxWidth="{TemplateBinding MaxWidth}">
+					<ToggleButton Name="PART_ToggleButton"
+												Theme="{StaticResource ExpanderHeaderButton}"
+												IsEnabled="{TemplateBinding IsEnabled}"
+												IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+												Content="{TemplateBinding Header}"
+												ContentTemplate="{TemplateBinding HeaderTemplate}" />
+					<ContentPresenter Name="PART_ContentPresenter"
+														Background="#00000000"
+														Content="{TemplateBinding Content}"
+														ContentTemplate="{TemplateBinding ContentTemplate}"
+														Margin="{TemplateBinding Padding}"
+														IsVisible="{TemplateBinding IsExpanded}"
+														HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+														VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+														Foreground="{TemplateBinding Foreground}" />
+				</StackPanel>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
+</ResourceDictionary>

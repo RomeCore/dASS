@@ -1,7 +1,14 @@
+using System.ComponentModel;
+using System.IO;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.LLM.Settings;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua;
+using LLMDesktopAssistant.Tools.Execution.Domain;
+using LLMDesktopAssistant.Tools.Execution.Executors;
+using LLMDesktopAssistant.Tools.Execution.Support;
 using LLMDesktopAssistant.Utils;
 using Material.Icons;
 
@@ -11,16 +18,21 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 	public class LuaInterpreterToolModule : ToolModule
 	{
 		private readonly LuaService _lua;
+		private readonly IWorkingDirectoryAccessService _wdAccess;
 
-		public LuaInterpreterToolModule(LuaService lua)
+		public LuaInterpreterToolModule(LuaService lua, IWorkingDirectoryAccessService wdAccess)
 		{
 			_lua = lua;
+			_wdAccess = wdAccess;
 
 			AddTool(new ToolInitializationInfo
 			{
 				Executor = Execute,
-				StreamingAnalyzer = ExecuteStreaming,
-				PreviewExecutor = ExecutePreview,
+				StreamingAnalyzer = AnalyzeLua,
+				Recomputer = AnalyzeLua,
+				// A Lua run can reach the filesystem through the script API, so it excludes every file claim.
+				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)],
+				Icon = MaterialIconKind.LanguageLua,
 				Name = "lua-execute",
 				Description = $"""
 					# MAIN INFO
@@ -28,6 +40,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					Executes Lua and returns the script result along with messages printed by 'print' function
 					(the `dass.tool.result.write` works in a similar way).
 					Lua has the API to interact with the application (called dASS).
+					The `lua` argument is the script itself or a path to a *.lua or *.alua file.
 
 					# AsyncLua changes
 					You can use `async/await` in your scripts, for example:
@@ -79,7 +92,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					
 					# SEE MANUALS BEFORE USING THE API
 					Use `manuals(...)` function to get the documentation for a specific namespace:
-					`print(manuals(_G, dass.agents, dass.tool, dass.tool.result))` for example.
+					`print(manuals(_G, dass.agent, dass.notification, dass.tool, dass.tool.result))` for example.
 					To get list of all available namespaces, use `print(namespaces())`
 					""",
 				NameKey = Locale.GetKey("tool.name.lua-execute"),
@@ -89,81 +102,72 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 			});
 		}
 
-		private StreamingToolArgumentsAnalysisResult ExecuteStreaming(string? lua)
+		private static object? AnalyzeLua(ToolMethodCapability capability, IToolExecutionContext ctx,
+			string? lua = null, string? callTitle = null)
 		{
-			int lines = 0;
-			if (lua != null)
-				foreach (var line in lua.EnumerateLines())
-					lines++;
+			var streaming = capability == ToolMethodCapability.Streaming;
 
-			return new StreamingToolArgumentsAnalysisResult
-			{
-				StatusIcon = MaterialIconKind.LanguageLua,
-				StatusTitle = LocalizationManager.LocalizeStaticFormat("tool.status.script.lines", lines)
-			};
+			var truncated = ScriptPreview.Update(ctx, lua,
+				ScriptPreview.LanguageFor(lua, "lua", ".lua", ".alua"), null, streaming);
+
+			ctx.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, lua, streaming));
+
+			if (streaming)
+				return truncated ? StreamingToolAnalysisResult.Stop : StreamingToolAnalysisResult.Continue;
+
+			ctx.Call.ExpectedBehaviour = ctx.DeclaredBehaviour;
+			return null;
 		}
 
-		private PreviewToolExecutionResult ExecutePreview(string lua)
-		{
-			return new PreviewToolExecutionResult
-			{
-				StatusIcon = MaterialIconKind.LanguageLua,
-				StatusTitle = null
-			};
-		}
-
-		private ReactiveToolResult Execute(
-			string lua,
-			ToolExecutionContext context,
+		private async Task<ToolExecutionResult> Execute(
+			[Description(ToolArgumentDescriptions.CallTitle)] string callTitle,
+			[Description("The Lua code to execute, or a path to a *.lua or *.alua file.")]
+			[MainArgument] string lua,
+			IToolExecutionContext ctx,
 			bool isolatedExecution = true,
 			CancellationToken cancellationToken = default)
 		{
-			var reactiveResult = new ReactiveToolResult
+			ctx.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, lua, streaming: false));
+
+			var result = LuaExecutionContext.ToolResult;
+			if (result is null)
+				LuaExecutionContext.ToolResult = result = new LuaToolResult(ctx.Call);
+
+			try
 			{
-				StatusIcon = MaterialIconKind.LanguageLua,
-				StatusTitle = null
-			};
+				var source = ScriptPreview.IsPath(lua, ".lua", ".alua")
+					? File.ReadAllText(_wdAccess.AccessPath(lua, DirectoryAccessMode.Execute))
+					: lua;
 
-			_ = Task.Run(async () =>
+				LuaTuple scriptResult;
+				if (isolatedExecution)
+				{
+					// A fresh clone of the global environment: mutations do not leak into the persistent state.
+					scriptResult = await _lua.ExecuteAsync(source, print => result.Write(print), _ => { }, cancellationToken);
+				}
+				else
+				{
+					// The shared, persistent Lua state (registered scripts and accumulated state are visible).
+					scriptResult = await _lua.ExecuteAsync(source, print => result.Write(print), null, cancellationToken);
+				}
+
+				result.Write("Script returned: " + scriptResult.ToString());
+				result.Complete(true);
+			}
+			catch (LuaRuntimeException srex)
 			{
-				// The execution context no longer lives in the globals - AsyncLocal carries it correctly for
-				// both isolated and non-isolated runs.
-				LuaExecutionContext.Set(tool: context, reactiveResult: reactiveResult);
+				result.Write("Caught error: " + (DebugHelper.IsDebug ? srex.ToString() : srex.Message));
+				result.Write("Remember to read the manuals for API");
+				result.Complete(false);
+			}
+			catch (Exception ex)
+			{
+				result.Write("Caught error: " + (DebugHelper.IsDebug ? ex.ToString() : ex.Message));
+				result.Write("Remember to read the manuals for API");
+				result.Complete(false);
+			}
 
-				try
-				{
-					LuaTuple scriptResult;
-					if (isolatedExecution)
-					{
-						// A fresh clone of the global environment: mutations do not leak into the persistent state.
-						scriptResult = await _lua.ExecuteAsync(lua, print => reactiveResult.ResultContentLines.Add(print), _ => { }, cancellationToken);
-					}
-					else
-					{
-						// The shared, persistent Lua state (registered scripts and accumulated state are visible).
-						scriptResult = await _lua.ExecuteAsync(lua, print => reactiveResult.ResultContentLines.Add(print), null, cancellationToken);
-					}
-
-					reactiveResult.TryCompleteWithSuccess();
-				}
-				catch (LuaRuntimeException srex)
-				{
-					reactiveResult.ResultContentLines.Add("Caught error: " + (DebugHelper.IsDebug ? srex.ToString() : srex.Message));
-					reactiveResult.ResultContentLines.Add("Remember to read the manuals for API");
-					reactiveResult.TryCompleteWithError();
-				}
-				catch (Exception ex)
-				{
-					reactiveResult.ResultContentLines.Add("Caught error: " + (DebugHelper.IsDebug ? ex.ToString() : ex.Message));
-					reactiveResult.ResultContentLines.Add("Remember to read the manuals for API");
-					reactiveResult.TryCompleteWithError();
-				}
-				finally
-				{
-				}
-			}, CancellationToken.None);
-
-			return reactiveResult;
+			return result.ToExecutionResult();
 		}
 	}
 }

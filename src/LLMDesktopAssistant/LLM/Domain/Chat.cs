@@ -1,6 +1,5 @@
 using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.LLM.Services;
-using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.LLM.Domain
@@ -16,11 +15,25 @@ namespace LLMDesktopAssistant.LLM.Domain
 		public IServiceProvider Services { get; } = services;
 
 		/// <summary>
-		/// The ID of the chat.
+		/// The ID of the chat in the database.
 		/// </summary>
 		public int Id { get; internal set; }
 
-		private string _topic = string.Empty;
+		/// <summary>
+		/// The unique session ID for this chat session.
+		/// This is temporary, used mostly to separate chats from each other at runtime.
+		/// </summary>
+		public Guid SessionId { get; } = Guid.NewGuid();
+
+		/// <summary>
+		/// Gets or sets the title of the chat session.
+		/// </summary>
+		public string Title
+		{
+			get;
+			set => SetProperty(ref field, value);
+		} = string.Empty;
+
 		/// <summary>
 		/// Gets or sets the topic/category of the chat session.
 		/// This is a human-readable category like "coding", "roleplay", "dnd", etc.
@@ -28,19 +41,38 @@ namespace LLMDesktopAssistant.LLM.Domain
 		/// </summary>
 		public string Topic
 		{
-			get => _topic;
-			set => SetProperty(ref _topic, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = string.Empty;
 
-		private string _title = string.Empty;
 		/// <summary>
-		/// Gets or sets the title of the chat session.
+		/// Gets or sets the sub-topic of the chat session: a narrower label that lives inside the topic
+		/// ("programming" -> "hooks, dASS") and colours the second half of the chat's topic marker.
 		/// </summary>
-		public string Title
+		public string SubTopic
 		{
-			get => _title;
-			set => SetProperty(ref _title, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = string.Empty;
+
+		/// <summary>
+		/// Gets or sets the value indicating whether the chat session is marked as a favorite.
+		/// </summary>
+		public bool Favorite
+		{
+			get;
+			set => SetProperty(ref field, value);
+		} = false;
+
+		/// <summary>
+		/// Gets or sets the value indicating whether the chat session is pinned.
+		/// Pinned chats are loaded automatically when the application starts.
+		/// </summary>
+		public bool Pinned
+		{
+			get;
+			set => SetProperty(ref field, value);
+		} = false;
 
 		/// <summary>
 		/// The collection of messages in the chat session.
@@ -48,28 +80,30 @@ namespace LLMDesktopAssistant.LLM.Domain
 		/// </summary>
 		public RangeObservableCollection<BranchedMessage> Messages { get; } = [];
 
-		private UserInputState _userInputState = new();
 		/// <summary>
 		/// Gets or sets the persisted input state of the chat (draft text and parts).
 		/// Managed by <see cref="IChatStorageService"/>.
 		/// </summary>
 		public UserInputState UserInputState
 		{
-			get => _userInputState;
-			set => SetProperty(ref _userInputState, value);
-		}
+			get;
+			set => SetProperty(ref field, value);
+		} = new();
+
+		/// <summary>
+		/// The overall message count associated with chat, including hidden branches's messages.
+		/// Just for informational purposes.
+		/// </summary>
+		public int AllMessageCount
+		{
+			get;
+			internal set => SetProperty(ref field, value);
+		} = 0;
 
 		/// <summary>
 		/// Gets the collection of agent tasks associated with this chat session.
 		/// </summary>
 		public RangeObservableCollection<AgentTask> AgentTasks { get; } = [];
-
-		/// <summary>
-		/// Gets or sets the list of tool modules that are available for use in the chat session.
-		/// </summary>
-		public List<ToolModule> AdditionalTools { get; set; } = [];
-
-
 
 		protected override void Dispose(bool disposing)
 		{

@@ -1,96 +1,181 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="120"
-			 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-			 x:Class="LLMDesktopAssistant.LLM.MVVM.ChatRightToolBarView"
-			 x:DataType="local:ChatRightToolBarViewModel">
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="120"
+						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.ChatRightToolBarView"
+						 x:DataType="local:ChatRightToolBarViewModel">
 
+	<!--
+		The right side of the toolbar answers "as whom, to whom, when": the fields are read as actions
+		(ComboBox.icon), because the icon is what the choice looks like once it is made, and the list carries
+		the words.
+	-->
 	<StackPanel Orientation="Horizontal"
 							HorizontalAlignment="Right"
-							Spacing="5">
-
-		<!-- Active user selector -->
-		<ComboBox ItemsSource="{Binding Users}"
-							SelectedItem="{Binding SelectedUser, Mode=TwoWay}"
-							MinWidth="110"
-							MaxWidth="250"
 							VerticalAlignment="Center"
+							Spacing="2">
+
+		<!-- Active user selector: an avatar (or a fallback icon) collapsed, the name in the list -->
+		<ComboBox Classes="icon"
+							ItemsSource="{Binding Users}"
+							SelectedItem="{Binding SelectedUser, Mode=TwoWay}"
 							IsVisible="{Binding HasMultipleUsers}"
-							ToolTip.Tip="{loc:Loc chat.user.active.hint}">
+							ToolTip.Tip="{loc:Loc chat.user.active.hint}"
+							ToolTip.VerticalOffset="-2"
+							ToolTip.Placement="Top">
 
 			<ComboBox.ItemTemplate>
-				<DataTemplate>
-					<StackPanel Orientation="Horizontal" Spacing="6">
+				<DataTemplate x:DataType="local:UserToolbarItemModel">
+					<Panel>
 						<ico:VisualIcon Kind="AccountCircle"
-															Width="14" Height="14"
-															VerticalAlignment="Center"
-															Opacity="0.7"/>
-						<TextBlock Text="{Binding Name}"
-											 FontWeight="Medium"
-											 VerticalAlignment="Center"
-											 TextTrimming="CharacterEllipsis"/>
-					</StackPanel>
+														VerticalAlignment="Center"
+														IsVisible="{Binding !HasAvatar}"/>
+						<Border CornerRadius="{DynamicResource RadiusS}"
+										ClipToBounds="True"
+										IsVisible="{Binding HasAvatar}">
+							<Image Source="{Binding Avatar}"
+										 Width="24" Height="24"
+										 Stretch="UniformToFill"/>
+						</Border>
+					</Panel>
 				</DataTemplate>
 			</ComboBox.ItemTemplate>
 
+			<ComboBox.Styles>
+				<Style Selector="ComboBoxItem">
+					<Setter Property="ContentTemplate">
+						<Setter.Value>
+							<DataTemplate x:DataType="local:UserToolbarItemModel">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<ico:VisualIcon Kind="AccountCircle"
+																	Width="16" Height="16"
+																	VerticalAlignment="Center"
+																	IsVisible="{Binding !HasAvatar}"/>
+									<Border CornerRadius="{DynamicResource RadiusS}"
+													ClipToBounds="True"
+													IsVisible="{Binding HasAvatar}">
+										<Image Source="{Binding Avatar}"
+													 Width="18" Height="18"
+													 Stretch="UniformToFill"/>
+									</Border>
+									<TextBlock Text="{Binding Name}"
+														 FontWeight="Medium"
+														 VerticalAlignment="Center"
+														 TextTrimming="CharacterEllipsis"/>
+								</StackPanel>
+							</DataTemplate>
+						</Setter.Value>
+					</Setter>
+				</Style>
+			</ComboBox.Styles>
+
 		</ComboBox>
 
-		<!-- Visibility selector -->
-		<ComboBox ItemsSource="{Binding Visibilities}"
-					SelectedItem="{Binding SelectedVisibility}"
-					MinWidth="120"
-					Margin="4,0"
-					ToolTip.Tip="{loc:Loc chat.visibility.hint}">
+		<!-- Visibility selector: the icon collapsed, icon and text in the list -->
+		<ComboBox Classes="icon"
+							ItemsSource="{Binding Visibilities}"
+							SelectedItem="{Binding SelectedVisibility}"
+							ToolTip.Tip="{loc:Loc chat.visibility.hint}"
+							ToolTip.VerticalOffset="-2"
+							ToolTip.Placement="Top">
 
 			<ComboBox.ItemTemplate>
-				<DataTemplate>
-					<StackPanel Orientation="Horizontal" Spacing="6">
-						<ico:VisualIcon Kind="{Binding Icon}"
-															Width="14" Height="14"
-															VerticalAlignment="Center"
-															Opacity="0.7"/>
-						<TextBlock Text="{loc:Loc {Binding Title}}"
-											 VerticalAlignment="Center"/>
-					</StackPanel>
+				<DataTemplate x:DataType="local:UserMessageVisibilityItemModel">
+					<ico:VisualIcon Kind="{Binding Icon}"
+													VerticalAlignment="Center"/>
 				</DataTemplate>
 			</ComboBox.ItemTemplate>
+
+			<ComboBox.Styles>
+				<Style Selector="ComboBoxItem">
+					<Setter Property="ContentTemplate">
+						<Setter.Value>
+							<DataTemplate x:DataType="local:UserMessageVisibilityItemModel">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<ico:VisualIcon Kind="{Binding Icon}"
+																	Width="16" Height="16"
+																	VerticalAlignment="Center"/>
+									<TextBlock Text="{loc:Loc {Binding Title}}"
+														 VerticalAlignment="Center"/>
+								</StackPanel>
+							</DataTemplate>
+						</Setter.Value>
+					</Setter>
+				</Style>
+			</ComboBox.Styles>
+
 		</ComboBox>
 
-		<!-- Cancel edit -->
-		<Button Classes="IconButton"
-						Command="{Binding UserInput.CancelEditCommand}"
-						ToolTip.Tip="{loc:Loc chat.input.cancel_edit.hint}">
+		<!-- Follow-up level: the icon collapsed, icon and text in the list -->
+		<ComboBox Classes="icon"
+							ItemsSource="{Binding Levels}"
+							SelectedItem="{Binding SelectedLevel, Mode=TwoWay}"
+							ToolTip.Tip="{loc:Loc chat.follow_up.level.hint}"
+							ToolTip.VerticalOffset="-2"
+							ToolTip.Placement="Top">
 
-			<ico:VisualIcon Kind="EditOff"/>
-		</Button>
+			<ComboBox.ItemTemplate>
+				<DataTemplate x:DataType="local:UserInputLevelItemModel">
+					<ico:VisualIcon Kind="{Binding Icon}"
+													VerticalAlignment="Center"/>
+				</DataTemplate>
+			</ComboBox.ItemTemplate>
 
-		<!-- Send -->
-		<Button Classes="IconButton"
+			<ComboBox.Styles>
+				<Style Selector="ComboBoxItem">
+					<Setter Property="ContentTemplate">
+						<Setter.Value>
+							<DataTemplate x:DataType="local:UserInputLevelItemModel">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<ico:VisualIcon Kind="{Binding Icon}"
+																	Width="16" Height="16"
+																	VerticalAlignment="Center"/>
+									<TextBlock Text="{loc:Loc {Binding Title}}"
+														 VerticalAlignment="Center"/>
+								</StackPanel>
+							</DataTemplate>
+						</Setter.Value>
+					</Setter>
+				</Style>
+			</ComboBox.Styles>
+
+		</ComboBox>
+
+		<Separator Classes="vertical flush"
+							 Background="{DynamicResource BorderSubtle}"
+							 Margin="4,6"/>
+
+		<!-- Send without generation: while a run is going this queues with no answer requested -->
+		<Button Classes="icon"
 						Command="{Binding UserInput.SendMessageCommand}"
-						ToolTip.Tip="{loc:Loc chat.input.send_button.hint}">
-
+						ToolTip.Tip="{loc:Loc chat.input.send_button.hint}"
+						ToolTip.VerticalOffset="-2"
+						ToolTip.Placement="Top">
 			<ico:VisualIcon Kind="SendClock"/>
 		</Button>
 
 		<!-- Send with generation -->
-		<Button Classes="IconButton"
+		<Button Classes="icon accent"
+						Margin="2,0,0,0"
 						Command="{Binding UserInput.SendGenerateMessageCommand}"
-						IsVisible="{Binding UserInput.IsGenerating, Converter={StaticResource InverseBooleanConverter}}"
-						ToolTip.Tip="{loc:Loc chat.input.send_generate_button.hint}">
-
+						ToolTip.Tip="{loc:Loc chat.input.send_generate_button.hint}"
+						ToolTip.VerticalOffset="-2"
+						ToolTip.Placement="Top">
 			<ico:VisualIcon Kind="Send"/>
 		</Button>
 
-		<!-- Stop -->
-		<Button Classes="IconButton"
+		<!-- Stop: a hard stop, it never injects the queue -->
+		<Button Classes="icon danger"
+						Margin="2,0,0,0"
 						Command="{Binding UserInput.CancelGenerationCommand}"
 						IsVisible="{Binding UserInput.IsGenerating}"
-						ToolTip.Tip="{loc:Loc chat.input.stop_button.hint}">
-
+						ToolTip.Tip="{loc:Loc chat.input.stop_button.hint}"
+						ToolTip.VerticalOffset="-2"
+						ToolTip.Placement="Top">
 			<ico:VisualIcon Kind="Stop"/>
 		</Button>
 

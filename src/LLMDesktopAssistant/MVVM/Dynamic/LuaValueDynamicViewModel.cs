@@ -3,7 +3,10 @@ using System.Runtime.CompilerServices;
 using AsyncLua;
 using AsyncLua.Values;
 using CommunityToolkit.Mvvm.Input;
+using LLMDesktopAssistant.Scripting.Lua;
+using RCParsing.Utils;
 using Serilog;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace LLMDesktopAssistant.MVVM.Dynamic
 {
@@ -117,25 +120,21 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		}
 
 		/// <inheritdoc/>
-		protected override ValueKind Classify(object? raw)
+		protected override object? RawToClr(Or<int, string> key, object? raw)
 		{
 			return raw switch
 			{
-				null or LuaNil => ValueKind.Null,
-				LuaTable => ValueKind.Container,
-				LuaFunction => ValueKind.Function,
-				_ => ValueKind.Scalar,
+				null or LuaNil => null,
+				LuaTable table => new LuaValueDynamicViewModel(table, Context),
+				LuaFunction function => _commandCache.GetValue(function, CreateCommand),
+				LuaUserData { Target: LuaImage image } => LuaImageBitmap.FromImage(image),
+				LuaValue value => value.ToClrObject<object>(),
+				_ => raw
 			};
 		}
 
 		/// <inheritdoc/>
-		protected override object? ScalarToClr(object? raw)
-		{
-			return ((LuaValue)raw!).ToClrObject(typeof(object));
-		}
-
-		/// <inheritdoc/>
-		protected override object? ClrToRaw(object? value)
+		protected override object? ClrToRaw(string key, object? value)
 		{
 			return LuaValueConverter.ToLuaValue(value);
 		}
@@ -148,18 +147,6 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 			if (right is null)
 				return left is LuaNil;
 			return Equals(left, right);
-		}
-
-		/// <inheritdoc/>
-		protected override StructuredDynamicViewModel CreateChildViewModel(object? raw)
-		{
-			return new LuaValueDynamicViewModel((LuaTable)raw!, Context);
-		}
-
-		/// <inheritdoc/>
-		protected override object? CreateCommandFor(object? raw)
-		{
-			return raw is LuaFunction function ? _commandCache.GetValue(function, CreateCommand) : null;
 		}
 
 		/// <inheritdoc/>
@@ -201,6 +188,12 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 
 		private void InjectHelpers()
 		{
+			// A non-empty array table must stay one: adding the helper keys flips `is_array` to false, so a
+			// snapshot would save the list as a dictionary with "1", "2" keys - and a bound ItemsControl
+			// would come back empty after a reload, silently. Array members need no helper anyway.
+			if (Data.Length > 0 && Data.IsArrayTable())
+				return;
+
 			Data.Set(SetKey, new LuaCallbackFunction((_, args) =>
 			{
 				if (args.Length >= 3)
