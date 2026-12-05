@@ -136,9 +136,29 @@ namespace LLMDesktopAssistant.Addons
 					return;
 				}
 
-				if (oldIndex >= 0)
-					_items.RemoveAt(oldIndex);
-				_items.Insert(FindInsertIndex(addon), addon);
+				if (oldIndex < 0)
+				{
+					_items.Insert(FindInsertIndex(addon), addon);
+					return;
+				}
+
+				// A changed position is a move, not a remove followed by a re-add: a consumer that reacts to
+				// collection changes must not see the addon disappear for an instant in between.
+				var destination = 0;
+				for (; destination < _items.Count; destination++)
+				{
+					if (destination == oldIndex)
+						continue;
+					if (ComparePosition(_items[destination], addon) > 0)
+						break;
+				}
+
+				if (destination > oldIndex)
+					destination--;
+
+				_items.Set(oldIndex, addon);
+				if (destination != oldIndex)
+					_items.Move(oldIndex, destination);
 			}
 		}
 
