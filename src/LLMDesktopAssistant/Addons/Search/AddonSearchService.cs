@@ -111,7 +111,7 @@ namespace LLMDesktopAssistant.Addons.Search
 			{
 				foreach (var (token, documentPostings) in postings)
 				{
-					if (!token.StartsWith(term, StringComparison.Ordinal))
+					if (!token.Contains(term, StringComparison.Ordinal))
 						continue;
 
 					var frequency = documentFrequency[token];
@@ -130,8 +130,7 @@ namespace LLMDesktopAssistant.Addons.Search
 		}
 
 		/// <summary>
-		/// Splits the specified text into lowercase tokens: a token is a sequence of letters and digits,
-		/// which keeps both Latin and Cyrillic text searchable.
+		/// Splits the specified text into lowercase tokens: a token is a sequence of letters and digits.
 		/// </summary>
 		private static List<string> Tokenize(string? text)
 		{
@@ -165,9 +164,9 @@ namespace LLMDesktopAssistant.Addons.Search
 			public Document(T addon, string query)
 			{
 				Addon = addon;
-				NameTokens = Tokenize(addon.Name);
+				NameTokens = [.. Tokenize(addon.Name).Concat(Tokenize(addon.NameKey.Value))];
 				TagTokens = [.. addon.Tags.SelectMany(Tokenize)];
-				DescriptionTokens = Tokenize(addon.Description);
+				DescriptionTokens = [.. Tokenize(addon.Description).Concat(Tokenize(addon.DescriptionKey.Value))];
 
 				if (addon.Name.Equals(query, StringComparison.OrdinalIgnoreCase))
 					Bonus = ExactNameBonus;
