@@ -469,6 +469,76 @@ namespace LLMDesktopAssistant.Utils
 		}
 
 		/// <summary>
+		/// Rearranges the items into the given order, emitting one <see cref="NotifyCollectionChangedAction.Move"/>
+		/// per displaced item.
+		/// </summary>
+		/// <remarks>
+		/// An order that is not a permutation of the current items cannot be expressed as moves and degrades to a
+		/// <see cref="Reset"/>. Unlike a reset, a reorder keeps the item containers of a virtualizing panel alive, so it
+		/// is the right operation for re-sorting a list that is already on screen.
+		/// </remarks>
+		/// <param name="order">The items in their new order; must contain every current item exactly once.</param>
+		/// <exception cref="ArgumentNullException">The specified <paramref name="order"/> parameter is <see langword="null"/>.</exception>
+		public virtual void Reorder(IEnumerable<T> order)
+		{
+			if (order == null)
+				throw new ArgumentNullException(nameof(order));
+
+			var target = order as List<T> ?? order.ToList();
+			List<(int OldIndex, int NewIndex)>? moves = null;
+
+			lock (_lock)
+			{
+				// A reorder is only expressible as moves when the order is a permutation, and a partially applied
+				// one cannot be rolled back, so the multiset is checked against a scratch copy first.
+				var remaining = _items.ToList();
+				var isPermutation = target.Count == _count;
+
+				foreach (var item in target)
+				{
+					var index = remaining.IndexOf(item);
+
+					if (index < 0)
+					{
+						isPermutation = false;
+						break;
+					}
+
+					remaining.RemoveAt(index);
+				}
+
+				if (isPermutation && remaining.Count == 0)
+				{
+					moves = [];
+
+					// Greedy top-down: an out-of-place item is pulled up from further down, so the prefix that is
+					// already correct is never disturbed and every recorded move is a plain shift.
+					for (var i = 0; i < target.Count; i++)
+					{
+						if (EqualityComparer<T>.Default.Equals(_items[i], target[i]))
+							continue;
+
+						var fromIndex = _items.IndexOf(target[i], i);
+						_items.RemoveAt(fromIndex);
+						_items.Insert(i, target[i]);
+						moves.Add((fromIndex, i));
+					}
+				}
+			}
+
+			if (moves == null)
+			{
+				Reset(target);
+				return;
+			}
+
+			// The moves are replayed in the order they were simulated, so a listener mirroring this collection
+			// sees each old index against the state it already has.
+			foreach (var (oldIndex, newIndex) in moves)
+				RaiseChangedEvents(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Move, target[newIndex], newIndex, oldIndex));
+		}
+
+		/// <summary>
 		/// Clears all items from the <see cref="RangeObservableCollection{T}"/>.
 		/// </summary>
 		public virtual void Clear()
