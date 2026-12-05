@@ -100,14 +100,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				if (nsArg is LuaString str)
 					ns = lua.TryGetNamespace(str.Value);
 				else if (nsArg is LuaTable table)
-					ns = lua.GetNamespaceByTable(table);
+					ns = ResolveTable(lua, table);
 				else
 					return new LuaTuple(new LuaString($"Error: invalid namespace argument at index {i + 1}."));
 
 				if (ns is null)
 					return new LuaTuple(new LuaString($"Error: namespace '{nsArg}' not found."));
 
-				var nsPath = ns.Name.Length == 0 ? LuaVariables.GlobalTable : ns.Name;
+				var nsPath = ns.DisplayName;
 
 				if (ns.Manuals.Count == 0)
 				{
@@ -124,6 +124,30 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 
 			return new LuaTuple(new LuaString(result.ToString().TrimEnd()));
+		}
+
+		/// <summary>
+		/// Resolves a table argument to the namespace it stands for, including a table of the copy an isolated run works
+		/// on, which the live index does not know.
+		/// </summary>
+		/// <remarks>
+		/// A copy carries the same <c>__name</c> as its original, so the manuals of the live namespace of that name are
+		/// the right answer. The fallback is read-only on purpose: it must never let a write reach the live tree through
+		/// a table of a copy.
+		/// </remarks>
+		private static LuaNamespace? ResolveTable(LuaService lua, LuaTable table)
+		{
+			if (lua.GetNamespaceByTable(table) is { } live)
+				return live;
+
+			if (table.Metatable?.Get(LuaMetatableEvent.Name) is not LuaString name)
+				return null;
+
+			var path = name.Value.StartsWith("namespace ", StringComparison.Ordinal)
+				? name.Value["namespace ".Length..]
+				: name.Value;
+
+			return lua.TryGetNamespace(path);
 		}
 	}
 }

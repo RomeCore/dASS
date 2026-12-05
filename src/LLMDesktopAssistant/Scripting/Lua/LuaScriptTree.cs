@@ -294,12 +294,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				Log.Error(ex, "Error during cleanup of script '{Script}': {Error}", key, ex);
 			}
 
-			var revoked = new List<string>();
-			foreach (var ns in _lua.NamespaceRegistry)
-				foreach (var revokedKey in ns.Revoke(key))
-					revoked.Add($"{ns.DisplayName}.{revokedKey}");
-
-			_lua.PruneNamespaces();
+			var revoked = _lua.RevokeEverywhere(key);
 
 			Log.Information("Lua script '{Script}' unloaded: disable={Disable}, handler={Handler}, revoked=[{Revoked}]",
 				key, !willExist, DescribeRole(applied.Cleanup, willExist), string.Join(", ", revoked));
@@ -332,22 +327,22 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var globals = _lua.GetState().Globals;
 			var target = _lua.ResolveNamespace(script.Namespace);
 			var parameters = script.ResolveParams();
-			var tableKeysBefore = target.SnapshotKeys();
 
 			// Optional dependencies count as declared too: the author named the relationship even though a missing
 			// target must not block the load, so reading its namespace is not an undeclared dependency.
 			IReadOnlyList<string> declared = [.. script.Dependencies, .. script.OptionalDependencies];
 
 			// The load is the script's only input surface: `params` exists while the body runs and never leaks
-			// into the shared state or into the next script.
+			// into the shared state or into the next script. The target is resolved before the load starts, so it has
+			// to be recorded by hand; every other namespace the body resolves records itself.
 			var scope = new LuaLoadScope(script.Key, target, new HashSet<string>(StringComparer.Ordinal),
-				new Dictionary<LuaNamespace, HashSet<string>> { [target] = tableKeysBefore }, declared);
+				[target], declared);
 
 			Log.Information("Lua script '{Script}' loading: namespace='{Namespace}', declared=[{Declared}]",
 				script.Key, target.DisplayName, string.Join(", ", declared));
 
 			LuaScriptCleanup? cleanup = null;
-			_lua.LoadScope = scope;
+			_lua.BeginLoad(scope);
 			try
 			{
 				if (parameters is not null)
@@ -366,25 +361,22 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			{
 				// A body that died half way must not leave its keys published: the script is not applied, so
 				// nothing would ever revoke them. Adopt what it wrote, then revoke it as one unit.
-				foreach (var (ns, before) in scope.Touched)
-					AdoptRawWrites(ns, before, script.Key);
+				AdoptRawWrites(scope, script.Key);
 				_lua.RevokeEverywhere(script.Key);
 				throw;
 			}
 			finally
 			{
-				_lua.LoadScope = null;
+				_lua.EndLoad();
 			}
 
 			_lua.FlushNamespaceReads(scope);
 
 			// A load can reach other namespaces too (a native API part that publishes sub-namespaces), so every
 			// namespace it touched gets the same treatment.
-			foreach (var (ns, before) in scope.Touched)
-				AdoptRawWrites(ns, before, script.Key);
+			AdoptRawWrites(scope, script.Key);
 
-			if (!string.IsNullOrEmpty(script.Manuals))
-				target.Manuals.Add(new LuaNamespace.Manual(script.Key, script.Manuals));
+			target.AddManual(script.Key, script.Manuals);
 
 			_applied[script.Key] = new AppliedScript(script, BuildProjection(script), cleanup);
 			_appliedOrder.Remove(script.Key);
@@ -396,30 +388,21 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
-		/// Moves the values a load left directly in the namespace table into the store, sealing them to the loader.
+		/// Moves the values a load left directly in a namespace table into its store, sealing them to the loader.
 		/// </summary>
 		/// <remarks>
-		/// Native API parts write with the raw table API, and a script can reach the same place through a
-		/// <c>rawset</c> that bypassed the guard. Both end up in the table rather than the store, so the delta of the
-		/// table across the load is the second half of the seal.
+		/// Native API parts write with the raw table API, and a script can reach the same place through table
+		/// functions, so the face of every namespace the load resolved is drained when the body finishes.
 		/// </remarks>
-		private void AdoptRawWrites(LuaNamespace ns, HashSet<string> before, string owner)
+		private static void AdoptRawWrites(LuaLoadScope scope, string owner)
 		{
-			var adopted = new List<string>();
-			foreach (var entry in ns.Table.Entries.ToList())
+			foreach (var ns in scope.Touched)
 			{
-				var keyText = LuaNamespace.KeyText(entry.Key);
-				if (before.Contains(keyText))
-					continue;
-
-				ns.Table.Set(entry.Key, LuaNil.Instance);
-				ns.Publish(keyText, entry.Value, owner);
-				adopted.Add(keyText);
+				var adopted = ns.AdoptRawWrites(owner);
+				if (adopted.Count > 0)
+					Log.Debug("Lua script '{Script}' raw writes adopted into '{Namespace}': [{Keys}]",
+						owner, ns.DisplayName, string.Join(", ", adopted));
 			}
-
-			if (adopted.Count > 0)
-				Log.Debug("Lua script '{Script}' raw writes adopted into '{Namespace}': [{Keys}]",
-					owner, ns.DisplayName, string.Join(", ", adopted));
 		}
 
 		/// <summary>

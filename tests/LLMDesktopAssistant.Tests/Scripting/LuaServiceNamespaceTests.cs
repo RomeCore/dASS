@@ -195,5 +195,96 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			state.Execute("global probe = 2");
 			Assert.Equal(2.0, Assert.IsType<LuaNumber>(state.Execute("return probe")[0]).Value);
 		}
+
+		[Fact]
+		public void DefaultLibraryMember_CannotBeReplaced()
+		{
+			using var service = CreateService();
+
+			Assert.ThrowsAny<Exception>(() => Run(service, "string.format = print"));
+			Assert.Equal("5", Assert.IsType<LuaString>(Run(service, "return string.format('%d', 5)")).Value);
+		}
+
+		[Fact]
+		public void DefaultLibraryMember_CannotBeReplacedThroughRawSet()
+		{
+			using var service = CreateService();
+
+			Assert.ThrowsAny<Exception>(() => Run(service, "rawset(math, 'floor', print)"));
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return math.floor(1.5)")).Value);
+		}
+
+		[Fact]
+		public void DefaultLibraryTableAndGlobalFunction_CannotBeReplaced()
+		{
+			using var service = CreateService();
+
+			Assert.ThrowsAny<Exception>(() => Run(service, "math = {}"));
+			Assert.ThrowsAny<Exception>(() => Run(service, "print = 1"));
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return math.floor(1.5)")).Value);
+			Assert.Equal("function", Assert.IsType<LuaString>(Run(service, "return type(print)")).Value);
+		}
+
+		[Fact]
+		public void DefaultLibrary_StaysReadable()
+		{
+			using var service = CreateService();
+
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return math.floor(1.5)")).Value);
+			Assert.Equal("a,b", Assert.IsType<LuaString>(Run(service, "return table.concat({'a', 'b'}, ',')")).Value);
+			Assert.Equal(4.0, Assert.IsType<LuaNumber>(Run(service, "return string.len('abcd')")).Value);
+			Assert.Equal("ABC", Assert.IsType<LuaString>(Run(service, "return ('abc'):upper()")).Value);
+		}
+
+		[Fact]
+		public void PairsAndIndex_SeeTheSameLibraryTable()
+		{
+			using var service = CreateService();
+
+			Assert.Equal("true", Assert.IsType<LuaString>(Run(service,
+				"for k, v in pairs(_G) do if k == 'math' then return tostring(v == math) end end return 'missing'")).Value);
+		}
+
+		[Fact]
+		public void LibraryExtension_LandsNextToTheSealedMembers()
+		{
+			using var service = CreateService(Script("ext", "math", "_NS.parse = function(text) return text end"));
+
+			Assert.Equal("1+1", Assert.IsType<LuaString>(Run(service, "return math.parse('1+1')")).Value);
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return math.floor(1.5)")).Value);
+		}
+
+		[Fact]
+		public void Reset_KeepsTheDefaultLibrariesSealed()
+		{
+			using var service = CreateService();
+
+			service.Scripts.RefreshAllScripts();
+
+			Assert.ThrowsAny<Exception>(() => Run(service, "string.format = print"));
+			Assert.Equal("5", Assert.IsType<LuaString>(Run(service, "return string.format('%d', 5)")).Value);
+			Assert.Equal("ABC", Assert.IsType<LuaString>(Run(service, "return ('abc'):upper()")).Value);
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return math.floor(1.5)")).Value);
+		}
+
+		[Fact]
+		public void ChildNamespaces_AreSeenByPairsAndLength()
+		{
+			using var service = CreateService(Script("deep", "a.b", "_NS.x = 7"));
+
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return #a")).Value);
+			Assert.Equal(7.0, Assert.IsType<LuaNumber>(Run(service,
+				"for k, v in pairs(a) do if k == 'b' then return v.x end end return -1")).Value);
+		}
+
+		[Fact]
+		public void NamespaceName_BeatsAPublishedValue()
+		{
+			using var service = CreateService(
+				Script("first", "git", "_NS.repo = 'value'"),
+				Script("second", "git.repo", "_NS.x = 7"));
+
+			Assert.Equal(7.0, Assert.IsType<LuaNumber>(Run(service, "return git.repo.x")).Value);
+		}
 	}
 }
