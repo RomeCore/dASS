@@ -28,7 +28,7 @@ public class ChatScriptsSettingsViewModel : ViewModelBase
 	/// Gets the addon list that renders the available Lua scripts and searches over them. The cards of
 	/// the list edit the changes of <see cref="EffectiveScriptset"/>.
 	/// </summary>
-	public AddonListViewModel List { get; }
+	public LuaScriptListViewModel List { get; }
 
 	/// <summary>
 	/// Gets the scriptset resolved by the current inheritance level. The cards edit the changes of this set.
@@ -59,7 +59,7 @@ public class ChatScriptsSettingsViewModel : ViewModelBase
 		_selectedScriptsetInheritance = InheritanceLevelItem.AllProfile.First(item => item.Value == settings.ScriptsetInheritance);
 		settings.PropertyChanged += ScriptSettings_PropertyChanged;
 
-		List = new AddonListViewModel<LuaScriptInfo, LuaScriptChange>(services, null, AddonKind.LuaScript, (list, addon) => new AddonCardContext<LuaScriptInfo, LuaScriptChange>
+		List = new LuaScriptListViewModel(services, (list, addon) => new AddonCardContext<LuaScriptInfo, LuaScriptChange>
 		{
 			Addon = addon,
 			Services = services,

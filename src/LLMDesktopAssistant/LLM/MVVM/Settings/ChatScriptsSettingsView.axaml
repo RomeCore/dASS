@@ -15,7 +15,7 @@
 	<StackPanel Margin="8" Spacing="8">
 
 		<!-- Scriptset selection -->
-		<Grid ColumnDefinitions="*,Auto,Auto">
+		<Grid ColumnDefinitions="*,Auto,Auto,Auto">
 			<TextBlock Grid.Column="0"
 					   Text="{loc:Loc settings.scripts.settings}"
 					   FontSize="{DynamicResource FontSizeL}"
@@ -37,7 +37,21 @@
 
 			</ComboBox>
 			
-			<Button Grid.Column="2"
+			<ToggleButton Grid.Column="2"
+						  Classes="solid"
+						  Margin="0,0,8,0"
+						  Padding="8,4"
+						  VerticalAlignment="Center"
+						  IsVisible="{Binding List.HasProblems}"
+						  IsChecked="{Binding List.OnlyProblems, Mode=TwoWay}"
+						  ToolTip.Tip="{loc:Loc settings.scripts.problems.hint}">
+				<StackPanel Orientation="Horizontal" Spacing="4">
+					<ico:VisualIcon Kind="AlertCircle" Width="14" Height="14"/>
+					<TextBlock Text="{loc:Loc {Binding List.ProblemText}}" VerticalAlignment="Center"/>
+				</StackPanel>
+			</ToggleButton>
+
+			<Button Grid.Column="3"
 					Command="{Binding List.RefreshCommand}"
 					Classes="icon"
 					ToolTip.Tip="{loc:Loc settings.scripts.refresh}">

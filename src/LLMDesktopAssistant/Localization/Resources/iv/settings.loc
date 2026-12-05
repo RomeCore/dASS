@@ -253,6 +253,8 @@ scripts.enabled_by_default.hint: When enabled, scripts without an explicit overr
 scripts.refresh: Refresh scripts list
 scripts.search.placeholder: Search by name, description or tags...
 scripts.settings: Scripts settings
+scripts.problems: Problems: {0}
+scripts.problems.hint: Show only the scripts that are not loaded
 
 commands.available.hint: Slash commands are user-typed and used to manually execute scripts, skills and launch sub-agents.
 commands.empty: No commands found

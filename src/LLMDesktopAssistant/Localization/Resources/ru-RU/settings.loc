@@ -253,6 +253,8 @@ scripts.enabled_by_default.hint: При включении скрипты без
 scripts.refresh: Обновить список скриптов
 scripts.search.placeholder: Поиск по имени, описанию или тегам...
 scripts.settings: Настройки скриптов
+scripts.problems: Проблемы: {0}
+scripts.problems.hint: Показать только незагруженные скрипты
 
 commands.available.hint: Слеш-команды используются для ручного запуска скриптов, навыков, суб-агентов и иных действий в чате.
 commands.empty: Команды не найдены

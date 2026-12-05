@@ -17,6 +17,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 	/// lets the group cards aggregate the enabled state only. Everything else (source, category and
 	/// diagnostic chips, tags, path, file actions, parameter editor and metadata block) is produced
 	/// by the base factory.
+	/// <para/>
+	/// On top of that the card reports the load state of the script in this chat: a live chip, a block that
+	/// explains a failure and, on the group card, the counts of the children that failed or are blocked.
 	/// </remarks>
 	[Service(typeof(IAddonCardFactory<LuaScriptInfo, LuaScriptChange>))]
 	public class LuaScriptAddonCardFactory : AddonCardFactoryBase<LuaScriptInfo, LuaScriptChange>
@@ -42,6 +45,24 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		protected override void AddGroupHeaderChanges(AddonGroupCardContext<LuaScriptInfo, LuaScriptChange> context, List<IAddonCardElement> elements)
 		{
 			elements.Add(new AddonCardGroupEnabledChange(context.Children) { Order = HeaderOrder });
+		}
+
+		/// <inheritdoc/>
+		protected override void AddGroupChips(AddonGroupCardContext<LuaScriptInfo, LuaScriptChange> context, List<IAddonCardElement> elements)
+		{
+			base.AddGroupChips(context, elements);
+
+			if (context.Services?.GetService<LuaService>() is not { } lua)
+				return;
+
+			elements.Add(new LuaScriptGroupStatusChip(lua.Scripts, context.Addons, LuaScriptLoadState.Failed)
+			{
+				Order = ChipOrder + 1
+			});
+			elements.Add(new LuaScriptGroupStatusChip(lua.Scripts, context.Addons, LuaScriptLoadState.Blocked)
+			{
+				Order = ChipOrder + 2
+			});
 		}
 
 		/// <inheritdoc/>
@@ -71,13 +92,39 @@ namespace LLMDesktopAssistant.Scripting.Lua
 					ToolTip = Locale.GetKey("card.scripts.namespace")
 				});
 			}
+
+			if (context.Services.GetService<LuaService>() is { } lua)
+			{
+				elements.Add(new LuaScriptStatusChip(lua.Scripts, addon.Key, addon.IsNative)
+				{
+					Order = order + 10
+				});
+			}
 		}
 
 		/// <inheritdoc/>
 		protected override void AddBlocks(AddonCardContext<LuaScriptInfo, LuaScriptChange> context, List<IAddonCardElement> elements)
 		{
 			AddParametersBlock(context, elements);
-			AddTextBlock(elements, Locale.GetKey("card.scripts.manuals"), context.Addon.Manuals, BlockOrder + 10);
+
+			var addon = context.Addon;
+			var dependencies = addon.Dependencies
+				.Concat(addon.OptionalDependencies.Select(entry =>
+					Locale.Format("card.scripts.dependencies.optional", entry)));
+					
+			AddChipsBlock(elements, Locale.GetKey("card.scripts.dependencies"), MaterialIconKind.LinkVariant,
+				dependencies, BlockOrder + 5);
+
+			AddTextBlock(elements, Locale.GetKey("card.scripts.manuals"), addon.Manuals, BlockOrder + 10);
+
+			if (context.Services.GetService<LuaService>() is { } lua)
+			{
+				elements.Add(new LuaScriptStatusBlock(lua.Scripts, addon.Key, addon.IsNative)
+				{
+					Order = BlockOrder + 20
+				});
+			}
+
 			AddMetadataBlock(context, elements, order: BlockOrder + 30);
 		}
 	}

@@ -81,6 +81,27 @@ scripts.native: Нативный
 scripts.namespace: Пространство имён
 scripts.namespace.global: Глобальное
 scripts.manuals: Мануалы
+scripts.dependencies: Зависимости
+scripts.dependencies.optional: {0} (необязательно)
+scripts.status.loaded: Загружен
+scripts.status.failed: Ошибка загрузки
+scripts.status.blocked: Не загружен
+scripts.status.unknown: Ещё не загружался
+scripts.status.loaded.hint: Скрипт загружен в Lua-окружение этого чата.
+scripts.status.failed.hint: Тело скрипта упало при загрузке. Текст ошибки - на карточке.
+scripts.status.blocked.hint: Зависимость {0} - {1}.
+scripts.status.block.title: Загрузка скрипта
+scripts.status.block.failed: Тело скрипта упало при загрузке: {0}
+scripts.status.block.failed.unknown: без сообщения
+scripts.status.block.type: Исключение: {0}
+scripts.status.block.blocked: Скрипт не загружен: зависимость {0} - {1}.
+scripts.status.block.chain: Через цепочку: {0}
+scripts.status.block.attempt: Последняя попытка: {0}
+scripts.status.reason.missing: не найдена
+scripts.status.reason.invalid: найдена, но не разбирается
+scripts.status.reason.disabled: найдена, но выключена в этом чате
+scripts.group.failed: Не загружено: {0}
+scripts.group.blocked: Заблокировано: {0}
 
 // =====================================================
 // === Команды                                      ===

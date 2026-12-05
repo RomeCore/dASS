@@ -81,6 +81,27 @@ scripts.native: Native
 scripts.namespace: Namespace
 scripts.namespace.global: Global
 scripts.manuals: Manuals
+scripts.dependencies: Dependencies
+scripts.dependencies.optional: {0} (optional)
+scripts.status.loaded: Loaded
+scripts.status.failed: Failed to load
+scripts.status.blocked: Not loaded
+scripts.status.unknown: Not loaded yet
+scripts.status.loaded.hint: The script is loaded into the Lua environment of this chat.
+scripts.status.failed.hint: The script body threw while loading. Open the card for the message.
+scripts.status.blocked.hint: Dependency {0} is {1}.
+scripts.status.block.title: Script loading
+scripts.status.block.failed: The script body threw while loading: {0}
+scripts.status.block.failed.unknown: no message
+scripts.status.block.type: Exception: {0}
+scripts.status.block.blocked: The script is not loaded: dependency {0} is {1}.
+scripts.status.block.chain: Blocked through: {0}
+scripts.status.block.attempt: Last attempt: {0}
+scripts.status.reason.missing: not found
+scripts.status.reason.invalid: found, but it failed to parse
+scripts.status.reason.disabled: found, but it is disabled in this chat
+scripts.group.failed: Not loaded: {0}
+scripts.group.blocked: Blocked: {0}
 
 // =====================================================
 // === Commands                                     ===

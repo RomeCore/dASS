@@ -248,6 +248,8 @@ A persisted store keeps a Lua **function** as bytecode: it comes back callable, 
 
 ## Where to look when it misbehaves
 
+**Before the log:** the card of the script in Chat settings -> Scripts carries its load state in this chat - `Загружен`, `Ошибка загрузки` (the exception, its type, the first frames and the time of the attempt) or `Не загружен` (which declared dependency is at fault, and whether it is missing, broken or switched off here). The counter next to the refresh button filters the list down to the scripts with a problem. The same state is in the `status:` line of the `addon-info` tool, so an agent can tell a broken script from a working one without a namespace lookup.
+
 The Lua lifecycle is logged at `info`: `Lua state reset`, `loading: namespace=..., declared=[...]`, `loaded: ..., values=..., cleanup=...`, `changed (body, params) and will be reloaded`, `moved ... no reload`, `unloaded: disable=..., handler=..., revoked=[...]`, plus `Cyclic Lua script dependency` and `is not loaded: dependency ... is not available`. Read them with `dass.log.query({ text = "Lua script" })` or in the log viewer.
 
 `values=` is how many keys the script itself published; `cleanup=` says which roles it handed back (`none`, `before_update only`, `before_disable only`, `before_update+before_disable`). "loaded, values=0" usually means the body wrote into a namespace that is not its own and threw, or that it published nothing.

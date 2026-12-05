@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.StructuredValues.Converters;
@@ -20,18 +21,25 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMilliseconds(500);
 
 		private readonly LuaService _lua;
+		private readonly IAddonSetCollector<LuaScriptInfo> _collector;
 		private readonly Lock _lock = new();
 		private readonly AddonSet<LuaScriptInfo> _scripts;
 		private readonly Dictionary<string, AppliedScript> _applied = new(StringComparer.Ordinal);
 		private readonly List<string> _appliedOrder = [];
 		private readonly HashSet<string> _blocked = new(StringComparer.Ordinal);
 		private readonly HashSet<string> _reportedCycles = new(StringComparer.Ordinal);
+		private readonly Dictionary<string, LuaScriptLoadStatus> _failures = new(StringComparer.Ordinal);
 		private readonly Timer _reconcileTimer;
 		private bool _reconcilePending;
+
+		// Replaced wholesale after every pass: a reader gets a consistent snapshot without taking the lock.
+		private volatile IReadOnlyDictionary<string, LuaScriptLoadStatus> _statuses =
+			ImmutableDictionary<string, LuaScriptLoadStatus>.Empty;
 
 		internal LuaScriptTree(IAddonSetCollector<LuaScriptInfo> collector, LuaService lua)
 		{
 			_lua = lua;
+			_collector = collector;
 			_scripts = collector.GetAddonsForChat();
 			_scripts.Addons.CollectionChanged += ScriptsCollectionChanged;
 			_reconcileTimer = new Timer(_ => OnReconcileTimer(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -59,6 +67,28 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
+		/// Gets the load status of every script of the effective set of this chat, keyed by script key.
+		/// </summary>
+		public IReadOnlyDictionary<string, LuaScriptLoadStatus> Statuses => _statuses;
+
+		/// <summary>
+		/// Gets the load status of one script, or an unknown status when no pass has looked at it yet.
+		/// </summary>
+		/// <param name="scriptKey">The key of the script.</param>
+		/// <param name="isNative">Whether the script is a native API host; used only for the fallback status.</param>
+		public LuaScriptLoadStatus GetStatus(string scriptKey, bool isNative = false) =>
+			_statuses.TryGetValue(scriptKey, out var status) ? status : LuaScriptLoadStatus.Unknown(scriptKey, isNative);
+
+		/// <summary>
+		/// Raised after a pass published a new status map.
+		/// </summary>
+		/// <remarks>
+		/// The handler runs on the thread of the pass while the tree still holds its lock: it receives an immutable
+		/// snapshot and must not call back into the tree. UI listeners post the work to the dispatcher instead.
+		/// </remarks>
+		public event Action<IReadOnlyDictionary<string, LuaScriptLoadStatus>>? StatusesChanged;
+
+		/// <summary>
 		/// Drops the shared Lua state back to the snapshot taken before any script loaded and runs every script addon
 		/// again, the native API addons included.
 		/// </summary>
@@ -83,6 +113,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 				TeardownAll(isDisable: false);
 				_blocked.Clear();
+				_failures.Clear();
 				_lua.ResetEnvironment();
 				ReconcileOnce();
 			}
@@ -234,6 +265,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (changed.Count == 0 && removed.Count == 0)
 			{
 				Log.Debug("Lua reconcile: nothing changed");
+				PublishStatuses(desired, plan);
 				return;
 			}
 
@@ -264,9 +296,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				}
 				catch (Exception ex)
 				{
+					// The script is not applied, so the only trace of the failure left for the card is this record.
+					_failures[script.Key] = LuaScriptLoadStatus.Failed(script.Key, script.IsNative, ex,
+						DateTimeOffset.Now);
 					Log.Error(ex, "Failed to load script '{Script}': {Error}", script.Name, ex);
 				}
 			}
+
+			PublishStatuses(desired, plan);
 		}
 
 		/// <summary>
@@ -381,6 +418,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			_applied[script.Key] = new AppliedScript(script, BuildProjection(script), cleanup);
 			_appliedOrder.Remove(script.Key);
 			_appliedOrder.Add(script.Key);
+			_failures.Remove(script.Key);
 
 			Log.Information("Lua script '{Script}' loaded: namespace='{Namespace}', values={Values}, cleanup={Cleanup}",
 				script.Key, target.DisplayName, target.Owners.Count(pair => pair.Value == script.Key),
@@ -458,6 +496,139 @@ namespace LLMDesktopAssistant.Scripting.Lua
 					Log.Error("Lua script '{Script}' is not loaded: dependency '{Dependency}' is not available",
 						key, dependency);
 		}
+
+		/// <summary>
+		/// Rebuilds the status of every script of the effective set after a pass and publishes it when it changed.
+		/// </summary>
+		private void PublishStatuses(IReadOnlyDictionary<string, LuaScriptInfo> desired, LuaScriptLoadPlan plan)
+		{
+			// Only a blocked script needs the available set, and reading it may re-read the addon sources.
+			var available = plan.Blocked.Count > 0 ? _collector.GetAvailableAddons() : null;
+			var statuses = new Dictionary<string, LuaScriptLoadStatus>(desired.Count, StringComparer.Ordinal);
+
+			foreach (var (key, script) in desired)
+			{
+				if (plan.Blocked.Contains(key))
+				{
+					// A blocked script is never attempted, so an older failure would report the wrong reason.
+					_failures.Remove(key);
+					statuses[key] = BuildBlockedStatus(key, script, plan, available);
+					continue;
+				}
+
+				if (_failures.TryGetValue(key, out var failure))
+					statuses[key] = failure;
+				else if (_applied.ContainsKey(key))
+					statuses[key] = LuaScriptLoadStatus.Loaded(key, script.IsNative);
+				else
+					statuses[key] = LuaScriptLoadStatus.Unknown(key, script.IsNative);
+			}
+
+			foreach (var key in _failures.Keys.Where(key => !desired.ContainsKey(key)).ToList())
+				_failures.Remove(key);
+
+			if (IsSameMap(_statuses, statuses))
+				return;
+
+			_statuses = statuses;
+			StatusesChanged?.Invoke(statuses);
+		}
+
+		/// <summary>
+		/// Builds the status of a blocked script: the blocked scripts it hangs from and the entry that finally
+		/// failed to resolve.
+		/// </summary>
+		private static LuaScriptLoadStatus BuildBlockedStatus(string key, LuaScriptInfo script,
+			LuaScriptLoadPlan plan, AddonSet<LuaScriptInfo>? available)
+		{
+			var chain = new List<string>();
+			var current = key;
+			string? entry = null;
+
+			while (plan.MissingDependencies.TryGetValue(current, out var culprit) && chain.Count < 16)
+			{
+				if (!plan.Blocked.Contains(culprit))
+				{
+					entry = culprit;
+					break;
+				}
+
+				chain.Add(culprit);
+				current = culprit;
+			}
+
+			if (entry is null)
+				return LuaScriptLoadStatus.Blocked(key, script.IsNative, string.Empty,
+					LuaScriptBlockedReason.Missing, [.. chain]);
+
+			var reason = available is null
+				? LuaScriptBlockedReason.Missing
+				: ResolveBlockedReason(entry, available);
+
+			return LuaScriptLoadStatus.Blocked(key, script.IsNative, entry, reason, [.. chain]);
+		}
+
+		/// <summary>
+		/// Decides whether the unresolved entry names an addon that is missing, broken or switched off.
+		/// </summary>
+		private static LuaScriptBlockedReason ResolveBlockedReason(string entry, AddonSet<LuaScriptInfo> available)
+		{
+			const string namespacePrefix = "ns$";
+
+			IEnumerable<LuaScriptInfo> candidates;
+			if (entry.StartsWith(namespacePrefix, StringComparison.Ordinal))
+			{
+				var ns = entry[namespacePrefix.Length..];
+				candidates = available.Where(script =>
+					string.Equals(script.Namespace ?? string.Empty, ns, StringComparison.Ordinal));
+			}
+			else
+			{
+				candidates = available.Where(script =>
+					string.Equals(script.Key, entry, StringComparison.Ordinal)
+					|| string.Equals(script.Name, entry, StringComparison.OrdinalIgnoreCase)
+					|| script.Aliases.Contains(entry, StringComparer.OrdinalIgnoreCase));
+			}
+
+			var resolved = candidates.ToList();
+			if (resolved.Count == 0)
+				return LuaScriptBlockedReason.Missing;
+
+			// An addon present in the available set but never in the effective one is either broken or switched off;
+			// the two need different fixes, so the status keeps them apart.
+			return resolved.Any(script => !script.IsValid)
+				? LuaScriptBlockedReason.Invalid
+				: LuaScriptBlockedReason.Disabled;
+		}
+
+		/// <summary>
+		/// Compares two published maps field by field: the status records hold lists, so record equality would
+		/// report a change on every pass.
+		/// </summary>
+		private static bool IsSameMap(IReadOnlyDictionary<string, LuaScriptLoadStatus> current,
+			IReadOnlyDictionary<string, LuaScriptLoadStatus> next)
+		{
+			if (current.Count != next.Count)
+				return false;
+
+			foreach (var (key, status) in next)
+			{
+				if (!current.TryGetValue(key, out var existing) || !IsSameStatus(existing, status))
+					return false;
+			}
+
+			return true;
+		}
+
+		private static bool IsSameStatus(LuaScriptLoadStatus left, LuaScriptLoadStatus right) =>
+			left.State == right.State
+			&& left.IsNative == right.IsNative
+			&& left.BlockedReason == right.BlockedReason
+			&& left.LastAttempt == right.LastAttempt
+			&& string.Equals(left.DependencyEntry, right.DependencyEntry, StringComparison.Ordinal)
+			&& string.Equals(left.ExceptionType, right.ExceptionType, StringComparison.Ordinal)
+			&& string.Equals(left.ExceptionMessage, right.ExceptionMessage, StringComparison.Ordinal)
+			&& left.DependencyChain.SequenceEqual(right.DependencyChain, StringComparer.Ordinal);
 
 		/// <summary>
 		/// Everything that makes the Lua world of one script differ from another version of itself.
