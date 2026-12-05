@@ -207,6 +207,11 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			_searchService = services.GetService<IAddonSearchService<TAddon>>();
 			_contextBuilder = contextBuilder;
 			GroupingModes = StandardGroupingModes.CreateDefault<TAddon>();
+
+			// Packs are the default view of every addon list. A page that wants another mode assigns
+			// SelectedGroupingMode after construction and wins over this default.
+			SelectedGroupingMode = GroupingModes.FirstOrDefault(mode => mode is PackGroupingMode<TAddon>)
+				?? GroupingModes.FirstOrDefault();
 		}
 
 		/// <inheritdoc/>
