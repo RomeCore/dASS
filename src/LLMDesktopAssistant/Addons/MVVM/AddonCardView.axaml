@@ -71,6 +71,31 @@
 			<Setter Property="Opacity" Value="0.8"/>
 		</Style>
 
+		<!-- Severity chip: the colour is a Status role of the theme, so the chip follows a theme variant switch. -->
+		<Style Selector="Border.cardChip.success">
+			<Setter Property="BorderBrush" Value="{DynamicResource StatusSuccessBorder}"/>
+		</Style>
+
+		<Style Selector="Border.cardChip.warning">
+			<Setter Property="BorderBrush" Value="{DynamicResource StatusWarningBorder}"/>
+		</Style>
+
+		<Style Selector="Border.cardChip.error">
+			<Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBorder}"/>
+		</Style>
+
+		<Style Selector="ico|VisualIcon.success">
+			<Setter Property="Foreground" Value="{DynamicResource StatusSuccessBase}"/>
+		</Style>
+
+		<Style Selector="ico|VisualIcon.warning">
+			<Setter Property="Foreground" Value="{DynamicResource StatusWarningBase}"/>
+		</Style>
+
+		<Style Selector="ico|VisualIcon.error">
+			<Setter Property="Foreground" Value="{DynamicResource StatusErrorBase}"/>
+		</Style>
+
 		<!-- A card that holds child cards: the border is emphasized. -->
 		<Style Selector="Border.addonCard.group">
 			<Setter Property="BorderBrush" Value="{DynamicResource PrimaryBase}"/>
@@ -208,6 +233,7 @@
 			<Button Classes="cardChip"
 							Classes.noBorder="{Binding !HasBorder}"
 							Opacity="{Binding Opacity}"
+							IsVisible="{Binding IsVisible}"
 							Command="{Binding Command}"
 							CommandParameter="{Binding CommandParameter}"
 							ToolTip.Tip="{loc:Loc {Binding ToolTip}}">
@@ -221,11 +247,40 @@
 			</Button>
 		</DataTemplate>
 
+		<!-- Severity chip: the same shape as the plain chip, painted by the severity classes instead of a brush.
+			 Must be listed BEFORE the plain chip so that a chip with a severity wins. -->
+		<DataTemplate x:DataType="cards:IAddonCardSeverityChip">
+			<Border Classes="cardChip"
+							Classes.success="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Success}"
+							Classes.warning="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Warning}"
+							Classes.error="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Error}"
+							IsVisible="{Binding IsVisible}"
+							Opacity="{Binding Opacity}"
+							ToolTip.Tip="{loc:Loc {Binding ToolTip}}">
+				<StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+
+					<ico:VisualIcon Kind="{Binding Icon}"
+													Classes.success="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Success}"
+													Classes.warning="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Warning}"
+													Classes.error="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Error}"
+													IsVisible="{Binding Icon, Converter={StaticResource NotnullToBooleanConverter}}"
+													Width="12" Height="12"
+													VerticalAlignment="Center"/>
+
+					<TextBlock Classes="cardChipText"
+									 Text="{loc:Loc {Binding Label}}"
+									 IsVisible="{Binding Label, Converter={StaticResource NotnullToBooleanConverter}}"
+									 VerticalAlignment="Center"/>
+				</StackPanel>
+			</Border>
+		</DataTemplate>
+
 		<!-- Plain chip. -->
 		<DataTemplate x:DataType="cards:IAddonCardChip">
 			<Border Classes="cardChip"
 							Classes.noBorder="{Binding !HasBorder}"
 							Opacity="{Binding Opacity}"
+							IsVisible="{Binding IsVisible}"
 							ToolTip.Tip="{loc:Loc {Binding ToolTip}}">
 				<Border.BorderBrush>
 					<MultiBinding Converter="{StaticResource FallbackMultiConverter}">

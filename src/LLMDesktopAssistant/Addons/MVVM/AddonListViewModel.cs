@@ -234,6 +234,22 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		}
 
 		/// <summary>
+		/// Gets or sets an extra predicate the list applies on top of the search query.
+		/// </summary>
+		/// <remarks>
+		/// A page uses it for a filter that is not expressible as text, such as "only the cards with a problem".
+		/// The list does not observe the world the predicate reads: the owner calls <see cref="RefreshFilter"/> when
+		/// the set of matching addons changes.
+		/// </remarks>
+		public Func<TAddon, bool>? AdditionalFilter { get; set; }
+
+		/// <summary>
+		/// Re-applies the search query and the <see cref="AdditionalFilter"/> to the existing cards without
+		/// rebuilding them.
+		/// </summary>
+		public void RefreshFilter() => ApplyFilter();
+
+		/// <summary>
 		/// Gets the addons shown by the list.
 		/// </summary>
 		protected virtual IEnumerable<TAddon> GetAddons()
@@ -279,6 +295,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		{
 			var query = SearchText?.Trim() ?? string.Empty;
 			HashSet<TAddon>? matching = null;
+			var extra = AdditionalFilter;
 
 			if (query.Length > 0)
 			{
@@ -289,9 +306,10 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			}
 
 			foreach (var (addon, card) in _pairs)
-				card.IsVisible = matching is null || matching.Contains(addon);
+				card.IsVisible = (matching is null || matching.Contains(addon)) && (extra?.Invoke(addon) ?? true);
 
-			UpdateGroups(filtering: matching is not null);
+			// The extra predicate narrows the list exactly like a query does, so the groups must open the same way.
+			UpdateGroups(filtering: matching is not null || extra is not null);
 
 			HasVisibleItems = Items.Any(card => card.IsVisible);
 		}
@@ -358,7 +376,8 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				{
 					Key = builder.Key,
 					Addons = [.. builder.Addons],
-					Children = [.. builder.Children]
+					Children = [.. builder.Children],
+					Services = _services
 				});
 
 				_groupCards.Add(groupCard);

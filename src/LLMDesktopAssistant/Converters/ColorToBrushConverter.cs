@@ -12,7 +12,9 @@ namespace LLMDesktopAssistant.Converters
 	/// </summary>
 	/// <remarks>
 	/// The optional parameter multiplies the alpha channel (a number from 0 to 1), which is how a surface asks
-	/// for a quieter border from the same color without a second property on the model.
+	/// for a quieter border from the same color without a second property on the model. A brush that is already
+	/// a brush is passed through unchanged: a chip that carries a theme brush must not lose its colour to a
+	/// converter that only understands colours.
 	/// </remarks>
 	public class ColorToBrushConverter : IValueConverter
 	{
@@ -20,6 +22,9 @@ namespace LLMDesktopAssistant.Converters
 
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
+			if (value is IBrush brush)
+				return brush;
+
 			if (value is not Color color)
 				return null;
 

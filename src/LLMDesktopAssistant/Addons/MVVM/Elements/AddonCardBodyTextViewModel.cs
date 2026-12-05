@@ -17,8 +17,13 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		}
 
 		/// <summary>
-		/// Gets the text to show.
+		/// Gets or sets the text to show. A block whose content is produced by the world rather than by the
+		/// addon file updates it in place instead of rebuilding the card.
 		/// </summary>
-		public string Text { get; }
+		public string Text
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
 	}
 }

@@ -344,7 +344,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// Adds a details block with one chip per label. Does nothing when there are no labels.
 		/// </summary>
 		protected static void AddChipsBlock(List<IAddonCardElement> elements, LocaleKeyBase title, VisualIconKind? icon,
-			IEnumerable<string> labels, int order = BlockOrder + 20)
+			IEnumerable<string> labels, int order = BlockOrder + 20, AddonCardBlockVisibility visibility = AddonCardBlockVisibility.Details)
 		{
 			ImmutableList<IAddonCardChip>.Builder chips = ImmutableList.CreateBuilder<IAddonCardChip>();
 
@@ -362,7 +362,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			{
 				Order = order,
 				Title = title,
-				Visibility = AddonCardBlockVisibility.Details,
+				Visibility = visibility,
 				Chips = chips.ToImmutable()
 			});
 		}

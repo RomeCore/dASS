@@ -8,6 +8,9 @@ namespace LLMDesktopAssistant.Addons.MVVM
 	public class AddonCardChip : AddonCardElementBase, IAddonCardChip
 	{
 		/// <inheritdoc/>
+		public bool IsVisible { get; init; } = true;
+
+		/// <inheritdoc/>
 		public bool HasBorder { get; init; } = true;
 
 		/// <inheritdoc/>

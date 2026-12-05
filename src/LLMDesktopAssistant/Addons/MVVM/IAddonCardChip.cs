@@ -11,6 +11,12 @@ namespace LLMDesktopAssistant.Addons.MVVM
 	public interface IAddonCardChip : IAddonCardElement
 	{
 		/// <summary>
+		/// Whether the chip is rendered. A live chip that has nothing to say on the current state of the
+		/// world hides itself instead of being removed from the fixed element list of the card.
+		/// </summary>
+		bool IsVisible { get; }
+
+		/// <summary>
 		/// Whether the chip has a border.
 		/// </summary>
 		bool HasBorder { get; }

@@ -26,5 +26,11 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// Gets the cards of the addons of the group, in the order of the list.
 		/// </summary>
 		public required ImmutableList<AddonCardViewModel> Children { get; init; }
+
+		/// <summary>
+		/// Gets the services provided by the list, or <see langword="null"/> when the host has none. A group
+		/// element that reports on the state of the children needs them as much as a single card does.
+		/// </summary>
+		public IServiceProvider? Services { get; init; }
 	}
 }

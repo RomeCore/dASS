@@ -29,6 +29,9 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		}
 
 		/// <inheritdoc/>
+		public bool IsVisible => true;
+
+		/// <inheritdoc/>
 		public bool HasBorder => true;
 
 		/// <inheritdoc/>
