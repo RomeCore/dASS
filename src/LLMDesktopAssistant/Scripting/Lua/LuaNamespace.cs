@@ -34,6 +34,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static readonly LuaString GlobalKey = new(LuaVariables.GlobalTable);
 		private static readonly LuaString RawSetKey = new("rawset");
 		private static readonly LuaString RawGetKey = new("rawget");
+		private static readonly LuaString PairsKey = new("pairs");
+		private static readonly LuaString NextKey = new("next");
 
 		private readonly Lock _gate = new();
 
@@ -592,7 +594,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private string KeyPath(LuaValue key) => Path.Length == 0 ? KeyText(key) : Path + "." + KeyText(key);
 
 		private static bool IsPreludeKey(LuaValue key) =>
-			GlobalKey.Equals(key) || RawSetKey.Equals(key) || RawGetKey.Equals(key);
+			GlobalKey.Equals(key) || RawSetKey.Equals(key) || RawGetKey.Equals(key) || PairsKey.Equals(key);
 
 		/// <summary>
 		/// Cuts the link to the parent once the tree no longer holds the node.
@@ -634,13 +636,20 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
-		/// Publishes the values the root itself provides: its own face and the two raw accessors that respect the seal.
+		/// Publishes the values the root itself provides: its own face, the two raw accessors that respect the seal, and
+		/// a <c>pairs</c> that does not need the raw global table.
 		/// </summary>
+		/// <remarks>
+		/// The built-in <c>pairs</c> looks <c>next</c> up through the raw global table, which the seal keeps empty, so it
+		/// hands the loop <c>nil</c>; the override takes <c>next</c> from the store and otherwise follows the same rules.
+		/// </remarks>
 		private void InstallPrelude()
 		{
 			Publish(GlobalKey, Table, PlatformOwner);
 			Publish(RawSetKey, new LuaCallbackFunction((ctx, args) => RawSet(ctx, args)), PlatformOwner);
 			Publish(RawGetKey, new LuaCallbackFunction((ctx, args) => RawGet(args)), PlatformOwner);
+			if (Store.Get(NextKey) is LuaFunction next)
+				Publish(PairsKey, new LuaCallbackFunction((ctx, args) => PairsGlobal(ctx, args, next)), PlatformOwner);
 		}
 
 		private void InstallMetatable()
@@ -651,7 +660,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			metatable.Set(LuaMetatableEvent.MetaTable, new LuaString("locked"));
 			metatable.Set(LuaMetatableEvent.Index, new LuaCallbackFunction((ctx, args) => Index(ctx, args)));
 			metatable.Set(LuaMetatableEvent.NewIndex, new LuaCallbackFunction((ctx, args) => NewIndex(ctx, args)));
-			metatable.Set(LuaMetatableEvent.Pairs, new LuaCallbackFunction((ctx, args) => Pairs()));
+			metatable.Set(LuaMetatableEvent.Pairs, new LuaCallbackFunction((ctx, args) => MergedPairs()));
 			metatable.Set(LuaMetatableEvent.Len,
 				new LuaCallbackFunction((ctx, args) => new LuaTuple(new LuaNumber(Store.Count + _children.Count))));
 			Table.Metatable = metatable;
@@ -679,14 +688,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
-		/// Builds the iterator <c>pairs</c> receives: a snapshot of the store entries followed by the child names and
-		/// their tables.
+		/// Builds the iterator the namespace's <c>__pairs</c> hands out: a snapshot of the store entries followed by the
+		/// child names and their tables.
 		/// </summary>
 		/// <remarks>
 		/// A merged view cannot be handed to <c>next</c>, which walks one table, so the pairs are captured at the call
 		/// and the returned closure advances through them; a write during the loop cannot tear the iteration.
 		/// </remarks>
-		private LuaTuple Pairs()
+		private LuaTuple MergedPairs()
 		{
 			var entries = new List<KeyValuePair<LuaValue, LuaValue>>(Store.Count + _children.Count);
 			entries.AddRange(Store.Entries);
@@ -704,6 +713,31 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			});
 
 			return new LuaTuple(iterator, Table, LuaNil.Instance);
+		}
+
+		/// <summary>
+		/// The <c>pairs</c> the scripts see: the library's rules, except that the iterator is the stored <c>next</c>
+		/// instead of one looked up in the emptied global table.
+		/// </summary>
+		private static LuaTuple PairsGlobal(LuaCallingContext ctx, LuaValue[] args, LuaFunction next)
+		{
+			if (args.Length == 0)
+				return new LuaTuple(LuaNil.Instance);
+
+			var target = args[0];
+			var metatable = target.Metatable;
+
+			if (metatable?.Get(LuaMetatableEvent.Pairs) is LuaFunction handler)
+				return handler.Invoke(ctx, [target]);
+
+			if (metatable is null && ctx.State.TypeMetatables.TryGetValue(target.Type, out var typeMetatable) &&
+				typeMetatable.Get(LuaMetatableEvent.Pairs) is LuaFunction typeHandler)
+				return typeHandler.Invoke(ctx, [target]);
+
+			if (target is not LuaTable table)
+				return new LuaTuple(LuaNil.Instance);
+
+			return new LuaTuple(next, table, LuaNil.Instance);
 		}
 
 		/// <summary>

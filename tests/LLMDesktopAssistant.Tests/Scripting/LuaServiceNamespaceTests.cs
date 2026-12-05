@@ -286,5 +286,17 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			Assert.Equal(7.0, Assert.IsType<LuaNumber>(Run(service, "return git.repo.x")).Value);
 		}
+
+		[Fact]
+		public void Pairs_WalksOrdinaryData()
+		{
+			using var service = CreateService();
+
+			// The library's own pairs resolves `next` through the raw global table, which the seal keeps empty, so the
+			// prelude has to replace it; data tables outside any namespace still iterate.
+			Assert.Equal("a=1,b=2", Assert.IsType<LuaString>(Run(service,
+				"local out = {} for k, v in pairs({ a = 1, b = 2 }) do out[#out + 1] = k .. '=' .. v end " +
+				"table.sort(out) return table.concat(out, ',')")).Value);
+		}
 	}
 }
