@@ -1,7 +1,9 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Utils;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Addons.MVVM
@@ -154,23 +156,17 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// </summary>
 		public bool HasChildren => Children.Count > 0;
 
-		private ImmutableList<AddonCardViewModel> _children = [];
+		private readonly RangeObservableCollection<AddonCardViewModel> _children = [];
 
 		/// <summary>
 		/// Gets the child cards of the group card. The children are owned by the list: the group card only
 		/// observes them, so that <see cref="HasChanges"/> covers the visible children.
 		/// </summary>
-		public ImmutableList<AddonCardViewModel> Children
-		{
-			get => _children;
-			init
-			{
-				_children = value;
-
-				foreach (var child in _children)
-					child.PropertyChanged += OnChildPropertyChanged;
-			}
-		}
+		/// <remarks>
+		/// The collection is mutable because the list reorders it when a search ranks the addons: the group card
+		/// itself stays alive, only its children move.
+		/// </remarks>
+		public RangeObservableCollection<AddonCardViewModel> Children => _children;
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="AddonCardViewModel"/> class.
@@ -196,6 +192,8 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			foreach (var change in Changes)
 				if (change is INotifyPropertyChanged notifier)
 					notifier.PropertyChanged += OnChangePropertyChanged;
+
+			_children.CollectionChanged += OnChildrenChanged;
 		}
 
 		/// <inheritdoc/>
@@ -208,6 +206,8 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				foreach (var change in Changes)
 					if (change is INotifyPropertyChanged notifier)
 						notifier.PropertyChanged -= OnChangePropertyChanged;
+				_children.CollectionChanged -= OnChildrenChanged;
+
 				foreach (var child in Children)
 					child.PropertyChanged -= OnChildPropertyChanged;
 				foreach (var element in Elements)
@@ -226,6 +226,24 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		{
 			if (e.PropertyName is nameof(HasChanges) or nameof(IsVisible))
 				RaisePropertyChanged(nameof(HasChanges));
+		}
+
+		private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+		{
+			// A move changes the order only, which none of the aggregates below depend on.
+			if (e.Action is NotifyCollectionChangedAction.Move)
+				return;
+
+			if (e.OldItems is not null)
+				foreach (AddonCardViewModel child in e.OldItems)
+					child.PropertyChanged -= OnChildPropertyChanged;
+
+			if (e.NewItems is not null)
+				foreach (AddonCardViewModel child in e.NewItems)
+					child.PropertyChanged += OnChildPropertyChanged;
+
+			RaisePropertyChanged(nameof(HasChildren));
+			RaisePropertyChanged(nameof(HasChanges));
 		}
 	}
 }

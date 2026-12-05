@@ -176,11 +176,16 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 		private readonly RangeObservableCollection<AddonCardViewModel> _groupCards = [];
 		private readonly Dictionary<AddonCardViewModel, string> _groupIds = [];
+		private readonly Dictionary<AddonCardViewModel, ImmutableList<AddonCardViewModel>> _groupChildrenBase = [];
 		private readonly Dictionary<string, bool> _manualExpansion = [];
 
 		private ImmutableList<(TAddon Addon, AddonCardViewModel Card)> _pairs = [];
 		private bool _updatingGroupState;
 		private bool _wasFiltering;
+
+		private readonly Dictionary<AddonCardViewModel, ImmutableList<TAddon>> _itemAddons = [];
+		private ImmutableList<AddonCardViewModel> _baseOrder = [];
+		private bool _isOrdered;
 
 		/// <summary>
 		/// Gets the services provided by the constructor.
@@ -294,16 +299,20 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		protected override void ApplyFilter()
 		{
 			var query = SearchText?.Trim() ?? string.Empty;
-			HashSet<TAddon>? matching = null;
+			List<TAddon>? found = null;
 			var extra = AdditionalFilter;
 
 			if (query.Length > 0)
 			{
-				matching = _searchService is not null
+				// The search service answers in relevance order, so the result is kept as a list: the order it comes
+				// in is the order the hits are shown in.
+				found = _searchService is not null
 					? [.. _searchService.Search(query, _pairs.Select(pair => pair.Addon), maxResults: 0)
 						.Select(result => result.Addon)]
 					: [.. _pairs.Where(pair => Matches(pair.Addon, query)).Select(pair => pair.Addon)];
 			}
+
+			var matching = found is null ? null : new HashSet<TAddon>(found);
 
 			foreach (var (addon, card) in _pairs)
 				card.IsVisible = (matching is null || matching.Contains(addon)) && (extra?.Invoke(addon) ?? true);
@@ -311,7 +320,84 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			// The extra predicate narrows the list exactly like a query does, so the groups must open the same way.
 			UpdateGroups(filtering: matching is not null || extra is not null);
 
+			ApplyOrder(found);
+
 			HasVisibleItems = Items.Any(card => card.IsVisible);
+		}
+
+		/// <summary>
+		/// Rearranges <see cref="AddonListViewModel.Items"/> so that the search hits lead in relevance order and
+		/// everything else follows in the order of the grouping mode.
+		/// </summary>
+		/// <remarks>
+		/// The order to restore comes from the snapshot taken by <see cref="RebuildItems"/> rather than from the
+		/// current items: once the hits have been pulled to the front, the order of the mode is no longer
+		/// recoverable from the collection itself.
+		/// </remarks>
+		/// <param name="found">The matched addons, best first, or <see langword="null"/> when no query is active.</param>
+		private void ApplyOrder(List<TAddon>? found)
+		{
+			if (found is null || found.Count == 0)
+			{
+				if (!_isOrdered)
+					return;
+
+				_isOrdered = false;
+				Items.Reorder(_baseOrder);
+				ApplyChildOrder(ranks: null);
+				return;
+			}
+
+			var ranks = new Dictionary<TAddon, int>(found.Count);
+
+			for (var i = 0; i < found.Count; i++)
+				ranks.TryAdd(found[i], i);
+
+			_isOrdered = true;
+			Items.Reorder(_baseOrder.OrderBy(card => RankOf(card, ranks)));
+			ApplyChildOrder(ranks);
+		}
+
+		/// <summary>
+		/// Reorders the children of every group card: the hits a group holds lead it, everything else keeps the
+		/// order of the mode.
+		/// </summary>
+		/// <param name="ranks">The rank of every matched addon, or <see langword="null"/> to restore the mode order.</param>
+		private void ApplyChildOrder(Dictionary<TAddon, int>? ranks)
+		{
+			foreach (var groupCard in _groupCards)
+			{
+				if (!_groupChildrenBase.TryGetValue(groupCard, out var baseline))
+					continue;
+
+				ImmutableList<AddonCardViewModel> ordered = ranks is null
+					? baseline
+					: [.. baseline.OrderBy(child => RankOf(child, ranks))];
+
+				if (!ordered.SequenceEqual(groupCard.Children))
+					groupCard.Children.Reorder(ordered);
+			}
+		}
+
+		/// <summary>
+		/// Gets the best rank among the addons an item stands for: the addon itself for a single card, the best
+		/// matching child for a group card.
+		/// </summary>
+		/// <param name="card">The top-level item to rank.</param>
+		/// <param name="ranks">The rank of every matched addon.</param>
+		/// <returns>The zero-based rank of the best hit, or <see cref="int.MaxValue"/> when nothing matched.</returns>
+		private int RankOf(AddonCardViewModel card, Dictionary<TAddon, int> ranks)
+		{
+			if (!_itemAddons.TryGetValue(card, out var addons))
+				return int.MaxValue;
+
+			var best = int.MaxValue;
+
+			foreach (var addon in addons)
+				if (ranks.TryGetValue(addon, out var rank) && rank < best)
+					best = rank;
+
+			return best;
 		}
 
 		/// <inheritdoc/>
@@ -328,10 +414,17 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		private void RebuildItems()
 		{
 			DisposeGroupCards();
+			_itemAddons.Clear();
+
+			// A single card ranks by its own addon; a group card is replaced below by the addons it holds.
+			foreach (var (addon, card) in _pairs)
+				_itemAddons[card] = [addon];
 
 			if (SelectedGroupingMode is not GroupingMode<TAddon> mode)
 			{
-				Items.Reset(_pairs.Select(pair => pair.Card));
+				_baseOrder = [.. _pairs.Select(pair => pair.Card)];
+				_isOrdered = false;
+				Items.Reset(_baseOrder);
 				return;
 			}
 
@@ -382,11 +475,15 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 				_groupCards.Add(groupCard);
 				_groupIds.Add(groupCard, builder.Key.Id);
+				_itemAddons[groupCard] = [.. builder.Addons];
+				_groupChildrenBase[groupCard] = [.. builder.Children];
 				groupCard.PropertyChanged += GroupCard_PropertyChanged;
 				groupCard.IsChildrenExpanded = _manualExpansion.GetValueOrDefault(builder.Key.Id);
 				cards.Add(groupCard);
 			}
 
+			_baseOrder = [.. cards];
+			_isOrdered = false;
 			Items.Reset(cards);
 		}
 
@@ -451,6 +548,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 			_groupCards.Clear();
 			_groupIds.Clear();
+			_groupChildrenBase.Clear();
 		}
 
 		/// <inheritdoc/>

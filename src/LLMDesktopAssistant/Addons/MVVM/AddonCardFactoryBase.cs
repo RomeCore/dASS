@@ -98,14 +98,18 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			AddGroupHeaderChanges(context, elements);
 			AddGroupChips(context, elements);
 
-			return new AddonCardViewModel(elements)
+			var card = new AddonCardViewModel(elements)
 			{
 				Icon = context.Key.Icon ?? TypeIcon,
 				Name = context.Key.Title,
 				NamePrefixBrush = context.Key.Brush,
-				Children = context.Children,
 				ResetCommand = new RelayCommand(() => ResetVisibleChildren(context.Children))
 			};
+
+			// The children are copied into the mutable collection of the card, which the list reorders later.
+			card.Children.Reset(context.Children);
+
+			return card;
 		}
 
 		/// <summary>
