@@ -316,7 +316,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static IWorkingDirectoryAccessService FileAccess(LuaCallingContext ctx)
 			=> ctx.GetAmbient().Services.GetRequiredService<IWorkingDirectoryAccessService>();
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["load"] = new LuaCallbackFunction(Load);
 			ns["load_base64"] = new LuaCallbackFunction(LoadBase64);

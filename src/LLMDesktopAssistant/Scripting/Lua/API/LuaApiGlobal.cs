@@ -1,4 +1,4 @@
-﻿using AsyncLua;
+using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
 
@@ -39,7 +39,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_fileAccess = fileAccess;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["dofile"] = new LuaCallbackFunction(DoFile);
 			ns["dofile_async"] = new LuaCallbackFunction(DoFileAsync);

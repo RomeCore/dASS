@@ -25,7 +25,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// <param name="globals">The global Lua table to populate.</param>
 		/// <param name="ns">The namespace Lua table to populate. This is located at <see cref="Namespace"/> in the global table.</param>
 		/// <param name="luaService">The Lua service instance that have called this method.</param>
-		/// <returns>An optional action that will be executed upon cleanup.</returns>
-		public abstract Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService);
+		/// <returns>The handlers that undo this part, or <see langword="null"/> when it registers nothing to undo.</returns>
+		public abstract LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService);
 	}
 }

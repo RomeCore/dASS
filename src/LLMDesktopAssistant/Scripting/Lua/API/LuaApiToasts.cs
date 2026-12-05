@@ -52,7 +52,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_toastService = toastService;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["info"] = new LuaCallbackFunction(Info);
 			ns["warning"] = new LuaCallbackFunction(Warning);

@@ -82,7 +82,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  sub:cancel()
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			// The state is rebuilt on every refresh: the registrations of the old one are dead.
 			feed.Reset();

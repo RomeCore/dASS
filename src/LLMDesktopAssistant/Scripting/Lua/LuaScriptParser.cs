@@ -1,4 +1,5 @@
-﻿using AsyncLua.Values;
+﻿using System.Collections.Immutable;
+using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Parsers;
 using LLMDesktopAssistant.Addons.Parsers.Frontmatter;
@@ -32,61 +33,15 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			addon.IsNative = false;
 			addon.Namespace = frontmatter.Get<string?>("namespace");
 			addon.Manuals = frontmatter.Get<string?>("manuals");
+			addon.Dependencies = frontmatter.Get("dependencies", ImmutableList<string>.Empty);
+			addon.OptionalDependencies = frontmatter.Get("optional-dependencies", ImmutableList<string>.Empty);
 
 			addon.Loader = (globals, ns, lua) =>
 			{
-				// Load body dynamically
-				var originalCode = addon.Body;
-
-				var lines = originalCode.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
-				int cleanupMarkerIndex = -1;
-				for (var i = 0; i < lines.Length; i++)
-					if (lines[i].TrimStart().StartsWith("--$"))
-					{
-						cleanupMarkerIndex = i;
-						break;
-					}
-
-				string code;
-				if (cleanupMarkerIndex != -1 && cleanupMarkerIndex != lines.Length - 1)
-				{
-					var initCode = string.Join("\n", lines.AsSpan(0, cleanupMarkerIndex));
-					var cleanupCode = string.Join("\n", lines.AsSpan(cleanupMarkerIndex + 1));
-
-					code = $"""
-						{initCode}
-						return function()
-						{cleanupCode}
-						end
-						""";
-				}
-				else
-				{
-					code = originalCode;
-				}
-
 				globals["_NS"] = (LuaValue?)ns ?? LuaNil.Instance;
 				try
 				{
-					var ret = lua.Execute(code);
-
-					if (ret.Count > 0 && ret[0] is LuaFunction cleanupFunc)
-					{
-						return () =>
-						{
-							globals["_NS"] = (LuaValue?)ns ?? LuaNil.Instance;
-							try
-							{
-								cleanupFunc.Invoke(lua.GetState().CreateContext(globals));
-							}
-							finally
-							{
-								globals.Remove("_NS");
-							}
-						};
-					}
-
-					return null;
+					return BuildCleanup(lua.Execute(addon.Body), globals, ns, lua);
 				}
 				finally
 				{
@@ -94,5 +49,69 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				}
 			};
 		}
+
+		/// <summary>
+		/// Turns the value the body returned into the handlers the platform calls on update and on disable.
+		/// </summary>
+		/// <remarks>
+		/// A body returns nothing, one function that serves both roles, or <c>before_update, before_disable</c>.
+		/// Anything else fails the load instead of being guessed at, since a silently ignored handler leaks every
+		/// resource the script registered.
+		/// </remarks>
+		internal static LuaScriptCleanup? BuildCleanup(LuaTuple result, LuaTable globals, LuaTable? ns, LuaService lua)
+		{
+			if (result.Count > 2)
+				throw new InvalidOperationException(
+					$"A Lua script may return at most two cleanup handlers (before_update, before_disable), got {result.Count} values.");
+
+			LuaFunction? beforeUpdate = null;
+			LuaFunction? beforeDisable = null;
+
+			for (var index = 0; index < result.Count; index++)
+			{
+				var value = result[index];
+				if (value is LuaNil)
+					continue;
+				if (value is not LuaFunction function)
+					throw new InvalidOperationException(
+						$"Cleanup handler #{index + 1} must be a function, got '{value.TypeName}'.");
+
+				if (index == 0)
+					beforeUpdate = function;
+				else
+					beforeDisable = function;
+			}
+
+			if (beforeUpdate is null && beforeDisable is null)
+				return null;
+
+			// One returned handler serves both roles. Two are taken literally, so `return nil, fn` means "nothing on
+			// update, fn on disable" instead of quietly promoting fn to the update slot as well.
+			if (result.Count == 1)
+				beforeDisable = beforeUpdate;
+
+			// An empty slot stays empty: wrapping a missing handler would produce a delegate that fails when the
+			// platform calls it, and would make the slot look filled in the logs.
+			return new LuaScriptCleanup(
+				beforeUpdate is null ? null : WrapHandler(beforeUpdate, globals, ns, lua),
+				beforeDisable is null ? null : WrapHandler(beforeDisable, globals, ns, lua));
+		}
+
+		/// <summary>
+		/// Binds a handler to the namespace it was published for, so the handler sees the same <c>_NS</c> the body did.
+		/// </summary>
+		private static Action<bool> WrapHandler(LuaFunction handler, LuaTable globals, LuaTable? ns, LuaService lua) =>
+			isDisable =>
+			{
+				globals["_NS"] = (LuaValue?)ns ?? LuaNil.Instance;
+				try
+				{
+					handler.Invoke(lua.GetState().CreateContext(globals), new LuaValue[] { LuaBoolean.FromBoolean(isDisable) });
+				}
+				finally
+				{
+					globals.Remove("_NS");
+				}
+			};
 	}
 }

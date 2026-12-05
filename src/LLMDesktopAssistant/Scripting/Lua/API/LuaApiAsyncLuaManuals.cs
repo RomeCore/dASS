@@ -412,7 +412,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		end
 		""".Replace("$ASYNCLUA_VER", typeof(LuaState).Assembly.GetName().Version?.ToString() ?? "");
 
-	public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+	public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 	{
 		// This class only provides manuals, no runtime API.
 		return null;

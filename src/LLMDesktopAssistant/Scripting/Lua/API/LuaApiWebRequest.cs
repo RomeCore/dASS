@@ -233,7 +233,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_pureInfiniteTimeoutClient = CreateClient(addHeaders: false, timeoutSeconds: null);
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["request"] = new LuaCallbackFunction(RequestAsync);
 			ns["status"] = new LuaCallbackFunction(StatusAsync);

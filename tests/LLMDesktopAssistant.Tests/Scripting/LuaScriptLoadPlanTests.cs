@@ -1,0 +1,142 @@
+using System.Collections.Immutable;
+using LLMDesktopAssistant.Scripting.Lua;
+
+namespace LLMDesktopAssistant.Tests.Scripting
+{
+	/// <summary>
+	/// The load plan: hard dependencies first, cycles collapsed and ordered by <c>(Order, Name, Key)</c>, missing
+	/// dependencies blocking the script and its dependents, and optional dependencies only ever pulling a script
+	/// earlier.
+	/// </summary>
+	public class LuaScriptLoadPlanTests
+	{
+		private static LuaScriptInfo Script(string name, string? ns = null, int order = 0,
+			string[]? dependencies = null, string[]? optionalDependencies = null) =>
+			new()
+			{
+				Name = name,
+				Namespace = ns,
+				Order = order,
+				Enabled = true,
+				IsNative = false,
+				Dependencies = [.. dependencies ?? []],
+				OptionalDependencies = [.. optionalDependencies ?? []]
+			};
+
+		[Fact]
+		public void Dependency_IsLoadedBeforeItsDependent()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("uses", ns: "uses", dependencies: ["base"]),
+				Script("base", ns: "base")
+			]);
+
+			Assert.Equal(["base", "uses"], plan.Order);
+			Assert.Empty(plan.Blocked);
+		}
+
+		[Fact]
+		public void NamespaceDependency_PullsEveryScriptPublishingIntoIt()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", dependencies: ["ns$lib"]),
+				Script("first", ns: "lib"),
+				Script("second", ns: "lib")
+			]);
+
+			var order = plan.Order.ToList();
+			Assert.True(order.IndexOf("first") < order.IndexOf("app"));
+			Assert.True(order.IndexOf("second") < order.IndexOf("app"));
+			Assert.Empty(plan.Blocked);
+		}
+
+		[Fact]
+		public void Cycle_IsGroupedAndReportedInOrderThenName()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("a", order: 2, dependencies: ["b"]),
+				Script("b", order: 1, dependencies: ["a"])
+			]);
+
+			Assert.Single(plan.Cycles);
+			Assert.Equal(["b", "a"], plan.Cycles[0]);
+			Assert.Equal(["b", "a"], plan.Order);
+			Assert.Empty(plan.Blocked);
+		}
+
+		[Fact]
+		public void MissingDependency_BlocksTheScriptAndItsDependents()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", dependencies: ["library"]),
+				Script("library", dependencies: ["nope"])
+			]);
+
+			Assert.Contains("library", plan.Blocked);
+			Assert.Contains("app", plan.Blocked);
+			Assert.Equal("nope", plan.MissingDependencies["library"]);
+			Assert.Equal("library", plan.MissingDependencies["app"]);
+		}
+
+		[Fact]
+		public void OptionalDependency_IsLoadedFirst()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("a", optionalDependencies: ["z"]),
+				Script("z")
+			]);
+
+			Assert.Equal(["z", "a"], plan.Order);
+		}
+
+		[Fact]
+		public void OptionalDependency_NeverBlocksAndNeverCycles()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("a", optionalDependencies: ["missing", "b"]),
+				Script("b", optionalDependencies: ["a"])
+			]);
+
+			Assert.Empty(plan.Blocked);
+			Assert.Equal(2, plan.Order.Count);
+			Assert.Empty(plan.Cycles);
+		}
+
+		[Fact]
+		public void ScriptsWithoutDependencies_KeepTheSetOrder()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("one"),
+				Script("two"),
+				Script("three")
+			]);
+
+			Assert.Equal(["one", "two", "three"], plan.Order);
+		}
+
+		[Fact]
+		public void NamespaceDependency_DoesNotCoverChildNamespaces()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("base", ns: "git"),
+				Script("deep", ns: "git.repo"),
+				Script("app", dependencies: ["ns$git"])
+			]);
+
+			// `ns$git` is exact: it covers the git namespace, not git.repo.
+			Assert.Equal(["base"], plan.Dependencies["app"]);
+			Assert.Empty(plan.Dependencies["deep"]);
+			Assert.Empty(plan.Blocked);
+		}
+
+		[Fact]
+		public void DependencyOnItsOwnNamespace_IsDroppedSilently()
+		{
+			var plan = LuaScriptLoadPlan.Build([Script("gitlib", ns: "git", dependencies: ["ns$git"])]);
+
+			Assert.Empty(plan.Dependencies["gitlib"]);
+			Assert.Empty(plan.Blocked);
+			Assert.Empty(plan.Cycles);
+		}
+	}
+}

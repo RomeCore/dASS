@@ -128,7 +128,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_searchManager = searchManager;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["search"] = new LuaCallbackFunction(SearchAsync);
 			return null;

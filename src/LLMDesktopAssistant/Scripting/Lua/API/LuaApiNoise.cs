@@ -145,7 +145,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// <summary>
 		/// Registers the factories and the enumerations of the noise API.
 		/// </summary>
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["simplex"] = new LuaCallbackFunction(Simplex);
 			ns["voronoi"] = new LuaCallbackFunction(Voronoi);

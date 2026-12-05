@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			WriteIndented = true
 		};
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["decode"] = new LuaCallbackFunction(Decode);
 			ns["decode_tolerant"] = new LuaCallbackFunction(DecodeTolerant);

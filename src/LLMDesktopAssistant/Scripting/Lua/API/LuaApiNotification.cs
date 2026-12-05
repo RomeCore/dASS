@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  end
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["push"] = new LuaCallbackFunction(Push);
 			return null;

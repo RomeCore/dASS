@@ -70,7 +70,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  os.sleep(0.5) -- pause 500ms
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["platform"] = new LuaCallbackFunction(Platform);
 			ns["arch"] = new LuaCallbackFunction(Arch);

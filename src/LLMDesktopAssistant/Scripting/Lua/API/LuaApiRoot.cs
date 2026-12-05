@@ -24,10 +24,6 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  Returns the application version string.
 			  Returns: string - e.g. "1.0.0"
 
-			--- dass.help()
-			  Prints the manuals for all available Lua API namespaces.
-			  Returns: nil (output goes to Lua console via print)
-
 			--- dass.working_dir()
 			  Returns the current chat's working directory (absolute path).
 			  Returns: string - e.g. "{Directories.DefaultWorkingDirectory}"
@@ -35,7 +31,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			EXAMPLES:
 
 			  print(dass.version())        -- "1.0.0"
-			  dass.help()                  -- prints all available APIs
+			  print(manuals(dass))         -- manuals are read per namespace, not in one dump
 			""";
 
 		private readonly IWorkingDirectoryAccessService _fileAccess;
@@ -46,38 +42,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_fileAccess = fileAccess;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["version"] = new LuaCallbackFunction((ctx, args) =>
 				new LuaTuple(new LuaString(_version)));
-
-			ns["help"] = new LuaCallbackFunction((ctx, args) =>
-			{
-				var printFunc = globals.Get("print");
-
-				foreach (var nsName in luaService.Namespaces)
-				{
-					var displayName = nsName ?? "_G (global)";
-					var nsTable = nsName != null ? luaService.TryResolveNamespace(nsName) : globals;
-					if (nsTable == null) continue;
-
-					var manualsValue = nsTable.Get(LuaVariables.NamespaceManuals);
-					if (manualsValue is not LuaTable manualsTable) continue;
-
-					if (printFunc is LuaFunction printFn)
-					{
-						printFn.Invoke(ctx, new LuaString($"\n=== {displayName} ==="));
-
-						foreach (var m in manualsTable.Values)
-						{
-							if (m is LuaString)
-								printFn.Invoke(ctx, m);
-						}
-					}
-				}
-
-				return new LuaTuple(LuaNil.Instance);
-			});
 
 			ns["working_dir"] = new LuaCallbackFunction((ctx, args) =>
 				new LuaTuple(new LuaString(_fileAccess.GetWorkingDirectory())));

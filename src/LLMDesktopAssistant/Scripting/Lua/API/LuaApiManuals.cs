@@ -52,7 +52,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_services = services;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			globals["namespaces"] = new LuaCallbackFunction(Namespaces);
 			globals["manuals"] = new LuaCallbackFunction(PrintManuals);
@@ -95,28 +95,21 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			for (int i = 0; i < args.Length; i++)
 			{
 				var nsArg = args[i];
-				LuaTable? nsTable;
+				LuaNamespace? ns;
 
 				if (nsArg is LuaString str)
-				{
-					nsTable = lua.TryResolveNamespace(str.Value);
-					if (nsTable == null)
-						return new LuaTuple(new LuaString($"Error: namespace '{str.Value}' not found."));
-				}
+					ns = lua.TryGetNamespace(str.Value);
 				else if (nsArg is LuaTable table)
-				{
-					nsTable = table;
-				}
+					ns = lua.GetNamespaceByTable(table);
 				else
-				{
 					return new LuaTuple(new LuaString($"Error: invalid namespace argument at index {i + 1}."));
-				}
 
-				// Look for a "_manuals" subtable inside the resolved namespace
-				var manuals = nsTable.Get(LuaVariables.NamespaceManuals);
-				var nsPath = nsTable.Get(LuaVariables.NamespaceFullPath).ToString();
+				if (ns is null)
+					return new LuaTuple(new LuaString($"Error: namespace '{nsArg}' not found."));
 
-				if (manuals is not LuaTable manTable || manTable.Length == 0)
+				var nsPath = ns.Name.Length == 0 ? LuaVariables.GlobalTable : ns.Name;
+
+				if (ns.Manuals.Count == 0)
 				{
 					result.AppendLine($"No manuals found for namespace '{nsPath}'.");
 				}
@@ -125,11 +118,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					result.AppendLine($"--- Manuals for namespace '{nsPath}' ---");
 					result.AppendLine();
 
-					foreach (var entry in manTable.Values)
-					{
-						if (entry is LuaString manStr)
-							result.AppendLine(manStr.Value.TrimEnd()).AppendLine();
-					}
+					foreach (var manual in ns.Manuals)
+						result.AppendLine(manual.Text.TrimEnd()).AppendLine();
 				}
 			}
 

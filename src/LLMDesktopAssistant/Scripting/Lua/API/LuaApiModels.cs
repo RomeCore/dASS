@@ -94,7 +94,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_modelManager = modelManager;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["list"] = new LuaCallbackFunction(ListModels);
 			ns["modifiers"] = new LuaCallbackFunction(ListModifiers);

@@ -116,7 +116,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  print(regex.escape("(hello)")) -- "\\(hello\\)"
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["test"] = new LuaCallbackFunction(Test);
 			ns["match"] = new LuaCallbackFunction(Match);

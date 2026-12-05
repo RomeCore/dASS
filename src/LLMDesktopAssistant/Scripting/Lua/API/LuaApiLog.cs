@@ -54,7 +54,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_logger = logger;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["verbose"] = new LuaCallbackFunction(LogVerbose);
 			ns["debug"] = new LuaCallbackFunction(LogDebug);

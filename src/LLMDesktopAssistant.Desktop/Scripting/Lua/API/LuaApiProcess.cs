@@ -242,7 +242,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 
 		private const int DefaultTimeoutSeconds = 30;
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["exec"] = new LuaCallbackFunction(Exec);
 			ns["run_terminal"] = new LuaCallbackFunction(RunTerminal);

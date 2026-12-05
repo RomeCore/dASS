@@ -509,7 +509,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		private const string Call = "dass.agent.execute_task(properties)";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["execute_task"] = new LuaCallbackFunction(Execute);
 			return null;

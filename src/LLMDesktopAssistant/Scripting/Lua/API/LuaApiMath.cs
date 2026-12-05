@@ -150,7 +150,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  print(math.constants.sqrt2) → 1.41421...
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			// Core
 			ns["parse"] = new LuaCallbackFunction(Parse);

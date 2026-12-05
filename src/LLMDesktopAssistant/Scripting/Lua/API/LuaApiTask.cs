@@ -1,4 +1,4 @@
-﻿using AsyncLua;
+using AsyncLua;
 using AsyncLua.Values;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -157,7 +157,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					cancellation.Dispose();
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["create_cancellation"] = new LuaCallbackFunction(CreateCancellation);
 			ns["without_cancellation"] = new LuaCallbackFunction(WithoutCancellation);

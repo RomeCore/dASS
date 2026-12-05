@@ -88,7 +88,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			Array.Sort(_allIconNames, StringComparer.OrdinalIgnoreCase);
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["exists"] = new LuaCallbackFunction(Exists);
 			ns["get"] = new LuaCallbackFunction(Get);

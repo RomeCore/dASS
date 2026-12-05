@@ -171,7 +171,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    Clearing it removes all string methods until __index is restored.
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			globals["gettypemetatable"] = new LuaCallbackFunction(GetTypeMetatable);
 			globals["settypemetatable"] = new LuaCallbackFunction(SetTypeMetatable);

@@ -80,7 +80,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  - Agentic tasks are not listed either: the handle `execute_task` returns is the only door to one.
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["list_chat"] = new LuaCallbackFunction(ListChat);
 			ns["get_chat"] = new LuaCallbackFunction(GetChat);

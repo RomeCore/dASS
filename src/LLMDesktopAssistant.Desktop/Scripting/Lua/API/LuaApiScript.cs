@@ -98,14 +98,14 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			""".Replace("$SCRIPT_ENGINES$", string.Join(", ", registry.LanguageNames.Select(name => $"{namespaceName}.{name}")));
 
 		/// <inheritdoc/>
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			foreach (var name in registry.LanguageNames)
 			{
 				if (registry.ResolveLanguage(name) is not { } language)
 					continue;
 
-				var table = luaService.ResolveNamespace($"{namespaceName}.{name}");
+				var table = luaService.ResolveNamespaceTable($"{namespaceName}.{name}");
 				table["exec"] = new LuaCallbackFunction(
 					(ctx, args) => ExecAsync(language.Engine, name, ctx, args));
 				table["run_terminal"] = new LuaCallbackFunction(
@@ -116,20 +116,11 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 				table["version"] = new LuaCallbackFunction(
 					(ctx, _) => VersionAsync(language.Engine, ctx), isAsync: false);
 
-				// The manual lives on `script`; the subtable points at the same text so manuals(script.python) works.
-				table.Set(LuaVariables.NamespaceManuals, ManualsTable());
+				// The manual lives on `script`; the subtable carries the same text so manuals(script.python) works.
+				luaService.AddNamespaceManual(luaService.TryGetNamespace($"{namespaceName}.{name}")!, name, Manuals);
 			}
 
 			return null;
-		}
-
-		private LuaTable ManualsTable()
-		{
-			var manuals = new LuaTable();
-			if (Manuals is not null)
-				manuals.Append(new LuaString(Manuals));
-
-			return manuals;
 		}
 
 		private async Task<LuaTuple> ExecAsync(IExternalProcessScriptEngine engine, string language,

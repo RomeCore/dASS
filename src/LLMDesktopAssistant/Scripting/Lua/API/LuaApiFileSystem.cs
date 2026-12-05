@@ -343,7 +343,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_fileAccess = fileAccess;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["read"] = new LuaCallbackFunction(Read);
 			ns["read_lines"] = new LuaCallbackFunction(ReadLines);

@@ -58,7 +58,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  local ok, err = pcall(glob.test, "a**b", "ab")   -- false, "'**' is not supported"
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["test"] = new LuaCallbackFunction(Test);
 			ns["test_path"] = new LuaCallbackFunction(TestPath);

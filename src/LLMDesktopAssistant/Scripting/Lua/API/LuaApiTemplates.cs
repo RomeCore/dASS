@@ -126,7 +126,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_promptTemplatePlugins = promptTemplatePlugins;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["render"] = new LuaCallbackFunction(Render);
 			ns["list"] = new LuaCallbackFunction(List);

@@ -119,7 +119,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  end
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["create_control"] = new LuaCallbackFunction(CreateControl);
 			ns["validate_axaml"] = new LuaCallbackFunction(ValidateAxaml);

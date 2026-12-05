@@ -139,7 +139,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  end)
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["every"] = new LuaCallbackFunction((ctx, args) => Every(ctx, args, luaService));
 			ns["cron"] = new LuaCallbackFunction((ctx, args) => Cron(ctx, args, luaService));
@@ -151,7 +151,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			scheduler.Lua = luaService;
 
-			return scheduler.Reset;
+			return new Action(scheduler.Reset);
 		}
 
 		/// <summary>

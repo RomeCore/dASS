@@ -127,7 +127,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  print(datetime.timestamp(now)) -- 1764012345.678
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["now"] = new LuaCallbackFunction(Now);
 			ns["now_local"] = new LuaCallbackFunction(NowLocal);

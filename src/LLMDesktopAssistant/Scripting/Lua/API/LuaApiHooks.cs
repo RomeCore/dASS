@@ -163,7 +163,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  print(result and result.count)   -- 1
 			""";
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["call"] = new LuaCallbackFunction(Call);
 			ns["register"] = new LuaCallbackFunction(Register);

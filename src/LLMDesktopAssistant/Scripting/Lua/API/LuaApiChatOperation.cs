@@ -188,7 +188,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_users = users;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["send"] = new LuaCallbackFunction(SendAsync);
 			ns["queue"] = new LuaCallbackFunction(QueueAsync);

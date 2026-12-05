@@ -119,7 +119,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_contextFactory = new ScriptToolContextFactory(_chat);
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["call"] = new LuaCallbackFunction(Call);
 			ns["list"] = new LuaCallbackFunction(ListTools);

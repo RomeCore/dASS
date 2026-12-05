@@ -1,0 +1,199 @@
+using AsyncLua.Values;
+using LLMDesktopAssistant.Addons;
+using Microsoft.Extensions.DependencyInjection;
+using LLMDesktopAssistant.Agents;
+using LLMDesktopAssistant.Scripting.Lua;
+
+namespace LLMDesktopAssistant.Tests.Scripting
+{
+	/// <summary>
+	/// The namespace seal: values live in the store behind the metatable, a script may only publish into its own
+	/// namespace, and a published value cannot be replaced afterwards by anybody.
+	/// </summary>
+	public class LuaServiceNamespaceTests
+	{
+		private sealed class FakeCollector(AddonSet<LuaScriptInfo> set) : IAddonSetCollector<LuaScriptInfo>
+		{
+			public AddonSet<LuaScriptInfo> GetAvailableAddons() => set;
+
+			public AddonSet<LuaScriptInfo> GetAddonsForChat() => set;
+
+			public AddonSet<LuaScriptInfo> GetAddonsForAgent(ChatAgentDescriptor agent) => set;
+		}
+
+		private static LuaScriptInfo Script(string name, string? ns, string body)
+		{
+			return new LuaScriptInfo
+			{
+				Name = name,
+				Namespace = ns,
+				Enabled = true,
+				IsNative = false,
+				Loader = (globals, table, lua) =>
+				{
+					globals["_NS"] = (LuaValue?)table ?? LuaNil.Instance;
+					try
+					{
+						lua.Execute(body);
+						return null;
+					}
+					finally
+					{
+						globals.Remove("_NS");
+					}
+				}
+			};
+		}
+
+		private static LuaService CreateService(params LuaScriptInfo[] scripts)
+		{
+			var set = new AddonSet<LuaScriptInfo>(scripts);
+			return new LuaService(new FakeCollector(set), new ServiceCollection().BuildServiceProvider());
+		}
+
+		private static LuaValue Run(LuaService service, string code) => service.GetState().Execute(code)[0];
+
+		[Fact]
+		public void PublishedValue_IsReadableAsANamespaceField()
+		{
+			using var service = CreateService(
+				Script("lib", "lib", "_NS.hello = function() return 'hi' end"));
+
+			Assert.Equal("hi", Assert.IsType<LuaString>(Run(service, "return lib.hello()")).Value);
+		}
+
+		[Fact]
+		public void NamespaceTable_StaysEmpty_BecauseValuesLiveInTheStore()
+		{
+			using var service = CreateService(
+				Script("lib", "lib", "_NS.hello = function() return 'hi' end"));
+
+			// next() walks the table itself, and the table carries no values - only the metatable does.
+			Assert.Same(LuaNil.Instance, Run(service, "return next(lib)"));
+		}
+
+		[Fact]
+		public void PublishedValue_CannotBeReplacedAtRuntime()
+		{
+			using var service = CreateService(
+				Script("lib", "lib", "_NS.hello = function() return 'hi' end"));
+
+			Assert.ThrowsAny<Exception>(() => Run(service, "lib.hello = 1"));
+			Assert.Equal("hi", Assert.IsType<LuaString>(Run(service, "return lib.hello()")).Value);
+		}
+
+		[Fact]
+		public void NewKey_CanBeAddedAtRuntime()
+		{
+			using var service = CreateService(
+				Script("lib", "lib", "_NS.hello = function() return 'hi' end"));
+
+			Assert.Equal(5.0, Assert.IsType<LuaNumber>(Run(service, "lib.extra = 5 return lib.extra")).Value);
+		}
+
+		[Fact]
+		public void Script_CannotWriteIntoAnotherNamespace()
+		{
+			using var service = CreateService(
+				Script("lib", "lib", "_NS.hello = function() return 'hi' end"),
+				Script("thief", "thief", "lib.stolen = 1"));
+
+			Assert.Same(LuaNil.Instance, Run(service, "return lib.stolen"));
+		}
+
+		[Fact]
+		public void PairsAndLength_CountThePublishedValues()
+		{
+			using var service = CreateService(
+				Script("lib", "lib", "_NS.a = 1 _NS.b = 2 _NS.c = 3"));
+
+			Assert.Equal(3.0, Assert.IsType<LuaNumber>(Run(
+				service, "local keys = {} for k in pairs(lib) do keys[#keys + 1] = k end return #keys")).Value);
+			Assert.Equal(3.0, Assert.IsType<LuaNumber>(Run(service, "return #lib")).Value);
+		}
+
+		[Fact]
+		public void NestedNamespace_IsReachableThroughItsParent()
+		{
+			using var service = CreateService(
+				Script("deep", "a.b", "_NS.x = 7"));
+
+			Assert.Equal(7.0, Assert.IsType<LuaNumber>(Run(service, "return a.b.x")).Value);
+		}
+
+		[Fact]
+		public void TwoScripts_SharingOneNamespace_CannotDefineTheSameKey()
+		{
+			using var service = CreateService(
+				Script("first", "shared", "_NS.value = 1"),
+				Script("second", "shared", "_NS.value = 2"));
+
+			// The first publisher keeps the key; the second one fails to load and leaves nothing behind.
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return shared.value")).Value);
+		}
+
+		[Fact]
+		public void WritingAGlobalDuringLoad_IsRefused()
+		{
+			using var service = CreateService(Script("thief", "thief", "_G.stolen = 1"));
+
+			Assert.Same(LuaNil.Instance, Run(service, "return stolen"));
+			// The namespace existed only for the failed load and is pruned with it.
+			Assert.Same(LuaNil.Instance, Run(service, "return thief"));
+		}
+
+		[Fact]
+		public void RewritingItsOwnKeyDuringLoad_KeepsTheLastValue()
+		{
+			using var service = CreateService(Script("lib", "lib", "_NS.x = 1 _NS.x = 2"));
+
+			Assert.Equal(2.0, Assert.IsType<LuaNumber>(Run(service, "return lib.x")).Value);
+		}
+
+		[Fact]
+		public void ReadingItsOwnKeyDuringLoad_SeesThePublishedValue()
+		{
+			using var service = CreateService(Script("lib", "lib", "_NS.a = 1 _NS.b = _NS.a + 1"));
+
+			Assert.Equal(2.0, Assert.IsType<LuaNumber>(Run(service, "return lib.b")).Value);
+		}
+
+		[Fact]
+		public void BodyThatThrows_LeavesNothingPublished()
+		{
+			using var service = CreateService(Script("broken", "broken", "_NS.a = 1 error('boom')"));
+
+			Assert.Same(LuaNil.Instance, Run(service, "return broken"));
+		}
+
+		[Fact]
+		public void RawAccess_IsRegisteredByTheRuntime_AndRespectsTheSeal()
+		{
+			using var service = CreateService(Script("lib", "lib", "_NS.hello = 1"));
+
+			// The library rawget would see nothing, because the values live in the store rather than in the table.
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return rawget(lib, 'hello')")).Value);
+
+			// The library rawset would silently replace a published key; the replacement refuses.
+			Assert.ThrowsAny<Exception>(() => Run(service, "rawset(lib, 'hello', 2)"));
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return lib.hello")).Value);
+
+			// A new key is still allowed at runtime, and it lands in the store like any other write.
+			Assert.Equal(2.0, Assert.IsType<LuaNumber>(Run(service, "rawset(lib, 'extra', 2); return lib.extra")).Value);
+		}
+
+		[Fact]
+		public void RuntimeGlobalWrite_IsAllowedAndStaysUnsealed()
+		{
+			using var service = CreateService();
+			var state = service.GetState();
+
+			state.Execute("global probe = 1");
+			Assert.Equal(1.0, Assert.IsType<LuaNumber>(state.Execute("return probe")[0]).Value);
+
+			// A runtime write is not sealed, so it can be replaced - unlike a published key.
+			state.Execute("global probe = 2");
+			Assert.Equal(2.0, Assert.IsType<LuaNumber>(state.Execute("return probe")[0]).Value);
+		}
+	}
+}

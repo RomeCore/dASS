@@ -246,7 +246,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_closingHandler = closingHandler;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["get_messages"] = new LuaCallbackFunction(GetMessages);
 			ns["get_title"] = new LuaCallbackFunction(GetTitle);

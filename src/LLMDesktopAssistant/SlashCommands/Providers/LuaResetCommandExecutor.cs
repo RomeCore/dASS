@@ -23,7 +23,7 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 		/// <inheritdoc/>
 		public Task<SlashCommandExecutionResult> ExecuteAsync(SlashCommandExecutionContext ctx, CancellationToken ct)
 		{
-			ctx.Services.GetRequiredService<LuaService>().RefreshAllScripts();
+			ctx.Services.GetRequiredService<LuaService>().Scripts.RefreshAllScripts();
 
 			ctx.Message.IsDisabledForAgents = true;
 			ctx.Message.AdditionalData.Add(new AdditionalMessagePart

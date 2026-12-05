@@ -36,7 +36,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			_dispatcher = dispatcher;
 		}
 
-		public override Action? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
+		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			var context = new LuaTable();
 			context["get_message"] = new LuaCallbackFunction(GetMessage);
