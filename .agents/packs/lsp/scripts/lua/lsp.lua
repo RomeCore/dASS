@@ -2,6 +2,7 @@
 name: lsp
 title: LSP client
 description: Keeps a language server alive for the chat and answers symbol queries over JSON-RPC. Publishes `lsp`.
+dependencies: ns$rpc
 namespace: lsp
 manuals: |
   --- lsp - a language server kept alive for the chat

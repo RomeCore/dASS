@@ -341,6 +341,7 @@ end
 -- every load replaces it (the place, the size and the collapsed state are inherited from the
 -- previous item) instead of opening a second window. No handle has to be kept anywhere.
 local liveVm = nil
+local overlayHandle = nil
 
 local function createOverlay()
 	local vm = newVm()
@@ -356,6 +357,7 @@ local function createOverlay()
 		height = geometry.height,
 	})
 	liveVm = vm   -- only after a successful append: a failed load retries on the next event
+	overlayHandle = control
 	fill(vm)
 end
 
@@ -397,3 +399,20 @@ local ok, err = pcall(llmcost.render)
 if not ok then
 	dass.log.warning("llmcost: the overlay could not be created at load: {Error}", tostring(err))
 end
+
+-- An update re-appends under the same replacement key, which replaces the window in place and keeps its
+-- position, size and collapsed state - so the update slot is empty. A disable has to take the window down:
+-- the chunk is gone, and nothing is left to refresh it.
+local function removeOverlay()
+	liveVm = nil
+	local handle = overlayHandle
+	overlayHandle = nil
+	if handle == nil then return end
+
+	local removed, removeError = pcall(dass.chat.remove_data, handle)
+	if not removed then
+		dass.log.warning("llmcost: the overlay could not be removed: {Error}", tostring(removeError))
+	end
+end
+
+return nil, removeOverlay

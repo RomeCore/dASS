@@ -42,6 +42,7 @@ local maxEntries = 200
 local currentLevel = "debug"
 local currentText = ""
 
+local control = nil
 local liveVm = nil
 local subscription = nil
 local flushJob = nil
@@ -225,11 +226,11 @@ local function create()
 		entries = collect(currentLevel, currentText),
 	}
 
-	vm.__changed = function(self, name) logviewer.on_changed(self, name) end
+	vm.__changed = function(self, name) return logviewer and logviewer.on_changed and logviewer.on_changed(self, name) end
 	vm.toggle_pause = function(self) logviewer.toggle_pause(self) end
 	vm.clear = function(self) logviewer.clear(self) end
 
-	local control = dass.ui.create_control(xaml, vm)
+	control = dass.ui.create_control(xaml, vm)
 	dass.chat.append_data(control, {
 		surface = "tab",
 		title = "Logs",
@@ -268,31 +269,31 @@ local function ensure_subscription()
 	end
 end
 
-logviewer.on_changed = function(self, name)
+_NS.on_changed = function(self, name)
 	if name ~= "level" and name ~= "text" then return end
 	currentLevel = self.level or currentLevel
 	currentText = self.text or ""
 	fill(self)
 end
 
-logviewer.toggle_pause = function(self)
+_NS.toggle_pause = function(self)
 	local paused = not self.paused
 	put(self, "paused", paused)
 	put(self, "pause_label", paused and "Resume" or "Pause")
 end
 
-logviewer.clear = function(self)
+_NS.clear = function(self)
 	dirty = false
 	put(self, "entries", {})
 	put(self, "empty", true)
 	put(self, "status", "cleared")
 end
 
-logviewer.count = function(level, text)
+_NS.count = function(level, text)
 	return #query(level or currentLevel, text or currentText)
 end
 
-logviewer.tail = function(limit, level, text)
+_NS.tail = function(limit, level, text)
 	local rows = {}
 	local samples = query(level or currentLevel, text or currentText)
 	local from = math.max(1, #samples - (limit or 20) + 1)
@@ -308,7 +309,7 @@ logviewer.tail = function(limit, level, text)
 	return rows
 end
 
-logviewer.stats = function(level, text)
+_NS.stats = function(level, text)
 	level = level or currentLevel
 	text = text or currentText
 
@@ -348,3 +349,11 @@ end)
 if not ok then
 	dass.log.warning("logviewer: the tab could not be created at load: {Error}", tostring(err))
 end
+
+local function before_unload()
+	dass.chat.remove_data(control)
+	flushJob:cancel()
+	subscription:cancel()
+end
+
+return nil, before_unload
