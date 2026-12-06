@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Search;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Tools
 {
@@ -26,6 +27,8 @@ namespace LLMDesktopAssistant.Tools
 		{
 			Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
 			WriteIndented = true,
+			IndentCharacter = ' ',
+			IndentSize = 2,
 			TypeInfoResolver = new DefaultJsonTypeInfoResolver()
 		};
 
@@ -40,17 +43,18 @@ namespace LLMDesktopAssistant.Tools
 			"regardless of your tool list in the system prompt) or pass to `agent-call` via `allowedTools`";
 
 		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, ToolInfo tool, bool detailed)
+		protected override void AppendAddon(StringBuilder builder, ToolInfo tool, AddonSearchDetailLevel level)
 		{
 			var aliases = tool.Aliases.Count > 0 ? $"(aliases: {string.Join(", ", tool.Aliases)})" : null;
-			AddonSearchFormatting.AppendItem(builder, tool.Name, tool.Description, aliases);
+			AddonSearchFormatting.AppendItem(builder, level, tool.Name, tool.Description, aliases);
 
-			var parameters = tool.ArgumentSchema.ToJsonString(_argSchemaSerializationOptions);
+			if (level is AddonSearchDetailLevel.Default)
+				return;
+
+			var parameters = tool.ArgumentSchema.ToJsonString(_argSchemaSerializationOptions).Indent("  ",
+				addIndentToFirstLine: false);
 			if (parameters.Length > 0)
 				builder.Append("  - arguments: ").AppendLine(parameters);
-
-			if (!detailed)
-				return;
 
 			builder.Append("  - source: ").AppendLine(tool.ToolSource.ToString().ToLowerInvariant());
 

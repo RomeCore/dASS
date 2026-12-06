@@ -22,16 +22,16 @@ namespace LLMDesktopAssistant.Hooks
 		public override string UsageHint => "edit them using source path";
 
 		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, HookInfo hook, bool detailed)
+		protected override void AppendAddon(StringBuilder builder, HookInfo hook, AddonSearchDetailLevel level)
 		{
-			AddonSearchFormatting.AppendItem(builder, hook.Name, hook.Description);
+			AddonSearchFormatting.AppendItem(builder, level, hook.Name, hook.Description);
 
 			if (hook.ExecutionFlow.HasValue)
 				builder.Append("  - execution flow: ").AppendLine(KebabEnumNames<HookExecutionFlow>.Serialize(hook.ExecutionFlow.Value));
 			else
 				builder.AppendLine("  - execution flow: caller decides");
 
-			if (!detailed)
+			if (level is AddonSearchDetailLevel.Default)
 				return;
 
 			AddonSearchFormatting.AppendMetadata(builder, hook.Tags, hook.SourcePack?.Name, hook.Path);

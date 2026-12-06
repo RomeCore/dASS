@@ -47,10 +47,12 @@ namespace LLMDesktopAssistant.Addons.Search
 		/// </summary>
 		/// <param name="query">The free-form search query.</param>
 		/// <param name="agent">The agent the addons are resolved for. Use <see langword="null"/> to disable agent-specific filters.</param>
+		/// <param name="detailed">Whether to render the extra detail of the nearest matches.</param>
 		/// <param name="maxResults">The maximum number of matches to render.</param>
-		/// <param name="detailed">Whether to render the detailed representation of every match.</param>
+		/// <param name="maxDetailedResults">The maximum number of the nearest matches rendered with the
+		/// extra detail.</param>
 		/// <returns>The markdown body with the matches, or <see langword="null"/> when nothing matched.</returns>
-		string? Search(string query, ChatAgentDescriptor? agent, int maxResults, bool detailed);
+		string? Search(string query, ChatAgentDescriptor? agent, bool detailed, int maxResults, int maxDetailedResults);
 
 		/// <summary>
 		/// Renders the names of every addon of this kind available to the specified agent as a markdown
@@ -60,7 +62,7 @@ namespace LLMDesktopAssistant.Addons.Search
 		string? List(ChatAgentDescriptor? agent);
 
 		/// <summary>
-		/// Renders the detailed representation of the addon with the exact specified name as a markdown
+		/// Renders the precise representation of the addon with the exact specified name as a markdown
 		/// body (without the group header), or <see langword="null"/> when no addon of this kind has such name.
 		/// </summary>
 		/// <param name="name">The exact name of the addon.</param>

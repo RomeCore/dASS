@@ -59,7 +59,7 @@ namespace LLMDesktopAssistant.Addons.Search
 		/// <summary>
 		/// Renders the specified addon as markdown lines (without the group header).
 		/// </summary>
-		protected abstract void AppendAddon(StringBuilder builder, TAddon addon, bool detailed);
+		protected abstract void AppendAddon(StringBuilder builder, TAddon addon, AddonSearchDetailLevel level);
 
 		/// <inheritdoc/>
 		public string? List(ChatAgentDescriptor? agent)
@@ -86,21 +86,26 @@ namespace LLMDesktopAssistant.Addons.Search
 				return null;
 
 			var builder = new StringBuilder();
-			AppendAddon(builder, addon, detailed: true);
+			AppendAddon(builder, addon, AddonSearchDetailLevel.Precise);
 
 			return builder.ToString().TrimEnd();
 		}
 
 		/// <inheritdoc/>
-		public string? Search(string query, ChatAgentDescriptor? agent, int maxResults, bool detailed)
+		public string? Search(string query, ChatAgentDescriptor? agent, bool detailed, int maxResults, int maxDetailedResults)
 		{
 			var matches = _searchService.Search(query, GetCandidates(agent).Where(Include), maxResults);
 			if (matches.Count == 0)
 				return null;
 
 			var builder = new StringBuilder();
+			int counter = 0;
 			foreach (var match in matches)
-				AppendAddon(builder, match.Addon, detailed);
+				AppendAddon(builder, match.Addon, !detailed
+					? AddonSearchDetailLevel.Default
+					: counter++ < maxDetailedResults
+						? AddonSearchDetailLevel.Detailed
+						: AddonSearchDetailLevel.Default);
 
 			return builder.ToString().TrimEnd();
 		}

@@ -155,7 +155,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				if ((kindsFilter & provider.Kind) == 0)
 					continue;
 
-				var body = provider.Search(query, agent, maxResults, detailed);
+				var body = provider.Search(query, agent, detailed, maxResults, maxDetailedResults: 10);
 				if (string.IsNullOrWhiteSpace(body))
 					continue;
 

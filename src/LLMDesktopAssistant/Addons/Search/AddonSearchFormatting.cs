@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using RCLargeLanguageModels;
 
 namespace LLMDesktopAssistant.Addons.Search
 {
@@ -19,11 +20,18 @@ namespace LLMDesktopAssistant.Addons.Search
 		/// <summary>
 		/// Collapses the whitespace of the specified text and truncates it, so it always fits into a single
 		/// markdown line.
+		/// <para/>
+		/// If level is <see cref="AddonSearchDetailLevel.Precise"/>, every line of the text is indented with two
+		/// spaces instead of collapsing.
 		/// </summary>
-		public static string Inline(string? text, int maxLength = MaxInlineLength)
+		public static string Inline(string? text, int maxLength = MaxInlineLength,
+			AddonSearchDetailLevel level = AddonSearchDetailLevel.Default)
 		{
 			if (string.IsNullOrWhiteSpace(text))
 				return string.Empty;
+
+			if (level is AddonSearchDetailLevel.Precise)
+				return text.Indent("  ", addIndentToFirstLine: false);
 
 			var collapsed = string.Join(" ", text.Split(WhitespaceSeparators, StringSplitOptions.RemoveEmptyEntries));
 			if (collapsed.Length <= maxLength)
@@ -33,18 +41,22 @@ namespace LLMDesktopAssistant.Addons.Search
 		}
 
 		/// <summary>
-		/// Appends a markdown list item for the specified addon: '- `name` (suffix) - description'.
+		/// Appends a markdown list item for the specified addon: '- `name` (suffix)  - description'.
 		/// </summary>
-		public static void AppendItem(StringBuilder builder, string name, string? description, string? nameSuffix = null)
+		public static void AppendItem(StringBuilder builder, AddonSearchDetailLevel level,
+			string name, string? description, string? nameSuffix = null)
 		{
 			builder.Append("- `").Append(name).Append('`');
 
 			if (!string.IsNullOrEmpty(nameSuffix))
 				builder.Append(' ').Append(nameSuffix);
 
-			var inlineDescription = Inline(description);
-			if (inlineDescription.Length > 0)
-				builder.Append(" - ").Append(inlineDescription);
+			if (!string.IsNullOrEmpty(description))
+			{
+				var inlineDescription = Inline(description, level: level);
+				if (inlineDescription.Length > 0)
+					builder.Append("  - ").Append(inlineDescription);
+			}
 
 			builder.AppendLine();
 		}

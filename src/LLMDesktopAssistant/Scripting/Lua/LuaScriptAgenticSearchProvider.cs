@@ -39,26 +39,20 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <inheritdoc/>
-		protected override bool Include(LuaScriptInfo addon)
+		protected override void AppendAddon(StringBuilder builder, LuaScriptInfo script, AddonSearchDetailLevel level)
 		{
-			return !addon.IsNative;
-		}
-
-		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, LuaScriptInfo script, bool detailed)
-		{
-			AddonSearchFormatting.AppendItem(builder, script.Name, script.Description);
+			AddonSearchFormatting.AppendItem(builder, level, script.Name, script.Description);
 			builder.Append("  - status: ")
 				.AppendLine(DescribeStatus(lua.Scripts.GetStatus(script.Key, script.IsNative)));
 
-			if (!detailed)
+			if (level is AddonSearchDetailLevel.Default)
 				return;
 
 			if (!string.IsNullOrEmpty(script.Namespace))
 				builder.Append("  - namespace: ").AppendLine(script.Namespace);
 
-			var manuals = AddonSearchFormatting.Inline(script.Manuals);
-			if (manuals.Length > 0)
+			var manuals = AddonSearchFormatting.Inline(script.Manuals, level: level);
+			if (!string.IsNullOrEmpty(script.Manuals))
 				builder.Append("  - manuals: ").AppendLine(manuals);
 
 			AddonSearchFormatting.AppendMetadata(builder, script.Tags, script.SourcePack?.Name, script.HomeDirectory);

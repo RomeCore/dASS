@@ -41,13 +41,13 @@ namespace LLMDesktopAssistant.Prompting.Context
 			"describe them to the user, never try to invoke them";
 
 		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, PromptContextInfo context, bool detailed)
+		protected override void AppendAddon(StringBuilder builder, PromptContextInfo context, AddonSearchDetailLevel level)
 		{
-			AddonSearchFormatting.AppendItem(builder, context.Name, context.Description, BuildSuffix(context));
+			AddonSearchFormatting.AppendItem(builder, level, context.Name, context.Description, BuildSuffix(context));
 
 			builder.Append("  - kind: ").AppendLine(context.Kind.ToString().ToLowerInvariant());
 
-			if (!detailed)
+			if (level is AddonSearchDetailLevel.Default)
 				return;
 
 			builder.Append("  - variability: ").AppendLine(context.Variability.ToString().ToLowerInvariant());

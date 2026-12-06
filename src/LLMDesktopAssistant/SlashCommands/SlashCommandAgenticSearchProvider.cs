@@ -58,14 +58,14 @@ namespace LLMDesktopAssistant.SlashCommands
 		}
 
 		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, SlashCommandInfo command, bool detailed)
+		protected override void AppendAddon(StringBuilder builder, SlashCommandInfo command, AddonSearchDetailLevel level)
 		{
-			AddonSearchFormatting.AppendItem(builder, "/" + command.CanonicalToken, command.Description,
+			AddonSearchFormatting.AppendItem(builder, level, "/" + command.CanonicalToken, command.Description,
 				BuildSuffix(command));
 
 			builder.Append("  - source kind: ").AppendLine(command.SourceKind.ToString().ToLowerInvariant());
 
-			if (!detailed)
+			if (level is AddonSearchDetailLevel.Default)
 				return;
 
 			AddonSearchFormatting.AppendMetadata(builder, command.Tags, command.SourcePack?.Name, command.Path);

@@ -25,11 +25,11 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 		public override string UsageHint => "call with `agent-callsub` (`agentName`) or pass to `agent-call*` tools via `allowedSubAgents`";
 
 		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, SubAgentInfo subAgent, bool detailed)
+		protected override void AppendAddon(StringBuilder builder, SubAgentInfo subAgent, AddonSearchDetailLevel level)
 		{
-			AddonSearchFormatting.AppendItem(builder, subAgent.Name, subAgent.Description);
+			AddonSearchFormatting.AppendItem(builder, level, subAgent.Name, subAgent.Description);
 
-			if (!detailed)
+			if (level is AddonSearchDetailLevel.Default)
 				return;
 
 			if (!string.IsNullOrEmpty(subAgent.Model))

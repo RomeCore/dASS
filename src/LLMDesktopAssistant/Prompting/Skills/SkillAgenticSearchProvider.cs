@@ -26,11 +26,11 @@ namespace LLMDesktopAssistant.Prompting.Skills
 		public override string UsageHint => "load with `skill-load` by name";
 
 		/// <inheritdoc/>
-		protected override void AppendAddon(StringBuilder builder, SkillInfo skill, bool detailed)
+		protected override void AppendAddon(StringBuilder builder, SkillInfo skill, AddonSearchDetailLevel level)
 		{
-			AddonSearchFormatting.AppendItem(builder, skill.Name, skill.Description);
+			AddonSearchFormatting.AppendItem(builder, level, skill.Name, skill.Description);
 
-			if (!detailed)
+			if (level is AddonSearchDetailLevel.Default)
 				return;
 
 			AddonSearchFormatting.AppendMetadata(builder, skill.Tags, skill.SourcePack?.Name, skill.Path);
