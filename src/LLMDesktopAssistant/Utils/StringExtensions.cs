@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using LLMDesktopAssistant.Controls.Text;
 using LLMDesktopAssistant.Markdown;
+using RCLargeLanguageModels;
 
 namespace LLMDesktopAssistant.Utils
 {
@@ -57,6 +58,41 @@ namespace LLMDesktopAssistant.Utils
 			str = Regex.Replace(str, @"\s", "-");
 
 			return str;
+		}
+
+		/// <summary>
+		/// Prefixes every line of the specified text with the indent string, so a multiline fragment stays
+		/// inside the markdown list item it is nested under.
+		/// </summary>
+		/// <param name="str">The text to indent.</param>
+		/// <param name="indentString">The prefix appended to every indented line.</param>
+		/// <param name="addIndentToFirstLine">Whether the first line is indented too. Pass <see langword="false"/>
+		/// when the first line already sits after the list bullet.</param>
+		/// <returns>The indented text, or the original text when it is null or empty.</returns>
+		public static string Indent(this string str, string indentString = "\t", bool addIndentToFirstLine = true)
+		{
+			if (string.IsNullOrEmpty(str))
+			{
+				return str;
+			}
+
+			string[] array = str.SplitLines();
+			StringBuilder stringBuilder = new StringBuilder();
+			for (int i = 0; i < array.Length; i++)
+			{
+				if (i > 0 || addIndentToFirstLine)
+				{
+					stringBuilder.Append(indentString);
+				}
+
+				stringBuilder.Append(array[i]);
+				if (i < array.Length - 1)
+				{
+					stringBuilder.AppendLine();
+				}
+			}
+
+			return stringBuilder.ToString();
 		}
 
 		public static string MarkdownEscape(this string text)
