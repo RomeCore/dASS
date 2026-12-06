@@ -11,14 +11,14 @@ namespace LLMDesktopAssistant.Tests.Scripting
 	public class LuaScriptLoadPlanTests
 	{
 		private static LuaScriptInfo Script(string name, string? ns = null, int order = 0,
-			string[]? dependencies = null, string[]? optionalDependencies = null) =>
+			string[]? dependencies = null, string[]? optionalDependencies = null, bool isNative = false) =>
 			new()
 			{
 				Name = name,
 				Namespace = ns,
 				Order = order,
 				Enabled = true,
-				IsNative = false,
+				IsNative = isNative,
 				Dependencies = [.. dependencies ?? []],
 				OptionalDependencies = [.. optionalDependencies ?? []]
 			};
@@ -100,6 +100,30 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			Assert.Empty(plan.Blocked);
 			Assert.Equal(2, plan.Order.Count);
 			Assert.Empty(plan.Cycles);
+		}
+
+		[Fact]
+		public void NativeApiParts_AreLoadedBeforeFileScripts()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("llmcost", ns: "llmcost"),
+				Script("store", ns: "store", isNative: true),
+				Script("tree-base", ns: "treebase", isNative: true)
+			]);
+
+			// `store` sorts after `llmcost`, and llmcost reads it while loading.
+			Assert.Equal(["store", "tree-base", "llmcost"], plan.Order);
+		}
+
+		[Fact]
+		public void NativeApiPart_StillFollowsItsDependency()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("api", ns: "api", dependencies: ["lib"], isNative: true),
+				Script("lib")
+			]);
+
+			Assert.Equal(["lib", "api"], plan.Order);
 		}
 
 		[Fact]

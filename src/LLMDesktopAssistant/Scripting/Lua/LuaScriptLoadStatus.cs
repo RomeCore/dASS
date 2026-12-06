@@ -70,7 +70,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public required LuaScriptLoadState State { get; init; }
 
 		/// <summary>
-		/// Whether the script is a native API host ('%native+...') rather than a file addon.
+		/// Whether the script is a native API host rather than a file addon.
 		/// </summary>
 		public bool IsNative { get; init; }
 

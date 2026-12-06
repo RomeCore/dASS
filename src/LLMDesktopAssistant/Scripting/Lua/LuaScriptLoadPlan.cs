@@ -5,10 +5,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 	/// </summary>
 	/// <remarks>
 	/// An entry of <see cref="LuaScriptInfo.Dependencies"/> is a script key (or name/alias) or <c>ns$namespace</c>,
-	/// which stands for every script publishing into that exact namespace. Hard dependencies are loaded first;
-	/// a component that depends on itself through a cycle is collapsed and ordered by <c>(Order, Name, Key)</c>, and
-	/// the component is reported in <see cref="Cycles"/>. <see cref="LuaScriptInfo.OptionalDependencies"/> only pulls
-	/// a script earlier when that does not break the order the hard edges already impose, and never blocks anything.
+	/// which stands for every script publishing into that exact namespace. Native API parts are loaded before the
+	/// file scripts, then hard dependencies before their dependents; a component that depends on itself through a
+	/// cycle is collapsed and ordered by <c>(Order, Name, Key)</c>, and the component is reported in <see cref="Cycles"/>.
+	/// <see cref="LuaScriptInfo.OptionalDependencies"/> only pulls a script earlier when that does not break the order
+	/// the hard edges already impose, and never blocks anything.
 	/// </remarks>
 	public sealed class LuaScriptLoadPlan
 	{
@@ -160,7 +161,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			IReadOnlyDictionary<string, List<string>> soft,
 			out List<IReadOnlyList<string>> cycles)
 		{
-			var keys = scripts.Select(script => script.Key).ToList();
+			// API parts first: a file script reads `store` or `dass` at load without declaring an edge to it.
+			var keys = scripts
+				.OrderBy(script => script.IsNative ? 0 : 1)
+				.Select(script => script.Key)
+				.ToList();
 			var index = new Dictionary<string, int>(StringComparer.Ordinal);
 			var low = new Dictionary<string, int>(StringComparer.Ordinal);
 			var onStack = new HashSet<string>(StringComparer.Ordinal);
