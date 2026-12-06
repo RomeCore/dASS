@@ -1,6 +1,7 @@
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Services.Instances;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -11,10 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiToasts : LuaApiBase
 	{
-		private readonly IToastService _toastService;
+		/// <inheritdoc/>
+		public override string Name => "dass-toast";
 
+		/// <inheritdoc/>
+		public override string Description => "Shows info, warning, error and success toasts in the application UI through dass.toast.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-toast");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-toast.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.toast";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.toast - toast notification API
 
@@ -46,6 +59,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  dass.toast.error("Connection lost", "Check your network settings")
 			  dass.toast.success("**Build complete**", "All 42 tests passed")
 			""";
+
+		private readonly IToastService _toastService;
 
 		public LuaApiToasts(IToastService toastService)
 		{

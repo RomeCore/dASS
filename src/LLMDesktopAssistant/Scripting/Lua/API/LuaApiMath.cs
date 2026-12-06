@@ -3,6 +3,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Calculation;
 using LLMDesktopAssistant.Calculation.Ast;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -14,8 +15,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiMath : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "math";
+
+		/// <inheritdoc/>
+		public override string Description => "Mathematics beyond the built-in library: expression parsing and evaluation, equation solving, numerical integration and differentiation, complex numbers and constants.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.math");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.math.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "math";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- math - extended mathematics API
 

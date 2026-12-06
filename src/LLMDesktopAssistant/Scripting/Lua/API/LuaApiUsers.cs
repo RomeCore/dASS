@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Users;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -17,8 +18,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiUsers : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-user";
+
+		/// <inheritdoc/>
+		public override string Description => "Read-only view of the chat's users, local and WebUI-registered, with their availability and online state.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-user");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-user.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.user";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.user - the users of the current chat
 

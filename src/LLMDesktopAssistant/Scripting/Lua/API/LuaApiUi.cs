@@ -3,6 +3,7 @@ using AsyncLua.Values;
 using Avalonia.Threading;
 using LLMDesktopAssistant.Controls;
 using LLMDesktopAssistant.MVVM.Dynamic;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -15,8 +16,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiUi : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-ui";
+
+		/// <inheritdoc/>
+		public override string Description => "Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a tool result.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-ui");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-ui.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.ui";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.ui - dynamic UI creation API
 

@@ -15,6 +15,7 @@ using LLMDesktopAssistant.Scripting.Lua.API;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.LLM.Settings;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools.Execution.Contexts;
 using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Utils;
@@ -35,8 +36,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		IModelManager modelManager, IAgentManagementService agentManager, IAddonSetCollector<SkillInfo> skillsetCollector,
 		IAddonSetCollector<SubAgentInfo> subAgentsetCollector, IAddonSetCollector<ToolInfo> toolsetCollector) : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-agent-task";
+
+		/// <inheritdoc/>
+		public override string Description => "Launches background agentic tasks through dass.agent.execute_task and returns the agent_task handle that follows, extends or cancels them.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-agent-task");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-agent-task.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.agent";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.agent - agentic task API
 

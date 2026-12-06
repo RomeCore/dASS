@@ -3,6 +3,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils.Files;
 using LLMDesktopAssistant.Utils.Patterns;
 
@@ -15,8 +16,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiFileSystem : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "fs";
+
+		/// <inheritdoc/>
+		public override string Description => "Filesystem reads and writes inside the chat's working directory.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.fs");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.fs.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "fs";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- fs - filesystem operations API
 

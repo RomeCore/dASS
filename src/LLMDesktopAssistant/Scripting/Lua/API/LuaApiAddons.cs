@@ -3,6 +3,7 @@ using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Loading;
 using LLMDesktopAssistant.Addons.Management;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils;
 using LLMDesktopAssistant.Utils.Files;
 
@@ -25,6 +26,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	{
 		private readonly List<(AddonKind Kind, string Name)> _kindNames = BuildKindNames(typeDescriptors);
 		private readonly Dictionary<string, AddonKind> _kindByName = BuildKindByName(typeDescriptors);
+
+		/// <inheritdoc/>
+		public override string Name => "dass-addon";
+
+		/// <inheritdoc/>
+		public override string Description => "Reloads and inspects addon kinds (skills, tools, agents, packs) from inside a running script.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-addon");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-addon.description");
 
 		/// <inheritdoc/>
 		public override string? Namespace => "dass.addon";

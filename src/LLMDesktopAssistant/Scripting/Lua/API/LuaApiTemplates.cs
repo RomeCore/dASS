@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
 using LLMDesktopAssistant.Prompting.Management;
 using LLMDesktopAssistant.Prompting.Plugins;
@@ -14,8 +15,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiTemplates : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-template";
+
+		/// <inheritdoc/>
+		public override string Description => "The template library: renders text and message templates and lists them with their metadata.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-template");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-template.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.template";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.template - template rendering and inspection API
 

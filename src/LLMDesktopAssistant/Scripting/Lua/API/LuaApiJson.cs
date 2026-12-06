@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Unicode;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Utils;
 
@@ -17,8 +18,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiJson : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "json";
+
+		/// <inheritdoc/>
+		public override string Description => "JSON parsing and serialization of Lua values, with a tolerant decoder for malformed input.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.json");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.json.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "json";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 		--- json - JSON encoding and decoding API
 

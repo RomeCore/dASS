@@ -1,5 +1,6 @@
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -11,8 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiRoot : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass";
+
+		/// <inheritdoc/>
+		public override string Description => "Application-level utilities: the application version and the current chat's working directory.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass";
 
+		/// <inheritdoc/>
 		public override string? Manuals => $"""
 			--- dass - application-level utilities
 

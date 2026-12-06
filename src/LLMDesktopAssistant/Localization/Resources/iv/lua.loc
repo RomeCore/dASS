@@ -1,0 +1,102 @@
+// Native Lua API hosts: the display names and descriptions of every LuaApiBase part.
+// The keys are referenced from code as Locale.GetKey("lua.api.<name>") / ("lua.api.<name>.description").
+
+%locale: 
+%namespace: lua
+
+// APIs
+
+api.global: Global
+api.global.description: Global-namespace helpers that run a Lua file from the working directory, synchronously with dofile or as an awaited task with dofile_async.
+api.manuals: Manuals
+api.manuals.description: Discovery helpers that list the available Lua API namespaces and print the manuals of any namespace.
+api.task: Task
+api.task.description: Cancellation control for Lua calls: create handles, run a function detached from the host token, bind one to a handle, and override the context of a call.
+api.table: Table
+api.table.description: Table helpers beyond the built-in library: array checks, search, map/filter/reduce, slicing, keys and values, merging, cloning and iteration.
+api.string: String
+api.string.description: String helpers beyond the built-in library: splitting, trimming, prefix and suffix checks, slugs, wrapping, truncation, padding and line splitting.
+api.math: Math
+api.math.description: Mathematics beyond the built-in library: expression parsing and evaluation, equation solving, numerical integration and differentiation, complex numbers and constants.
+api.datetime: Date and time
+api.datetime.description: Date and time values as datetime tables: current time, parsing, formatting, adding intervals, offset conversion and Unix timestamps.
+api.time: Time
+api.time.description: Clocks, delays and timers: timestamps, sleeping, duration formatting and unit conversion, stopwatches, timeouts and scheduled callbacks.
+api.random: Random
+api.random.description: Random values and sampling: numbers, integers, booleans, choices, shuffles, GUIDs, bytes, dice notation rolls and seeding.
+api.regex: Regex
+api.regex.description: Regular expression operations using .NET syntax: test, match, match all, replace, split and escape, with an optional flags string.
+api.fs: File system
+api.fs.description: Filesystem reads and writes inside the chat's working directory.
+api.glob: Glob patterns
+api.glob.description: Glob pattern matching for text and paths without touching the filesystem.
+api.json: JSON
+api.json.description: JSON parsing and serialization of Lua values, with a tolerant decoder for malformed input.
+api.yaml: YAML
+api.yaml.description: YAML parsing and serialization of Lua values, including multi-document streams.
+api.bson: BSON
+api.bson.description: BSON encoding and decoding of documents as Base64, hex or raw byte tables.
+api.crypto: Crypto
+api.crypto.description: Hashing, HMAC, Base64 and random hex helpers for the Lua script.
+api.store: Key-value store
+api.store.description: Persistent keyed stores in chat memory, the application, the chat database or JSON files.
+api.db: Database
+api.db.description: Database connections, queries and schema inspection through cached handles.
+api.os: Operating system
+api.os.description: Operating system details, environment variables and process control such as sleep.
+api.icon: Icons
+api.icon.description: Visual icon lookup by name for statuses, toasts and tool results.
+api.dass: dass
+api.dass.description: Application-level utilities: the application version and the current chat's working directory.
+api.dass-addon: Addons
+api.dass-addon.description: Reloads and inspects addon kinds (skills, tools, agents, packs) from inside a running script.
+api.dass-model: Models
+api.dass-model.description: Lists configured LLM models and modifiers and parses or composes full model names of the form Provider$Model.
+api.dass-user: Users
+api.dass-user.description: Read-only view of the chat's users, local and WebUI-registered, with their availability and online state.
+api.dass-chat: Chat
+api.dass-chat.description: Reads the current chat (messages, title, topic) and attaches chips and data handles to it and to its messages.
+api.dass-chat-turn: Chat turns
+api.dass-chat-turn.description: Drives the current chat's turns: sends and queues messages, stops generation, edits, regenerates and deletes messages.
+api.dass-command: Command context
+api.dass-command.description: The running slash command's own context: the message the command was invoked on.
+api.dass-template: Templates
+api.dass-template.description: The template library: renders text and message templates and lists them with their metadata.
+api.dass-log: Logging
+api.dass-log.description: Writes to the application log at Serilog levels, with message templates holding named placeholders.
+api.dass-log-read: Log reading
+api.dass-log-read.description: Reads the application log buffer and subscribes to new events, filtered by level, text or sequence.
+api.dass-agent: Chat agents
+api.dass-agent.description: Inspects the chat's agents through dass.agent.list_chat, get_chat and current; it never launches a task.
+api.dass-agent-task: Agent tasks
+api.dass-agent-task.description: Launches background agentic tasks through dass.agent.execute_task and returns the agent_task handle that follows, extends or cancels them.
+api.dass-hook: Hooks
+api.dass-hook.description: Fires the chat's hooks for an event with dass.hook.call and registers new ones with dass.hook.register.
+api.dass-tool: Tools
+api.dass-tool.description: Calls and lists the registered assistant tools from Lua through dass.tool.call and dass.tool.list.
+api.dass-tool-result: Tool result
+api.dass-tool-result.description: Writes output, progress, status and attachments into the result of the tool call that is running right now, through dass.tool.result.
+api.dass-ui: Dynamic UI
+api.dass-ui.description: Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a tool result.
+api.dass-notification: Prompt notifications
+api.dass-notification.description: Pushes notifications into the chat's prompt pool so the agents, or only some of them, read them in their next request.
+api.dass-toast: Toasts
+api.dass-toast.description: Shows info, warning, error and success toasts in the application UI through dass.toast.
+api.dass-schedule: Scheduler
+api.dass-schedule.description: Schedules chat-scoped Lua callbacks by millisecond period, cron expression or single Unix timestamp through dass.schedule.
+api.image: Images
+api.image.description: Loads, edits and saves image files, base64 data and URLs through the global image namespace.
+api.web: Web requests
+api.web.description: Sends HTTP requests and works with the response body: fetching pages, checking status, parsing HTML and downloading files.
+api.web-search: Web search
+api.web-search.description: Searches the web through several engines and returns structured result tables for pages, images, news and other categories.
+api.rpc: JSON-RPC
+api.rpc.description: JSON-RPC 2.0 connections that stay open: request and notification proxies, method routing, and a listening server over stdio or TCP.
+api.noise: Procedural noise
+api.noise.description: Procedural noise generators that sample a scalar field and render it into an image.
+api.asynclua: AsyncLua syntax
+api.asynclua.description: Reference for the AsyncLua language extensions: async/await, tasks, locks, try/catch and augmented assignment.
+api.process: Processes
+api.process.description: Starts processes and interactive terminals, reads their output, writes their input and kills them.
+api.script: Script languages
+api.script.description: Runs code in out-of-process script languages such as Python, PowerShell, bash and batch, returning the JSON they print.

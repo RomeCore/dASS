@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -12,8 +13,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiTime : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "time";
+
+		/// <inheritdoc/>
+		public override string Description => "Clocks, delays and timers: timestamps, sleeping, duration formatting and unit conversion, stopwatches, timeouts and scheduled callbacks.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.time");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.time.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "time";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- time - time measurement and formatting API
 

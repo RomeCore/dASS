@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -12,8 +13,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiCrypto : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "crypto";
+
+		/// <inheritdoc/>
+		public override string Description => "Hashing, HMAC, Base64 and random hex helpers for the Lua script.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.crypto");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.crypto.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "crypto";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- crypto - cryptography API
 

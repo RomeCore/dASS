@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils.Dice;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -11,8 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiRandom : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "random";
+
+		/// <inheritdoc/>
+		public override string Description => "Random values and sampling: numbers, integers, booleans, choices, shuffles, GUIDs, bytes, dice notation rolls and seeding.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.random");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.random.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "random";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- random - random number generation and sampling API
 

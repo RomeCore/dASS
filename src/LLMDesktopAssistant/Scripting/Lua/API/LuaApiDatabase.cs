@@ -4,6 +4,7 @@ using AsyncLua.Values;
 using LLMDesktopAssistant.ApiKeys;
 using LLMDesktopAssistant.Data.Connectors;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using Microsoft.Data.Sqlite;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -29,6 +30,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		[
 			"password", "pwd", "secret", "token", "key", "credential"
 		];
+
+		/// <inheritdoc/>
+		public override string Name => "db";
+
+		/// <inheritdoc/>
+		public override string Description => "Database connections, queries and schema inspection through cached handles.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.db");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.db.description");
 
 		/// <inheritdoc />
 		public override string? Namespace => "db";

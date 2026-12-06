@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -10,8 +11,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiCommand : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-command";
+
+		/// <inheritdoc/>
+		public override string Description => "The running slash command's own context: the message the command was invoked on.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-command");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-command.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.command";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.command - the running slash command
 

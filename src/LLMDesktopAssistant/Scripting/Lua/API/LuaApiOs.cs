@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -11,8 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiOs : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "os";
+
+		/// <inheritdoc/>
+		public override string Description => "Operating system details, environment variables and process control such as sleep.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.os");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.os.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "os";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- os - extended operating system API
 

@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using Serilog;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -11,10 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiLog : LuaApiBase
 	{
-		private readonly ILogger _logger;
+		/// <inheritdoc/>
+		public override string Name => "dass-log";
 
+		/// <inheritdoc/>
+		public override string Description => "Writes to the application log at Serilog levels, with message templates holding named placeholders.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-log");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-log.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.log";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.log - structured logging API
 
@@ -48,6 +61,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  dass.log.verbose("Entering function {Func}", "calculate")
 			  dass.log.fatal("System halted: {Reason}", "kernel panic")
 			""";
+
+		private readonly ILogger _logger;
 
 		public LuaApiLog(ILogger logger)
 		{

@@ -2,6 +2,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Services.Agents;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -15,8 +16,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiAgents(IAgentManagementService agentManager) : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-agent";
+
+		/// <inheritdoc/>
+		public override string Description => "Inspects the chat's agents through dass.agent.list_chat, get_chat and current; it never launches a task.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-agent");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-agent.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.agent";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.agent - chat agent inspection
 
@@ -154,5 +169,5 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		}
 	}
 }
-// 666 строчек епта (уже неактуально, но пусть будет)
-// UPD (17.11.2026): пиздец как неактуально уже...
+// 666 СЃС‚СЂРѕС‡РµРє РµРїС‚Р° (СѓР¶Рµ РЅРµР°РєС‚СѓР°Р»СЊРЅРѕ, РЅРѕ РїСѓСЃС‚СЊ Р±СѓРґРµС‚)
+// UPD (17.11.2026): СѓР¶Рµ РїРёР·РґРµС† РєР°Рє РЅРµР°РєС‚СѓР°Р»СЊРЅРѕ...

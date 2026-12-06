@@ -1,13 +1,28 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
 	[LuaApi(chatScoped: true)]
 	public class LuaApiTask : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "task";
+
+		/// <inheritdoc/>
+		public override string Description => "Cancellation control for Lua calls: create handles, run a function detached from the host token, bind one to a handle, and override the context of a call.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.task");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.task.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "task";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- task - extended task utilities
 

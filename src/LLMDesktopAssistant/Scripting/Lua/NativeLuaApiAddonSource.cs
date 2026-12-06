@@ -14,7 +14,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			Enabled = true,
 			OverrideOrder = 1,
 			IsNative = true,
-			Name = "%native+" + api.GetType().Name,
+			Name = api.Name,
+			NameKey = api.NameKey,
+			Description = api.Description,
+			DescriptionKey = api.DescriptionKey,
 			Namespace = api.Namespace ?? string.Empty,
 			Manuals = api.Manuals,
 			Loader = (globals, ns, lua) => api.Populate(globals, ns!, lua)

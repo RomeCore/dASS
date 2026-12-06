@@ -1,6 +1,7 @@
 using System.Globalization;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using SearXSharp;
 using SearXSharp.Models;
 
@@ -14,10 +15,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiWebSearch : LuaApiBase
 	{
-		private readonly SearchEngineManager _searchManager;
+		/// <inheritdoc/>
+		public override string Name => "web-search";
 
+		/// <inheritdoc/>
+		public override string Description => "Searches the web through several engines and returns structured result tables for pages, images, news and other categories.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.web-search");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.web-search.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "web";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- web - web search API
 
@@ -122,6 +135,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    print(img.title .. " [" .. (img.resolution or "?") .. "]")
 			  end
 			""";
+
+		private readonly SearchEngineManager _searchManager;
 
 		public LuaApiWebSearch(SearchEngineManager searchManager)
 		{

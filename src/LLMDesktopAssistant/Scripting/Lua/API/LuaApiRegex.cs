@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -10,8 +11,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiRegex : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "regex";
+
+		/// <inheritdoc/>
+		public override string Description => "Regular expression operations using .NET syntax: test, match, match all, replace, split and escape, with an optional flags string.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.regex");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.regex.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "regex";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- regex - regular expressions API
 

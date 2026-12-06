@@ -1,6 +1,7 @@
 using System.Text;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues.Converters;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -17,8 +18,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private const string formatHex = "hex";
 		private const string formatBytes = "bytes";
 
+		/// <inheritdoc/>
+		public override string Name => "bson";
+
+		/// <inheritdoc/>
+		public override string Description => "BSON encoding and decoding of documents as Base64, hex or raw byte tables.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.bson");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.bson.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "bson";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 		--- bson - BSON encoding and decoding API
 

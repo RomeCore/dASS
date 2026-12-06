@@ -1,6 +1,7 @@
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua.Rpc;
 using LLMDesktopAssistant.Utils.Rpc;
 using Serilog;
@@ -22,7 +23,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		LuaRpcServerRegistry serverRegistry,
 		IWorkingDirectoryAccessService workingDirectory) : LuaApiBase
 	{
-		private const int defaultStderrLimit = LuaRpcStandardError.DefaultLimit;
+		/// <inheritdoc/>
+		public override string Name => "rpc";
+
+		/// <inheritdoc/>
+		public override string Description => "JSON-RPC 2.0 connections that stay open: request and notification proxies, method routing, and a listening server over stdio or TCP.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.rpc");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.rpc.description");
 
 		/// <inheritdoc />
 		public override string? Namespace => "rpc";
@@ -277,6 +288,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  if not h then print("nobody came") end
 			  once:close()
 			""";
+
+		private const int defaultStderrLimit = LuaRpcStandardError.DefaultLimit;
 
 		/// <inheritdoc />
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)

@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API;
 
@@ -10,8 +11,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API;
 [LuaApi(chatScoped: true)]
 public class LuaApiAsyncLuaManuals : LuaApiBase
 {
+	/// <inheritdoc/>
+	public override string Name => "asynclua";
+
+	/// <inheritdoc/>
+	public override string Description => "Reference for the AsyncLua language extensions: async/await, tasks, locks, try/catch and augmented assignment.";
+
+	/// <inheritdoc/>
+	public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.asynclua");
+
+	/// <inheritdoc/>
+	public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.asynclua.description");
+
+	/// <inheritdoc/>
 	public override string? Namespace => "asynclua";
 
+	/// <inheritdoc/>
 	public override string? Manuals => """
 		--- AsyncLua - Extended Lua Syntax Manuals
 		

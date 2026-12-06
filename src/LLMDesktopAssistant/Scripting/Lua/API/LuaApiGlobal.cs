@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.LLM.Services;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -7,8 +8,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiGlobal : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "global";
+
+		/// <inheritdoc/>
+		public override string Description => "Global-namespace helpers that run a Lua file from the working directory, synchronously with dofile or as an awaited task with dofile_async.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.global");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.global.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => null; // Global
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- _G - global API
 			

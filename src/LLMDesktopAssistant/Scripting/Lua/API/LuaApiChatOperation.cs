@@ -3,6 +3,7 @@ using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Users;
 using LLMDesktopAssistant.Utils;
 
@@ -27,8 +28,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiChatOperation : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-chat-turn";
+
+		/// <inheritdoc/>
+		public override string Description => "Drives the current chat's turns: sends and queues messages, stops generation, edits, regenerates and deletes messages.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-chat-turn");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-chat-turn.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.chat";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.chat - controlling the current chat
 

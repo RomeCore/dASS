@@ -5,6 +5,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Utils;
 using LLMDesktopAssistant.Utils.Web;
@@ -19,11 +20,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiWebRequest : LuaApiBase
 	{
-		public const int DefaultTimeout = 30;
-		private const int StreamIdleTimeoutSeconds = 60;
+		/// <inheritdoc/>
+		public override string Name => "web";
 
+		/// <inheritdoc/>
+		public override string Description => "Sends HTTP requests and works with the response body: fetching pages, checking status, parsing HTML and downloading files.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.web");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.web.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "web";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- web - web request, fetch, parse and download API
 
@@ -219,6 +231,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    }
 			  })
 			""".Replace("$TIMEOUT$", DefaultTimeout.ToString());
+
+		public const int DefaultTimeout = 30;
+		private const int StreamIdleTimeoutSeconds = 60;
 
 		private readonly IWorkingDirectoryAccessService _fileAccess;
 		private readonly IWebFetcher _webFetcher;

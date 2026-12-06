@@ -1,14 +1,29 @@
 using System.Text;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
 	[LuaApi(chatScoped: true)]
 	public class LuaApiManuals : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "manuals";
+
+		/// <inheritdoc/>
+		public override string Description => "Discovery helpers that list the available Lua API namespaces and print the manuals of any namespace.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.manuals");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.manuals.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => null;
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- namespaces([mode]) - global function
 

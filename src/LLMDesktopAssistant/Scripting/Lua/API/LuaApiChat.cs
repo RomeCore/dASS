@@ -1,6 +1,7 @@
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Domain;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -16,8 +17,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiChat : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-chat";
+
+		/// <inheritdoc/>
+		public override string Description => "Reads the current chat (messages, title, topic) and attaches chips and data handles to it and to its messages.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-chat");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-chat.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.chat";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.chat - managing the current chat
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using YamlDotNet.RepresentationModel;
@@ -14,8 +15,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiYaml : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "yaml";
+
+		/// <inheritdoc/>
+		public override string Description => "YAML parsing and serialization of Lua values, including multi-document streams.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.yaml");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.yaml.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "yaml";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 		--- yaml - YAML encoding and decoding API
 

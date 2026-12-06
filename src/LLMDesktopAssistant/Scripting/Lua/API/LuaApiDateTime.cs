@@ -1,6 +1,7 @@
 using System.Globalization;
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -10,8 +11,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiDateTime : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "datetime";
+
+		/// <inheritdoc/>
+		public override string Description => "Date and time values as datetime tables: current time, parsing, formatting, adding intervals, offset conversion and Unix timestamps.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.datetime");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.datetime.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "datetime";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- datetime - date and time API
 

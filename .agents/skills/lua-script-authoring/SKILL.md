@@ -50,6 +50,8 @@ title: Git helpers
 description: 'Shared git collection and rendering used by the git-full-diff tool and the commit-message command.'
 namespace: git
 dependencies:
+  - 'rpc'
+  - 'dass-chat'
   - 'ns$scriptlib'
 optional-dependencies:
   - 'ns$llmcost'

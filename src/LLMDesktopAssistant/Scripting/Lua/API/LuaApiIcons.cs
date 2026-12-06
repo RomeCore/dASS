@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using Material.Icons;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -11,8 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiIcons : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "icon";
+
+		/// <inheritdoc/>
+		public override string Description => "Material Design icon lookup by name for statuses, toasts and tool results.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.icon");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.icon.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "icon";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- icon - Material Design icons API
 

@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils.Noise;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -11,8 +12,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiNoise : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "noise";
+
+		/// <inheritdoc/>
+		public override string Description => "Procedural noise generators that sample a scalar field and render it into an image.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.noise");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.noise.description");
+		
+		/// <inheritdoc/>
 		public override string? Namespace => "noise";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- noise - procedural noise API
 

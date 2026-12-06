@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Providers;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -7,8 +8,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiModels : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-model";
+
+		/// <inheritdoc/>
+		public override string Description => "Lists configured LLM models and modifiers and parses or composes full model names of the form Provider$Model.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-model");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-model.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.model";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.model - LLM names API
 

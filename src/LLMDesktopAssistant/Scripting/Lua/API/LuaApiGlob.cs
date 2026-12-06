@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils.Files;
 using LLMDesktopAssistant.Utils.Patterns;
 
@@ -12,8 +13,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiGlob : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "glob";
+
+		/// <inheritdoc/>
+		public override string Description => "Glob pattern matching for text and paths without touching the filesystem.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.glob");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.glob.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "glob";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- glob - glob pattern matching API
 

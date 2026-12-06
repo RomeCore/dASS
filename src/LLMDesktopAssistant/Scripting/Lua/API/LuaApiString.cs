@@ -3,6 +3,7 @@ using System.Text;
 using AsyncLua;
 using AsyncLua.Libraries;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -13,8 +14,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiString : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "string";
+
+		/// <inheritdoc/>
+		public override string Description => "String helpers beyond the built-in library: splitting, trimming, prefix and suffix checks, slugs, wrapping, truncation, padding and line splitting.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.string");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.string.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "string";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- string - extended string utilities
 

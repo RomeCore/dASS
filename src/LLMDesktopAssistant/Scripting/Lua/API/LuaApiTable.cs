@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -10,8 +11,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiTable : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "table";
+
+		/// <inheritdoc/>
+		public override string Description => "Table helpers beyond the built-in library: array checks, search, map/filter/reduce, slicing, keys and values, merging, cloning and iteration.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.table");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.table.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "table";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- table - extended table utilities
 

@@ -2,6 +2,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using Material.Icons;
 
@@ -15,8 +16,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: false)]
 	public class LuaApiToolResult : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-tool-result";
+
+		/// <inheritdoc/>
+		public override string Description => "Writes output, progress, status and attachments into the result of the tool call that is running right now, through dass.tool.result.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-tool-result");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-tool-result.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.tool.result";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.tool.result - reactive tool result API
 

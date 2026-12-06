@@ -2,6 +2,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Services.Agents;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting.Context.Notifications;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -20,8 +21,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		IAgentManagementService agentManager
 	) : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-notification";
+
+		/// <inheritdoc/>
+		public override string Description => "Pushes notifications into the chat's prompt pool so the agents, or only some of them, read them in their next request.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-notification");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-notification.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.notification";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.notification - prompt notifications
 

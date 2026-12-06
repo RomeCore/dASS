@@ -2,6 +2,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.LLM.Domain;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.Tools.Execution.Calls;
@@ -16,8 +17,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiTools : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-tool";
+
+		/// <inheritdoc/>
+		public override string Description => "Calls and lists the registered assistant tools from Lua through dass.tool.call and dass.tool.list.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-tool");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-tool.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.tool";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.tool - assistant's tool system
 

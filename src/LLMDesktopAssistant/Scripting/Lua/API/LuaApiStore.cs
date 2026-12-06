@@ -3,6 +3,7 @@ using System.Text;
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua.Store;
 using LLMDesktopAssistant.Utils;
 
@@ -26,6 +27,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private const string DefaultStoreName = "shared";
 		private const string WorkdirStoreRoot = "store";
 		private const string UserStoreRoot = "store";
+
+		/// <inheritdoc/>
+		public override string Name => "store";
+
+		/// <inheritdoc/>
+		public override string Description => "Persistent keyed stores in chat memory, the application, the chat database or JSON files.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.store");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.store.description");
 
 		/// <inheritdoc />
 		public override string? Namespace => "store";

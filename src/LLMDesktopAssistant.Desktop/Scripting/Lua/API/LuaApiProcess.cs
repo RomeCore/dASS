@@ -9,6 +9,7 @@ using LLMDesktopAssistant.Desktop.Execution;
 using LLMDesktopAssistant.Desktop.Scripting.Lua;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.LLM.Settings;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting;
 using LLMDesktopAssistant.Scripting.Lua;
 using LLMDesktopAssistant.Scripting.Lua.API;
@@ -22,8 +23,22 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiProcess : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "process";
+
+		/// <inheritdoc/>
+		public override string Description => "Starts processes and interactive terminals, reads their output, writes their input and kills them.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.process");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.process.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "process";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- process - process execution API
 

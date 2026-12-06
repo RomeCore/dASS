@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua.Logs;
 using LLMDesktopAssistant.Utils;
 
@@ -14,8 +15,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi]
 	public class LuaApiLogRead(LuaLogFeed feed) : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-log-read";
+
+		/// <inheritdoc/>
+		public override string Description => "Reads the application log buffer and subscribes to new events, filtered by level, text or sequence.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-log-read");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-log-read.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.log";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.log - reading API
 

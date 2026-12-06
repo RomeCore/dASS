@@ -1,6 +1,7 @@
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -13,8 +14,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiImage : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "image";
+
+		/// <inheritdoc/>
+		public override string Description => "Loads, edits and saves image files, base64 data and URLs through the global image namespace.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.image");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.image.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "image";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 		--- image - Image loading, manipulation and saving API
 

@@ -10,6 +10,26 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	public abstract class LuaApiBase : Disposable
 	{
 		/// <summary>
+		/// Gets the API name, used for identification and dependency resolution.
+		/// </summary>
+		public abstract string Name { get; }
+
+		/// <summary>
+		/// Gets the localized, display name of the API.
+		/// </summary>
+		public virtual LocaleKeyBase NameKey => field ??= Locale.GetConstKey(Name);
+
+		/// <summary>
+		/// Gets the model-facing short description of the API.
+		/// </summary>
+		public abstract string Description { get; }
+
+		/// <summary>
+		/// Gets the localized, display description of the API.
+		/// </summary>
+		public virtual LocaleKeyBase DescriptionKey => field ??= Locale.GetConstKey(Description);
+
+		/// <summary>
 		/// Gets the name of the Lua namespace for this API. Examples: "dass.agent", "fs", "image", etc.
 		/// </summary>
 		public virtual string? Namespace => null;

@@ -41,6 +41,7 @@ domain.screen.section.entity.attribute
 | `forms` | HITL forms: choice, confirm, input, file picker |
 | `webui` | Blazor web UI |
 | `mcp` | MCP servers |
+| `lua` | Native Lua API hosts: `lua.api.<name>` and `lua.api.<name>.description` |
 | `status` | Reserved for tool execution statuses (prefer `tool.status.*` instead) |
 
 ## Attributes (last segment)

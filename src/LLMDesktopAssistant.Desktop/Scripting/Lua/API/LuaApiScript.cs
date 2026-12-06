@@ -3,6 +3,7 @@ using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Desktop.Scripting.ExternalProcess;
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting;
 using LLMDesktopAssistant.Scripting.Lua;
 using LLMDesktopAssistant.Scripting.Lua.API;
@@ -24,11 +25,18 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 		IChatSettingsService chatSettings,
 		IServiceProvider services) : LuaApiBase
 	{
-		private const string namespaceName = "script";
-		private const int defaultTimeoutSeconds = 300;
-		private const int maximumErrorLength = 4000;
-		private const string timeoutOption = "timeout_seconds";
+		/// <inheritdoc/>
+		public override string Name => "script";
 
+		/// <inheritdoc/>
+		public override string Description => "Runs code in out-of-process script languages such as Python, PowerShell, bash and batch, returning the JSON they print.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.script");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.script.description");
+		
 		/// <inheritdoc/>
 		public override string? Namespace => namespaceName;
 
@@ -96,6 +104,11 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			  local term, terr = script.powershell.run_terminal("Write-Host 'hello'; Read-Host")
 			  if term then msg:append_data(term) else print(terr) end
 			""".Replace("$SCRIPT_ENGINES$", string.Join(", ", registry.LanguageNames.Select(name => $"{namespaceName}.{name}")));
+
+		private const string namespaceName = "script";
+		private const int defaultTimeoutSeconds = 300;
+		private const int maximumErrorLength = 4000;
+		private const string timeoutOption = "timeout_seconds";
 
 		/// <inheritdoc/>
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)

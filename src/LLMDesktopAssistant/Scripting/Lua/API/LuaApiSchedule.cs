@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua.Scheduling;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
@@ -14,11 +15,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 	[LuaApi(chatScoped: true)]
 	public class LuaApiSchedule(ChatScheduler scheduler) : LuaApiBase
 	{
-		private const int maxJobs = 256;
-		private const int minPeriodMs = 50;
+		/// <inheritdoc/>
+		public override string Name => "dass-schedule";
 
+		/// <inheritdoc/>
+		public override string Description => "Schedules chat-scoped Lua callbacks by millisecond period, cron expression or single Unix timestamp through dass.schedule.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-schedule");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-schedule.description");
+
+		/// <inheritdoc />
 		public override string? Namespace => "dass.schedule";
 
+		/// <inheritdoc />
 		public override string? Manuals => """
 			--- dass.schedule - chat scheduler
 
@@ -138,6 +150,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				print("job " .. handle.id .. " failed " .. count .. "x: " .. err)
 			  end)
 			""";
+
+		private const int maxJobs = 256;
+		private const int minPeriodMs = 50;
 
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{

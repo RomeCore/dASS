@@ -1,6 +1,7 @@
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Hooks;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua.Addons;
 using LLMDesktopAssistant.StructuredValues.Converters;
 using LLMDesktopAssistant.Utils;
@@ -17,8 +18,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		RuntimeHookAddonSource runtimeHooks
 	) : LuaApiBase
 	{
+		/// <inheritdoc/>
+		public override string Name => "dass-hook";
+
+		/// <inheritdoc/>
+		public override string Description => "Fires the chat's hooks for an event with dass.hook.call and registers new ones with dass.hook.register.";
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-hook");
+
+		/// <inheritdoc/>
+		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-hook.description");
+
+		/// <inheritdoc/>
 		public override string? Namespace => "dass.hook";
 
+		/// <inheritdoc/>
 		public override string? Manuals => """
 			--- dass.hook - hook dispatch and registration
 
