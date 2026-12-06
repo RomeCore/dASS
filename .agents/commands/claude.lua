@@ -17,16 +17,28 @@ if not msg then
 	return false
 end
 
--- Spawn first: a PATH probe lies when the process PATH is trimmed (cmd.exe is the
--- classic case), so only diagnose after the spawn has actually failed.
-local prompt = command_args.rest
-local term, err = process.run_terminal("claude", prompt and { prompt } or nil)
-if not term then
-	if process.which("claude") == nil then
-		msg.error = "Claude Code is not on PATH."
-	else
-		msg.error = err
+-- npm installs two shims on Windows: an extensionless shell script and 'claude.cmd'.
+-- CreateProcess only understands the .cmd, so the extensionless file must not win the lookup.
+local function resolve()
+	for _, name in ipairs({ "claude.cmd", "claude.exe", "claude.bat", "claude" }) do
+		local path = process.which(name)
+		if path then
+			return path
+		end
 	end
+	return nil
+end
+
+local exe = resolve()
+if not exe then
+	msg.error = "Claude Code is not on PATH."
+	return false
+end
+
+local prompt = command_args.rest
+local term, err = process.run_terminal(exe, prompt and { prompt } or nil)
+if not term then
+	msg.error = err
 	return false
 end
 
