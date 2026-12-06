@@ -1,33 +1,33 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-			 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings"
-			 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
-			 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
-			 xmlns:loc="using:LLMDesktopAssistant.Localization"
-			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
-			 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.ChatScriptsSettingsView"
-			 x:DataType="local:ChatScriptsSettingsViewModel"
-			 x:Name="VMRoot">
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings"
+						 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
+						 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.ChatScriptsSettingsView"
+						 x:DataType="local:ChatScriptsSettingsViewModel"
+						 x:Name="VMRoot">
 
 	<StackPanel Margin="8" Spacing="8">
 
 		<!-- Scriptset selection -->
-		<Grid ColumnDefinitions="*,Auto,Auto,Auto">
+		<Grid ColumnDefinitions="*,Auto,Auto">
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.scripts.settings}"
-					   FontSize="{DynamicResource FontSizeL}"
-					   FontWeight="Bold"
-					   VerticalAlignment="Center"/>
+								 Text="{loc:Loc settings.scripts.settings}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"
+								 VerticalAlignment="Center"/>
 
 			<ComboBox Grid.Column="1"
-					  ItemsSource="{x:Static set:InheritanceLevelItem.AllProfile}"
-					  SelectedItem="{Binding SelectedScriptsetInheritance}"
-					  VerticalAlignment="Center"
-					  Margin="0,0,8,0"
-					  MinWidth="120">
+								ItemsSource="{x:Static set:InheritanceLevelItem.AllProfile}"
+								SelectedItem="{Binding SelectedScriptsetInheritance}"
+								VerticalAlignment="Center"
+								Margin="0,0,8,0"
+								MinWidth="120">
 
 				<ComboBox.ItemTemplate>
 					<DataTemplate x:DataType="set:InheritanceLevelItem">
@@ -37,43 +37,43 @@
 
 			</ComboBox>
 			
-			<ToggleButton Grid.Column="2"
-						  Classes="solid"
-						  Margin="0,0,8,0"
-						  Padding="8,4"
-						  VerticalAlignment="Center"
-						  IsVisible="{Binding List.HasProblems}"
-						  IsChecked="{Binding List.OnlyProblems, Mode=TwoWay}"
-						  ToolTip.Tip="{loc:Loc settings.scripts.problems.hint}">
-				<StackPanel Orientation="Horizontal" Spacing="4">
-					<ico:VisualIcon Kind="AlertCircle" Width="14" Height="14"/>
-					<TextBlock Text="{loc:Loc {Binding List.ProblemText}}" VerticalAlignment="Center"/>
-				</StackPanel>
-			</ToggleButton>
-
-			<Button Grid.Column="3"
-					Command="{Binding List.RefreshCommand}"
-					Classes="icon"
-					ToolTip.Tip="{loc:Loc settings.scripts.refresh}">
+			<Button Grid.Column="2"
+							Command="{Binding List.RefreshCommand}"
+							Classes="icon"
+							ToolTip.Tip="{loc:Loc settings.scripts.refresh}">
 				<ico:VisualIcon Kind="Refresh"/>
 			</Button>
 		</Grid>
 		
 		<TextBlock Text="{loc:Loc settings.scripts.available.hint}"
-				   Opacity="0.6"
-				   TextWrapping="Wrap"/>
+							 Opacity="0.6"
+							 TextWrapping="Wrap"/>
 
 		<CheckBox Content="{loc:Loc settings.scripts.enabled_by_default}"
-				  IsChecked="{Binding EffectiveScriptset.EnabledByDefault, Mode=TwoWay}"/>
+							IsChecked="{Binding EffectiveScriptset.EnabledByDefault, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.scripts.enabled_by_default.hint}"
-				   Opacity="0.5"
-				   FontSize="11"
-				   Margin="24,0,0,4"
-				   TextWrapping="Wrap"/>
+							 Opacity="0.5"
+							 FontSize="11"
+							 Margin="24,0,0,4"
+							 TextWrapping="Wrap"/>
 
 		<!-- Search + list -->
-		<cards:AddonListView DataContext="{Binding List}"/>
+		<cards:AddonListView DataContext="{Binding List}">
+			<cards:AddonListView.RightSearchContent>
+				<ToggleButton Grid.Column="2"
+											Classes="solid"
+											VerticalAlignment="Center"
+											IsVisible="{Binding #VMRoot.DataContext.List.HasProblems}"
+											IsChecked="{Binding #VMRoot.DataContext.List.OnlyProblems, Mode=TwoWay}"
+											ToolTip.Tip="{loc:Loc settings.scripts.problems.hint}">
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<ico:VisualIcon Kind="AlertCircle" Width="14" Height="14"/>
+						<TextBlock Text="{loc:Loc {Binding #VMRoot.DataContext.List.ProblemText}}" VerticalAlignment="Center"/>
+					</StackPanel>
+				</ToggleButton>
+			</cards:AddonListView.RightSearchContent>
+		</cards:AddonListView>
 
 	</StackPanel>
 
