@@ -304,12 +304,13 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 			if (query.Length > 0)
 			{
+				const int maxResults = 30;
 				// The search service answers in relevance order, so the result is kept as a list: the order it comes
 				// in is the order the hits are shown in.
 				found = _searchService is not null
-					? [.. _searchService.Search(query, _pairs.Select(pair => pair.Addon), maxResults: 0)
+					? [.. _searchService.Search(query, _pairs.Select(pair => pair.Addon), maxResults: maxResults)
 						.Select(result => result.Addon)]
-					: [.. _pairs.Where(pair => Matches(pair.Addon, query)).Select(pair => pair.Addon)];
+					: [.. _pairs.Where(pair => Matches(pair.Addon, query)).Select(pair => pair.Addon).Take(maxResults)];
 			}
 
 			var matching = found is null ? null : new HashSet<TAddon>(found);
