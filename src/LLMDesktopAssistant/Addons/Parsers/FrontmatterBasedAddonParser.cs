@@ -327,11 +327,19 @@ namespace LLMDesktopAssistant.Addons.Parsers
 
 				// === Display metadata ===
 
-				if (frontmatterDocument.TryRequest("title", ref diagnostic, out string title) && !string.IsNullOrWhiteSpace(title))
-					result.NameKey = Locale.GetConstKey(title.Trim());
+				var hasDisplayName = frontmatterDocument.TryRequest("display-name", ref diagnostic, out LocaleKeyBase displayName);
+				var hasTitle = frontmatterDocument.TryRequest("title", ref diagnostic, out LocaleKeyBase titleKey);
 
-				if (frontmatterDocument.TryRequest("category", ref diagnostic, out string category) && !string.IsNullOrWhiteSpace(category))
-					result.CategoryKey = Locale.GetConstKey(category.Trim());
+				if (hasDisplayName)
+					result.NameKey = displayName;
+				else if (hasTitle)
+					result.NameKey = titleKey;
+
+				if (frontmatterDocument.TryRequest("display-description", ref diagnostic, out LocaleKeyBase displayDescription))
+					result.DescriptionKey = displayDescription;
+
+				if (frontmatterDocument.TryRequest("category", ref diagnostic, out LocaleKeyBase category))
+					result.CategoryKey = category;
 
 				result.AdditionalProperties = frontmatterDocument.GetAdditionalProperties();
 			}

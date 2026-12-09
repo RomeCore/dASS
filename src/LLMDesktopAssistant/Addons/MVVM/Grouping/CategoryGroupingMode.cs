@@ -21,7 +21,7 @@ namespace LLMDesktopAssistant.Addons.MVVM.Grouping
 		/// <inheritdoc/>
 		public override AddonGroupKey? GetGroupKey(TAddon addon) => new()
 		{
-			Id = $"category:{addon.CategoryKey?.RawValue ?? "unknown"}",
+			Id = $"category:{addon.CategoryKey?.Value ?? "unknown"}",
 			Title = addon.CategoryKey ?? Locale.GetKey("card.group.uncategorized"),
 			Icon = MaterialIconKind.FolderOutline
 		};

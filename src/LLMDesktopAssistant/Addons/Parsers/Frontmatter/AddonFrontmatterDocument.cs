@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.StructuredValues;
 using LLMDesktopAssistant.StructuredValues.Const;
 using LLMDesktopAssistant.StructuredValues.Converters;
@@ -60,6 +61,11 @@ namespace LLMDesktopAssistant.Addons.Parsers.Frontmatter
 			if (typeof(T) == typeof(JsonObject))
 			{
 				return (AddonFrontmatterPropertyParser<T>)(object)AddonFrontmatterJsonObjectPropertyParser.Instance;
+			}
+
+			if (typeof(T) == typeof(LocaleKeyBase))
+			{
+				return (AddonFrontmatterPropertyParser<T>)(object)AddonFrontmatterLocaleKeyPropertyParser.Instance;
 			}
 
 			if (typeof(T).IsEnum)

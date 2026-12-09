@@ -5,7 +5,6 @@ using LLMDesktopAssistant.Addons.MVVM.Grouping;
 using LLMDesktopAssistant.Addons.Search;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.Localization;
-using LLMDesktopAssistant.Tools;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Addons.MVVM
