@@ -22,7 +22,7 @@ public class SpecifierDecisionItem
 	{
 		Value = value;
 		var key = $"tool.specifier.decision.{value.ToString().ToLower()}";
-		DisplayName = LocalizationManager.LocalizeStatic(key);
+		DisplayName = Locale.Get(key);
 
 		// Fallback to enum name if localization missing
 		if (DisplayName == key || string.IsNullOrEmpty(DisplayName))
@@ -57,7 +57,7 @@ public class SpecifierUnionModeItem
 	{
 		Value = value;
 		var key = $"tool.specifier.union_mode.{value.ToString().ToLower()}";
-		DisplayName = LocalizationManager.LocalizeStatic(key);
+		DisplayName = Locale.Get(key);
 
 		// Fallback to enum name if localization missing
 		if (DisplayName == key || string.IsNullOrEmpty(DisplayName))
@@ -92,7 +92,7 @@ public class SpecifierAggregationModeItem
 	{
 		Value = value;
 		var key = $"tool.specifier.aggregation_mode.{value.ToString().ToLower()}";
-		DisplayName = LocalizationManager.LocalizeStatic(key);
+		DisplayName = Locale.Get(key);
 
 		// Fallback to enum name if localization missing
 		if (DisplayName == key || string.IsNullOrEmpty(DisplayName))

@@ -288,10 +288,10 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 		private static string Describe(string owner, ToolSyncKey key)
 		{
 			var target = key.Kind == ToolSyncKeyKind.AllFiles
-				? LocalizationManager.LocalizeStatic("tool.status.sync.all_files")
+				? Locale.Get("tool.status.sync.all_files")
 				: key.Value;
 
-			return LocalizationManager.LocalizeStaticFormat("tool.status.sync.waiting", $"{owner} · {target}");
+			return Locale.Format("tool.status.sync.waiting", $"{owner} · {target}");
 		}
 
 		private static bool Conflicts(ToolSyncKey held, ToolSyncKey requested)

@@ -144,7 +144,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 							ctx.Call.SetStatusTitle(
 								$"**{path.MarkdownEscape()}** → **{pattern.MarkdownEscape()}** "
-								+ LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.found_count", found));
+								+ Locale.Format("tool.status.fs-glob.found_count", found));
 						}
 
 						if (limit > 0 && found >= limit)
@@ -155,7 +155,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 						ctx.Call.SetStatus(MaterialIconKind.FolderMultiple,
 							$"**{path.MarkdownEscape()}** → **{pattern.MarkdownEscape()}** "
-							+ LocalizationManager.LocalizeStaticFormat("tool.status.fs-glob.results", found));
+							+ Locale.Format("tool.status.fs-glob.results", found));
 
 						return ToolExecutionResult.Succeeded;
 					}

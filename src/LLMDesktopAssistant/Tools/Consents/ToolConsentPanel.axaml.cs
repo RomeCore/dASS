@@ -23,8 +23,8 @@ public partial class ToolConsentPanel : UserControl
 
 		NoteComboBox.ItemsSource = new[]
 		{
-			LocalizationManager.LocalizeStatic("tool.call.note.wait"),
-			LocalizationManager.LocalizeStatic("tool.call.note.try_another_tool")
+			Locale.Get("tool.call.note.wait"),
+			Locale.Get("tool.call.note.try_another_tool")
 		};
 
 		MemorizationComboBox.ItemsSource = ToolMemorizationOptions.Create();

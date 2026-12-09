@@ -21,7 +21,7 @@ namespace LLMDesktopAssistant.Localization
 			{
 				if (!_isValueCached)
 				{
-					_cachedValue = LocalizationManager.TryLocalizeStatic(Key);
+					_cachedValue = Locale.TryGet(Key);
 					_isValueCached = true;
 					return _cachedValue;
 				}

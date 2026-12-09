@@ -26,12 +26,12 @@ namespace LLMDesktopAssistant.LLM.Settings
 		static InheritanceLevelItem()
 		{
 			AllProfile = [
-				new() { Value = ChatSettingsInheritanceLevel.Profile, DisplayName = LocalizationManager.LocalizeStatic("settings.scope.profile") },
-				new() { Value = ChatSettingsInheritanceLevel.Application, DisplayName = LocalizationManager.LocalizeStatic("settings.scope.application") },
+				new() { Value = ChatSettingsInheritanceLevel.Profile, DisplayName = Locale.Get("settings.scope.profile") },
+				new() { Value = ChatSettingsInheritanceLevel.Application, DisplayName = Locale.Get("settings.scope.application") },
 			];
 
 			AllAgent = [
-				new() { Value = ChatSettingsInheritanceLevel.Agent, DisplayName = LocalizationManager.LocalizeStatic("settings.scope.agent") },
+				new() { Value = ChatSettingsInheritanceLevel.Agent, DisplayName = Locale.Get("settings.scope.agent") },
 				.. AllProfile,
 			];
 		}

@@ -98,7 +98,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					if (secrets.HasSecrets)
 					{
 						ctx.Call.SetStatus(directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode,
-							LocalizationManager.LocalizeStaticFormat("tool.status.fs-read_entry.secrets", $"**{path}**"));
+							Locale.Format("tool.status.fs-read_entry.secrets", $"**{path}**"));
 
 						return new PreviewToolExecutionResult
 						{

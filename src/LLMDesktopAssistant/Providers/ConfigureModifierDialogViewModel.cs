@@ -44,8 +44,8 @@ namespace LLMDesktopAssistant.Providers
 		/// Gets the title text of the dialog.
 		/// </summary>
 		public string TitleText => IsEditMode
-			? LocalizationManager.LocalizeStatic("model.modifier.edit.title")
-			: LocalizationManager.LocalizeStatic("model.modifier.add.title");
+			? Locale.Get("model.modifier.edit.title")
+			: Locale.Get("model.modifier.add.title");
 
 		private string? _errorMessage;
 		/// <summary>
@@ -76,15 +76,15 @@ namespace LLMDesktopAssistant.Providers
 		/// </summary>
 		public List<ModifierReasoningLevelItem> ReasoningLevels { get; } =
 		[
-			new() { Value = ReasoningMode.Default, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.default") },
-			new() { Value = ReasoningMode.Disabled, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.disabled") },
-			new() { Value = ReasoningMode.None, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.none") },
-			new() { Value = ReasoningMode.Minimal, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.minimal") },
-			new() { Value = ReasoningMode.Low, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.low") },
-			new() { Value = ReasoningMode.Medium, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.medium") },
-			new() { Value = ReasoningMode.High, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.high") },
-			new() { Value = ReasoningMode.XHigh, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.xhigh") },
-			new() { Value = ReasoningMode.Maximum, DisplayName = LocalizationManager.LocalizeStatic("model.modifier.reasoning.maximum") },
+			new() { Value = ReasoningMode.Default, DisplayName = Locale.Get("model.modifier.reasoning.default") },
+			new() { Value = ReasoningMode.Disabled, DisplayName = Locale.Get("model.modifier.reasoning.disabled") },
+			new() { Value = ReasoningMode.None, DisplayName = Locale.Get("model.modifier.reasoning.none") },
+			new() { Value = ReasoningMode.Minimal, DisplayName = Locale.Get("model.modifier.reasoning.minimal") },
+			new() { Value = ReasoningMode.Low, DisplayName = Locale.Get("model.modifier.reasoning.low") },
+			new() { Value = ReasoningMode.Medium, DisplayName = Locale.Get("model.modifier.reasoning.medium") },
+			new() { Value = ReasoningMode.High, DisplayName = Locale.Get("model.modifier.reasoning.high") },
+			new() { Value = ReasoningMode.XHigh, DisplayName = Locale.Get("model.modifier.reasoning.xhigh") },
+			new() { Value = ReasoningMode.Maximum, DisplayName = Locale.Get("model.modifier.reasoning.maximum") },
 		];
 
 		/// <summary>
@@ -138,19 +138,19 @@ namespace LLMDesktopAssistant.Providers
 
 			if (string.IsNullOrWhiteSpace(EditingModifier.Name))
 			{
-				ErrorMessage = LocalizationManager.LocalizeStatic("model.modifier.name.required.error");
+				ErrorMessage = Locale.Get("model.modifier.name.required.error");
 				return;
 			}
 
 			if (EditingModifier.Name.Contains('$'))
 			{
-				ErrorMessage = LocalizationManager.LocalizeStatic("model.modifier.name.invalid.error");
+				ErrorMessage = Locale.Get("model.modifier.name.invalid.error");
 				return;
 			}
 
 			if (_configuration.Modifiers.Any(m => !ReferenceEquals(m, EditingModifier) && m.Name == EditingModifier.Name))
 			{
-				ErrorMessage = LocalizationManager.LocalizeStatic("model.modifier.name.duplicate.error");
+				ErrorMessage = Locale.Get("model.modifier.name.duplicate.error");
 				return;
 			}
 

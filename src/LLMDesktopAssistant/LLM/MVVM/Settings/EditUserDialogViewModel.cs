@@ -32,12 +32,12 @@ namespace LLMDesktopAssistant.LLM.Settings
 		/// <summary>
 		/// Gets the localized dialog title.
 		/// </summary>
-		public string TitleText => LocalizationManager.LocalizeStatic(IsEditMode ? "settings.user.edit.title" : "settings.user.add.title");
+		public string TitleText => Locale.Get(IsEditMode ? "settings.user.edit.title" : "settings.user.add.title");
 
 		/// <summary>
 		/// Gets the localized confirm button text.
 		/// </summary>
-		public string ConfirmButtonText => LocalizationManager.LocalizeStatic(IsEditMode ? "common.save" : "common.add");
+		public string ConfirmButtonText => Locale.Get(IsEditMode ? "common.save" : "common.add");
 
 		private string _login = string.Empty;
 		/// <summary>
@@ -157,7 +157,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 
 			if (string.IsNullOrWhiteSpace(Login))
 			{
-				ErrorMessage = LocalizationManager.LocalizeStatic("settings.user.login_required.error");
+				ErrorMessage = Locale.Get("settings.user.login_required.error");
 				return;
 			}
 
@@ -214,7 +214,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 		{
 			var files = await App.MainTopLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.user.select_image.title"),
+				Title = Locale.Get("settings.user.select_image.title"),
 				FileTypeFilter =
 				[
 					new("Image files")

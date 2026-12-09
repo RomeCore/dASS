@@ -227,17 +227,17 @@ namespace LLMDesktopAssistant.Providers
 			var name = CustomModelName.Trim();
 			if (string.IsNullOrEmpty(name))
 			{
-				CustomModelError = LocalizationManager.LocalizeStatic("settings.provider.custom.name.required.error");
+				CustomModelError = Locale.Get("settings.provider.custom.name.required.error");
 				return;
 			}
 			if (name.Contains('$'))
 			{
-				CustomModelError = LocalizationManager.LocalizeStatic("settings.provider.custom.name.invalid.error");
+				CustomModelError = Locale.Get("settings.provider.custom.name.invalid.error");
 				return;
 			}
 			if (CustomModels.Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)))
 			{
-				CustomModelError = LocalizationManager.LocalizeStatic("settings.provider.custom.name.duplicate.error");
+				CustomModelError = Locale.Get("settings.provider.custom.name.duplicate.error");
 				return;
 			}
 
@@ -290,16 +290,16 @@ namespace LLMDesktopAssistant.Providers
 				{
 					await _modelManager.RefreshModelsAsync(EditingProvider);
 					RefreshModelList();
-					ConnectionTestResult = LocalizationManager.LocalizeStatic("settings.provider.connection.success");
+					ConnectionTestResult = Locale.Get("settings.provider.connection.success");
 				}
 				else
 				{
-					ConnectionTestResult = LocalizationManager.LocalizeStatic("settings.provider.connection.failure");
+					ConnectionTestResult = Locale.Get("settings.provider.connection.failure");
 				}
 			}
 			catch (Exception ex)
 			{
-				ConnectionTestResult = LocalizationManager.LocalizeStaticFormat("settings.provider.connection.error", ex.Message);
+				ConnectionTestResult = Locale.Format("settings.provider.connection.error", ex.Message);
 			}
 			finally
 			{
@@ -318,12 +318,12 @@ namespace LLMDesktopAssistant.Providers
 			{
 				var result = await _modelManager.CheckConnectionAsync(EditingProvider);
 				ConnectionTestResult = result
-					? LocalizationManager.LocalizeStatic("settings.provider.connection.success")
-					: LocalizationManager.LocalizeStatic("settings.provider.connection.failure");
+					? Locale.Get("settings.provider.connection.success")
+					: Locale.Get("settings.provider.connection.failure");
 			}
 			catch (Exception ex)
 			{
-				ConnectionTestResult = LocalizationManager.LocalizeStaticFormat("settings.provider.connection.error", ex.Message);
+				ConnectionTestResult = Locale.Format("settings.provider.connection.error", ex.Message);
 			}
 			finally
 			{

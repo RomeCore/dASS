@@ -156,14 +156,14 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				{
 					ctx.Call.SetResult("No real roots found in the specified range. Try 'math-solve-complex' for complex roots.");
 					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus,
-						LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.no_roots", $"`{equation}`"));
+						Locale.Format("tool.status.math-solve.no_roots", $"`{equation}`"));
 					return ToolExecutionResult.Succeeded;
 				}
 
 				var formatted = string.Join(", ", roots.Select(r => r.ToString("G", CultureInfo.InvariantCulture)));
 				ctx.Call.SetResult($"Roots found for '{variable}': {formatted}");
 				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus,
-					LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.status", $"`{equation}`", roots.Length));
+					Locale.Format("tool.status.math-solve.status", $"`{equation}`", roots.Length));
 				return ToolExecutionResult.Succeeded;
 			}
 			catch (MathEvaluationException mex)
@@ -212,7 +212,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				var formatted = string.Join(", ", roots.Select(r => FormatComplex(r)));
 				ctx.Call.SetResult($"Complex roots found for '{variable}': {formatted}");
 				ctx.Call.SetStatus(Material.Icons.MaterialIconKind.Abacus,
-					LocalizationManager.LocalizeStaticFormat("tool.status.math-solve.status", $"`{equation}`", roots.Length));
+					Locale.Format("tool.status.math-solve.status", $"`{equation}`", roots.Length));
 				return ToolExecutionResult.Succeeded;
 			}
 			catch (MathEvaluationException mex)

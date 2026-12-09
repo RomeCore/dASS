@@ -725,10 +725,10 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			{
 				var confirm = new ConfirmDialogViewModel
 				{
-					Title = LocalizationManager.LocalizeStatic("chat.delete.title"),
-					Description = LocalizationManager.LocalizeStatic("chat.delete.description"),
-					ConfirmText = LocalizationManager.LocalizeStatic("common.delete"),
-					CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+					Title = Locale.Get("chat.delete.title"),
+					Description = Locale.Get("chat.delete.description"),
+					ConfirmText = Locale.Get("common.delete"),
+					CancelText = Locale.Get("common.cancel"),
 					IsDanger = true
 				};
 
@@ -929,7 +929,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 		private void CreateChat()
 		{
-			var newChat = ChatManager.CreateChat(LocalizationManager.LocalizeStatic("chat.new"));
+			var newChat = ChatManager.CreateChat(Locale.Get("chat.new"));
 			var newAvailableChat = CreateAvailableChatViewModel(newChat);
 			AvailableChats.Insert(0, newAvailableChat);
 			OpenChat(newAvailableChat, true);
@@ -938,7 +938,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 		private void CreateTemporaryChat()
 		{
-			var chatScope = ChatManager.OpenMemoryChat(LocalizationManager.LocalizeStatic("chat.new_temporary"));
+			var chatScope = ChatManager.OpenMemoryChat(Locale.Get("chat.new_temporary"));
 			var chat = chatScope.ServiceProvider.GetRequiredService<Chat>();
 			AvailableChatViewModel newAvailableChatViewModel = null!;
 			newAvailableChatViewModel = new AvailableChatViewModel

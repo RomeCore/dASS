@@ -22,7 +22,7 @@ public class ToolApprovalLevelItem
 	{
 		Value = value;
 		var key = $"settings.tool.approval_level.{(value?.ToString().ToLower() ?? "default")}";
-		DisplayName = LocalizationManager.LocalizeStatic(key);
+		DisplayName = Locale.Get(key);
 	}
 
 	/// <summary>

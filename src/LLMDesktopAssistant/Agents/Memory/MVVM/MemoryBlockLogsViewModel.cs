@@ -174,7 +174,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.logs.search.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.logs.search.error"), ex.Message);
 			}
 		}
 
@@ -196,7 +196,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.logs.time_search.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.logs.time_search.error"), ex.Message);
 			}
 		}
 
@@ -204,16 +204,16 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var vm = new AddLogDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.log.add.title"),
-				Placeholder = LocalizationManager.LocalizeStatic("settings.memory.log.add.placeholder"),
-				ImportanceLabel = LocalizationManager.LocalizeStatic("settings.memory.logs.importance.label"),
-				BeginLabel = LocalizationManager.LocalizeStatic("settings.memory.log.begin.label"),
-				EndLabel = LocalizationManager.LocalizeStatic("settings.memory.log.end.label"),
-				TimelineLabel = LocalizationManager.LocalizeStatic("settings.memory.log.timeline.label"),
-				OrdinalLabel = LocalizationManager.LocalizeStatic("settings.memory.log.ordinal.label"),
-				DetailsLabel = LocalizationManager.LocalizeStatic("settings.memory.log.details.label"),
-				SubmitText = LocalizationManager.LocalizeStatic("settings.memory.logs.add.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel")
+				Title = Locale.Get("settings.memory.log.add.title"),
+				Placeholder = Locale.Get("settings.memory.log.add.placeholder"),
+				ImportanceLabel = Locale.Get("settings.memory.logs.importance.label"),
+				BeginLabel = Locale.Get("settings.memory.log.begin.label"),
+				EndLabel = Locale.Get("settings.memory.log.end.label"),
+				TimelineLabel = Locale.Get("settings.memory.log.timeline.label"),
+				OrdinalLabel = Locale.Get("settings.memory.log.ordinal.label"),
+				DetailsLabel = Locale.Get("settings.memory.log.details.label"),
+				SubmitText = Locale.Get("settings.memory.logs.add.action"),
+				CancelText = Locale.Get("common.cancel")
 			};
 
 			_ = DialogManager.ShowDialogAsync(vm);
@@ -234,11 +234,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 					timeLineOrdinalEnd: result.TimeLineOrdinalEnd,
 					timeLineDetailsEnd: result.TimeLineDetailsEnd);
 
-				ShowSuccess(LocalizationManager.LocalizeStaticFormat("settings.memory.log.add.success", appended.Id));
+				ShowSuccess(Locale.Format("settings.memory.log.add.success", appended.Id));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.log.add.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.log.add.error"), ex.Message);
 			}
 		}
 
@@ -246,10 +246,10 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.logs.clear.title"),
-				Description = LocalizationManager.LocalizeStatic("settings.memory.logs.clear.confirm"),
-				ConfirmText = LocalizationManager.LocalizeStatic("settings.memory.logs.clear.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("settings.memory.logs.clear.title"),
+				Description = Locale.Get("settings.memory.logs.clear.confirm"),
+				ConfirmText = Locale.Get("settings.memory.logs.clear.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 
@@ -266,12 +266,12 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 				RaisePropertyChanged(nameof(HasResults));
 
 				ServiceRegistry.Provider.GetRequiredService<IToastService>().ShowSuccess(
-					LocalizationManager.LocalizeStatic("settings.memory.logs.clear.success"),
-					LocalizationManager.LocalizeStaticFormat("settings.memory.logs.clear.result", count));
+					Locale.Get("settings.memory.logs.clear.success"),
+					Locale.Format("settings.memory.logs.clear.result", count));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.logs.clear.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.logs.clear.error"), ex.Message);
 			}
 		}
 
@@ -379,10 +379,10 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.log.delete.title"),
-				Description = LocalizationManager.LocalizeStaticFormat("settings.memory.log.delete.confirm", Id),
-				ConfirmText = LocalizationManager.LocalizeStatic("settings.memory.log.delete.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("settings.memory.log.delete.title"),
+				Description = Locale.Format("settings.memory.log.delete.confirm", Id),
+				ConfirmText = Locale.Get("settings.memory.log.delete.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 
@@ -396,11 +396,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			{
 				await _logStore.HardDeleteAsync(_block, Id);
 				_removed(this);
-				ShowSuccess(LocalizationManager.LocalizeStatic("settings.memory.log.delete.success"));
+				ShowSuccess(Locale.Get("settings.memory.log.delete.success"));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.log.delete.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.log.delete.error"), ex.Message);
 			}
 		}
 

@@ -70,7 +70,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.PowerShell
 		{
 			var result = await App.MainTopLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("env.powershell.select_executable"),
+				Title = Locale.Get("env.powershell.select_executable"),
 				FileTypeFilter = [
 					new FilePickerFileType("Executables") { Patterns = ["*.exe"] },
 					new FilePickerFileType("All files") { Patterns = ["*"] }

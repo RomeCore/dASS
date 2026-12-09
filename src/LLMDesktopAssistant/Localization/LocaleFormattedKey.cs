@@ -41,7 +41,7 @@ namespace LLMDesktopAssistant.Localization
 			{
 				if (!_isValueCached)
 				{
-					var format = LocalizationManager.TryLocalizeStatic(Key);
+					var format = Locale.TryGet(Key);
 					_cachedValue = format is null
 						? null
 						: string.Format(format, FormatArgs.Cast<object?>().ToArray());

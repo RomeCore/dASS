@@ -128,6 +128,8 @@ file name is not the namespace either (`tools.loc` holds the `tool` namespace).
 LocaleKeyBase dynamicKey = Locale.GetKey("tool.name.fs-edit");   // localized lazily
 LocaleKeyBase constKey = Locale.GetConstKey("Edit file");        // static text, no lookup
 string text = Locale.Get("tool.name.fs-edit");
+string? missing = Locale.TryGet("tool.name.fs-edit");            // null instead of the key
+string formatted = Locale.Format("tool.name.fs-edit", count);    // string.Format over the localized template
 ```
 
 ```xml
@@ -382,7 +384,7 @@ public class SomeViewModel : ViewModelBase
 
 Dialogs go through `DialogManager.ShowDialogAsync(vm)` / `DialogManager.CloseDialog(result)` with
 `ConfirmDialogViewModel` (`Title`, `Description`, `ConfirmText`, `CancelText`, `IsDanger`) and localized
-strings from `LocalizationManager.LocalizeStatic`.
+strings from `Locale.Get`.
 
 ## Utilities (`LLMDesktopAssistant.Utils`)
 

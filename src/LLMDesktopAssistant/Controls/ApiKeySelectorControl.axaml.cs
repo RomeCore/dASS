@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using LLMDesktopAssistant.ApiKeys;
 using LLMDesktopAssistant.Controls.Dialogs;
+using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Utils;
 
@@ -138,7 +139,7 @@ namespace LLMDesktopAssistant.Controls
 			var prevSelected = ApiKeyId;
 
 			ApiKeyWrapperItemModel.Empty.Item.Name =
-				LLMDesktopAssistant.Localization.LocalizationManager.LocalizeStatic("settings.api.none");
+				Locale.Get("settings.api.none");
 
 			KeyComboBox.Items.Clear();
 			KeyComboBox.Items.Add(ApiKeyWrapperItemModel.Empty);

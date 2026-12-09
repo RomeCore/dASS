@@ -43,12 +43,12 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// <summary>
 		/// Gets the queue chip's caption, with the pending count.
 		/// </summary>
-		public string QueueTitle => LocalizationManager.LocalizeStaticFormat("chat.follow_up.chip", Count);
+		public string QueueTitle => Locale.Format("chat.follow_up.chip", Count);
 
 		/// <summary>
 		/// Gets the edit chip's caption.
 		/// </summary>
-		public string EditTitle => LocalizationManager.LocalizeStatic("chat.follow_up.edit_chip");
+		public string EditTitle => Locale.Get("chat.follow_up.edit_chip");
 
 		/// <summary>
 		/// Opens the dialog listing the pending entries.
@@ -106,10 +106,10 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("chat.follow_up.clear.title"),
-				Description = LocalizationManager.LocalizeStatic("chat.follow_up.clear.description"),
-				ConfirmText = LocalizationManager.LocalizeStatic("chat.follow_up.clear.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("chat.follow_up.clear.title"),
+				Description = Locale.Get("chat.follow_up.clear.description"),
+				ConfirmText = Locale.Get("chat.follow_up.clear.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 

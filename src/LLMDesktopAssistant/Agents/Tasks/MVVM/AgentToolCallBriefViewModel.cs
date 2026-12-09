@@ -242,25 +242,25 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 			(StatusIcon, StatusText) = status switch
 			{
 				ToolStatus.Pending => (MaterialIconKind.Edit,
-					LocalizationManager.LocalizeStatic("tool.call.status.pending")),
+					Locale.Get("tool.call.status.pending")),
 				ToolStatus.Queued => (MaterialIconKind.ClockOutline,
-					LocalizationManager.LocalizeStatic("tool.call.status.queued")),
+					Locale.Get("tool.call.status.queued")),
 				ToolStatus.PreExecuting => (MaterialIconKind.Hourglass,
-					LocalizationManager.LocalizeStatic("tool.call.status.pre_executing")),
+					Locale.Get("tool.call.status.pre_executing")),
 				ToolStatus.WaitingForApproval => (MaterialIconKind.QuestionMarkCircle,
-					LocalizationManager.LocalizeStatic("tool.call.status.confirming")),
+					Locale.Get("tool.call.status.confirming")),
 				ToolStatus.Executing => (MaterialIconKind.Hourglass,
-					LocalizationManager.LocalizeStatic("tool.call.status.executing")),
+					Locale.Get("tool.call.status.executing")),
 				ToolStatus.Success => (MaterialIconKind.CheckCircle,
-					LocalizationManager.LocalizeStatic("tool.call.status.success")),
+					Locale.Get("tool.call.status.success")),
 				ToolStatus.Error => (MaterialIconKind.AlertCircle,
-					LocalizationManager.LocalizeStatic("tool.call.status.failed")),
+					Locale.Get("tool.call.status.failed")),
 				ToolStatus.Rejected => (MaterialIconKind.Cancel,
-					LocalizationManager.LocalizeStatic("tool.call.status.rejected")),
+					Locale.Get("tool.call.status.rejected")),
 				ToolStatus.Cancelled => (MaterialIconKind.Cancel,
-					LocalizationManager.LocalizeStatic("tool.call.status.cancelled")),
+					Locale.Get("tool.call.status.cancelled")),
 				_ => (MaterialIconKind.HelpCircle,
-					LocalizationManager.LocalizeStatic("tool.call.status.unknown"))
+					Locale.Get("tool.call.status.unknown"))
 			};
 
 			RaisePropertyChanged(nameof(ShowConfirmButtons));

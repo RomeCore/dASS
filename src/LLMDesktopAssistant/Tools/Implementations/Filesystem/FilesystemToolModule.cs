@@ -759,14 +759,14 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				_addonInvalidator.Invalidate(addonKind);
 
 				context.Call.SetStatus(MaterialIconKind.Delete,
-					LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.deleted", title));
+					Locale.Format("tool.status.fs-delete_file.deleted", title));
 				context.Call.SetResult($"File '{path}' deleted successfully.");
 				return ToolExecutionResult.Succeeded;
 			}
 			catch (Exception ex)
 			{
 				context.Call.SetStatus(MaterialIconKind.FileDocumentError,
-					LocalizationManager.LocalizeStaticFormat("tool.status.fs-delete_file.failed", title));
+					Locale.Format("tool.status.fs-delete_file.failed", title));
 				context.Call.SetResult($"Error deleting file: {ex.Message}");
 				return ToolExecutionResult.Failed;
 			}

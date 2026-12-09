@@ -90,7 +90,7 @@ namespace LLMDesktopAssistant.Localization
 
 				var localizedValue = values[0] is LocaleKeyBase localeKey
 					? localeKey.Value
-					: LocalizationManager.LocalizeStatic(key);
+					: Locale.Get(key);
 
 				if (parameter is string format && !string.IsNullOrEmpty(format))
 				{

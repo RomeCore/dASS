@@ -378,7 +378,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				return null;
 
 			return string.IsNullOrWhiteSpace(verdict.Reason)
-				? LocalizationManager.LocalizeStatic("task.hook.blocked")
+				? Locale.Get("task.hook.blocked")
 				: verdict.Reason;
 		}
 

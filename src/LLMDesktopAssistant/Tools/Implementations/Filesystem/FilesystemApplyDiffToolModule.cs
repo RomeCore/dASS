@@ -118,7 +118,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				};
 
 				ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
-					LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
+					Locale.Format("tool.status.fs-edit.changes_none", $"**{path}**"));
 				ctx.Call.SetResult(errorMessage ??
 					"No changes were made to the file. The specified match was not found.");
 				return;
@@ -210,7 +210,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				if (newContent == originalContent)
 				{
 					ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
-						$"**{path}** *({LocalizationManager.LocalizeStatic("tool.status.fs-apply_diff.changes_none")})*");
+						$"**{path}** *({Locale.Get("tool.status.fs-apply_diff.changes_none")})*");
 					ctx.Call.SetResult("No changes applied to the file.");
 					return ToolExecutionResult.Succeeded;
 				}

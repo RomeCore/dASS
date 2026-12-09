@@ -46,18 +46,18 @@ namespace LLMDesktopAssistant.Providers
 			var result = new List<ModelModalityFlagInfo>();
 			if (modalities == LLMModalities.Unknown)
 			{
-				result.Add(new ModelModalityFlagInfo(LLMModalities.Unknown, LocalizationManager.LocalizeStatic("model.modality.unknown"), MaterialIconKind.HelpCircle, Brushes.Gray));
+				result.Add(new ModelModalityFlagInfo(LLMModalities.Unknown, Locale.Get("model.modality.unknown"), MaterialIconKind.HelpCircle, Brushes.Gray));
 				return result;
 			}
 
 			if (modalities.HasFlag(LLMModalities.Text))
-				result.Add(new ModelModalityFlagInfo(LLMModalities.Text, LocalizationManager.LocalizeStatic("model.modality.text"), MaterialIconKind.FormatText, Brushes.LimeGreen));
+				result.Add(new ModelModalityFlagInfo(LLMModalities.Text, Locale.Get("model.modality.text"), MaterialIconKind.FormatText, Brushes.LimeGreen));
 			if (modalities.HasFlag(LLMModalities.Image))
-				result.Add(new ModelModalityFlagInfo(LLMModalities.Image, LocalizationManager.LocalizeStatic("model.modality.image"), MaterialIconKind.Image, Brushes.DodgerBlue));
+				result.Add(new ModelModalityFlagInfo(LLMModalities.Image, Locale.Get("model.modality.image"), MaterialIconKind.Image, Brushes.DodgerBlue));
 			if (modalities.HasFlag(LLMModalities.Audio))
-				result.Add(new ModelModalityFlagInfo(LLMModalities.Audio, LocalizationManager.LocalizeStatic("model.modality.audio"), MaterialIconKind.Music, Brushes.Orange));
+				result.Add(new ModelModalityFlagInfo(LLMModalities.Audio, Locale.Get("model.modality.audio"), MaterialIconKind.Music, Brushes.Orange));
 			if (modalities.HasFlag(LLMModalities.Video))
-				result.Add(new ModelModalityFlagInfo(LLMModalities.Video, LocalizationManager.LocalizeStatic("model.modality.video"), MaterialIconKind.Video, Brushes.MediumPurple));
+				result.Add(new ModelModalityFlagInfo(LLMModalities.Video, Locale.Get("model.modality.video"), MaterialIconKind.Video, Brushes.MediumPurple));
 
 			return result;
 		}
@@ -104,24 +104,24 @@ namespace LLMDesktopAssistant.Providers
 			var result = new List<ModelCapabilityFlagInfo>();
 			if (capabilities == LLMCapabilities.Unknown)
 			{
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Unknown, LocalizationManager.LocalizeStatic("model.capability.unknown"), MaterialIconKind.HelpCircle, Brushes.Gray));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Unknown, Locale.Get("model.capability.unknown"), MaterialIconKind.HelpCircle, Brushes.Gray));
 				return result;
 			}
 
 			if (capabilities.HasFlag(LLMCapabilities.ChatCompletions))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.ChatCompletions, LocalizationManager.LocalizeStatic("model.capability.chat"), MaterialIconKind.Chat, Brushes.LimeGreen));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.ChatCompletions, Locale.Get("model.capability.chat"), MaterialIconKind.Chat, Brushes.LimeGreen));
 			if (capabilities.HasFlag(LLMCapabilities.Completions))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Completions, LocalizationManager.LocalizeStatic("model.capability.completion"), MaterialIconKind.CodeBraces, Brushes.DodgerBlue));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Completions, Locale.Get("model.capability.completion"), MaterialIconKind.CodeBraces, Brushes.DodgerBlue));
 			if (capabilities.HasFlag(LLMCapabilities.Embeddings))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Embeddings, LocalizationManager.LocalizeStatic("model.capability.embeddings"), MaterialIconKind.VectorArrangeAbove, Brushes.Orange));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Embeddings, Locale.Get("model.capability.embeddings"), MaterialIconKind.VectorArrangeAbove, Brushes.Orange));
 			if (capabilities.HasFlag(LLMCapabilities.Reranking))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Reranking, LocalizationManager.LocalizeStatic("model.capability.reranking"), MaterialIconKind.Sort, Brushes.MediumPurple));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Reranking, Locale.Get("model.capability.reranking"), MaterialIconKind.Sort, Brushes.MediumPurple));
 			if (capabilities.HasFlag(LLMCapabilities.ToolSupport))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.ToolSupport, LocalizationManager.LocalizeStatic("model.capability.tools"), MaterialIconKind.Tools, Brushes.Gold));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.ToolSupport, Locale.Get("model.capability.tools"), MaterialIconKind.Tools, Brushes.Gold));
 			if (capabilities.HasFlag(LLMCapabilities.Reasoning))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Reasoning, LocalizationManager.LocalizeStatic("model.capability.reasoning"), MaterialIconKind.LightbulbOn, Brushes.HotPink));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.Reasoning, Locale.Get("model.capability.reasoning"), MaterialIconKind.LightbulbOn, Brushes.HotPink));
 			if (capabilities.HasFlag(LLMCapabilities.StreamingCompletions))
-				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.StreamingCompletions, LocalizationManager.LocalizeStatic("model.capability.streaming"), MaterialIconKind.RadioTower, Brushes.Cyan));
+				result.Add(new ModelCapabilityFlagInfo(LLMCapabilities.StreamingCompletions, Locale.Get("model.capability.streaming"), MaterialIconKind.RadioTower, Brushes.Cyan));
 
 			return result;
 		}

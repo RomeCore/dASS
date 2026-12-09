@@ -147,7 +147,7 @@ namespace LLMDesktopAssistant.LLM.Services
 
 				var summarizationTask = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 				{
-					TaskName = LocalizationManager.LocalizeStatic("chat.summarization.task"),
+					TaskName = Locale.Get("chat.summarization.task"),
 					Source = AgentTaskLaunchSource.Internal,
 					SourceId = "chat-summarization",
 					TriggeredChat = chat,

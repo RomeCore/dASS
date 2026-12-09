@@ -129,7 +129,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				{
 					ctx.Call.SetResult("Wait completed instantly (duration <= 0).");
 					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.TimerCheck,
-						string.Format(LocalizationManager.LocalizeStatic("tool.status.time-wait.completed"), "0:00"));
+						string.Format(Locale.Get("tool.status.time-wait.completed"), "0:00"));
 					return ToolExecutionResult.Succeeded;
 				}
 
@@ -140,7 +140,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					var updateInterval = TimeSpan.FromMilliseconds(100); // Update every 100ms for smooth progress
 
 					ctx.Call.SetStatus(MaterialIconKind.TimerSand,
-						string.Format(LocalizationManager.LocalizeStatic("tool.status.time-wait.status"), FormatTimeSpan(duration)));
+						string.Format(Locale.Get("tool.status.time-wait.status"), FormatTimeSpan(duration)));
 					ctx.Call.SetProgress(0, 0, totalMilliseconds);
 
 					while (stopwatch.Elapsed < duration)
@@ -151,7 +151,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 						var remaining = duration - elapsed;
 
 						ctx.Call.SetProgress(Math.Min(elapsed.TotalMilliseconds, totalMilliseconds), 0, totalMilliseconds);
-						ctx.Call.SetStatusTitle(string.Format(LocalizationManager.LocalizeStatic("tool.status.time-wait.status"), FormatTimeSpan(remaining)));
+						ctx.Call.SetStatusTitle(string.Format(Locale.Get("tool.status.time-wait.status"), FormatTimeSpan(remaining)));
 						ctx.Call.SetStatusIcon(MaterialIconKind.TimerSand);
 
 						// Calculate the next update delay, but don't wait longer than remaining time
@@ -167,7 +167,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					ctx.Call.SetResult($"Wait completed: {FormatTimeSpan(stopwatch.Elapsed)} elapsed");
 					ctx.Call.SetProgress(totalMilliseconds, 0, totalMilliseconds);
 					ctx.Call.SetStatus(MaterialIconKind.TimerCheck,
-						string.Format(LocalizationManager.LocalizeStatic("tool.status.time-wait.completed"), FormatTimeSpan(stopwatch.Elapsed)));
+						string.Format(Locale.Get("tool.status.time-wait.completed"), FormatTimeSpan(stopwatch.Elapsed)));
 					return ToolExecutionResult.Succeeded;
 				}
 				catch (OperationCanceledException)

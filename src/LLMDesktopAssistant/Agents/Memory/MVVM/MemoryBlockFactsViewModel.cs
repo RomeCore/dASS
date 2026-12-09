@@ -93,7 +93,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.facts.search.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.facts.search.error"), ex.Message);
 			}
 		}
 
@@ -101,11 +101,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var vm = new AddFactDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.fact.add.title"),
-				Placeholder = LocalizationManager.LocalizeStatic("settings.memory.fact.add.placeholder"),
-				ImportanceLabel = LocalizationManager.LocalizeStatic("settings.memory.facts.importance.label"),
-				SubmitText = LocalizationManager.LocalizeStatic("settings.memory.facts.add.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel")
+				Title = Locale.Get("settings.memory.fact.add.title"),
+				Placeholder = Locale.Get("settings.memory.fact.add.placeholder"),
+				ImportanceLabel = Locale.Get("settings.memory.facts.importance.label"),
+				SubmitText = Locale.Get("settings.memory.facts.add.action"),
+				CancelText = Locale.Get("common.cancel")
 			};
 
 			_ = DialogManager.ShowDialogAsync(vm);
@@ -116,11 +116,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			try
 			{
 				var stored = await _factStore.StoreAsync(_block, result.Text, importance: result.Importance);
-				ShowSuccess(LocalizationManager.LocalizeStaticFormat("settings.memory.fact.add.success", stored.Id));
+				ShowSuccess(Locale.Format("settings.memory.fact.add.success", stored.Id));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.fact.add.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.fact.add.error"), ex.Message);
 			}
 		}
 
@@ -128,10 +128,10 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.facts.clear.title"),
-				Description = LocalizationManager.LocalizeStatic("settings.memory.facts.clear.confirm"),
-				ConfirmText = LocalizationManager.LocalizeStatic("settings.memory.facts.clear.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("settings.memory.facts.clear.title"),
+				Description = Locale.Get("settings.memory.facts.clear.confirm"),
+				ConfirmText = Locale.Get("settings.memory.facts.clear.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 
@@ -148,12 +148,12 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 				RaisePropertyChanged(nameof(HasResults));
 
 				ServiceRegistry.Provider.GetRequiredService<IToastService>().ShowSuccess(
-					LocalizationManager.LocalizeStatic("settings.memory.facts.clear.success"),
-					LocalizationManager.LocalizeStaticFormat("settings.memory.facts.clear.result", count));
+					Locale.Get("settings.memory.facts.clear.success"),
+					Locale.Format("settings.memory.facts.clear.result", count));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.facts.clear.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.facts.clear.error"), ex.Message);
 			}
 		}
 
@@ -239,10 +239,10 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.fact.delete.title"),
-				Description = LocalizationManager.LocalizeStaticFormat("settings.memory.fact.delete.confirm", Id),
-				ConfirmText = LocalizationManager.LocalizeStatic("settings.memory.fact.delete.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("settings.memory.fact.delete.title"),
+				Description = Locale.Format("settings.memory.fact.delete.confirm", Id),
+				ConfirmText = Locale.Get("settings.memory.fact.delete.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 
@@ -256,11 +256,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			{
 				await _factStore.SoftDeleteAsync(_block, Id);
 				_removed(this);
-				ShowSuccess(LocalizationManager.LocalizeStatic("settings.memory.fact.delete.success"));
+				ShowSuccess(Locale.Get("settings.memory.fact.delete.success"));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.fact.delete.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.fact.delete.error"), ex.Message);
 			}
 		}
 
@@ -268,9 +268,9 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var vm = new TextInputDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.fact.supersede.title"),
-				Description = LocalizationManager.LocalizeStaticFormat("settings.memory.fact.supersede.description", Id),
-				Label = LocalizationManager.LocalizeStatic("settings.memory.fact.supersede.label"),
+				Title = Locale.Get("settings.memory.fact.supersede.title"),
+				Description = Locale.Format("settings.memory.fact.supersede.description", Id),
+				Label = Locale.Get("settings.memory.fact.supersede.label"),
 				Value = Text,
 				IsMultiline = true,
 				IsRequired = true
@@ -284,11 +284,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 			{
 				var stored = await _factStore.SupersedeAsync(_block, Id, replacement, importance: Importance);
 				_removed(this);
-				ShowSuccess(LocalizationManager.LocalizeStaticFormat("settings.memory.fact.supersede.success", stored.Id));
+				ShowSuccess(Locale.Format("settings.memory.fact.supersede.success", stored.Id));
 			}
 			catch (Exception ex)
 			{
-				ShowError(LocalizationManager.LocalizeStatic("settings.memory.fact.supersede.error"), ex.Message);
+				ShowError(Locale.Get("settings.memory.fact.supersede.error"), ex.Message);
 			}
 		}
 

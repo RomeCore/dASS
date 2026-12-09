@@ -49,37 +49,37 @@ public class DebugPagesViewModel : ViewModelBase
 	private void InitializeTree()
 	{
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.llt_editor.title"),
+			new DebugLeafNode(Locale.Get("debug.llt_editor.title"),
 				MaterialIconKind.FileCode,
 				() => new LLTEditorDebugPageViewModel()));
 
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.addon_cards.title"),
+			new DebugLeafNode(Locale.Get("debug.addon_cards.title"),
 				MaterialIconKind.Cards,
 				() => new AddonCardsDebugPageViewModel()));
 
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.parameterization.title"),
+			new DebugLeafNode(Locale.Get("debug.parameterization.title"),
 				MaterialIconKind.Tune,
 				() => new ParameterizationDebugPageViewModel()));
 
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.highlight_textbox.title"),
+			new DebugLeafNode(Locale.Get("debug.highlight_textbox.title"),
 				MaterialIconKind.FormatColorText,
 				() => new HighlightTextBoxDebugPageViewModel()));
 
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.inline_markup.title"),
+			new DebugLeafNode(Locale.Get("debug.inline_markup.title"),
 				MaterialIconKind.FormatBold,
 				() => new InlineMarkupDebugPageViewModel()));
 
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.theme_gallery.title"),
+			new DebugLeafNode(Locale.Get("debug.theme_gallery.title"),
 				MaterialIconKind.Palette,
 				() => new ThemeGalleryDebugPageViewModel()));
 
 		DebugTree.Add(
-			new DebugLeafNode(LocalizationManager.LocalizeStatic("debug.dynamic_viewmodel.title"),
+			new DebugLeafNode(Locale.Get("debug.dynamic_viewmodel.title"),
 				MaterialIconKind.FileCode,
 				() => new DynamicViewModelDebugPageViewModel()));
 	}

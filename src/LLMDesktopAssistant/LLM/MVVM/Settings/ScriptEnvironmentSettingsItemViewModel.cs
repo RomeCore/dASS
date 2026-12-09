@@ -69,7 +69,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 				if (!string.IsNullOrWhiteSpace(CheckResult.Message))
 					return CheckResult.Message;
 
-				return LocalizationManager.LocalizeStatic(CheckResult.Success ? "env.check.success" : "env.check.error");
+				return Locale.Get(CheckResult.Success ? "env.check.success" : "env.check.error");
 			}
 		}
 

@@ -35,7 +35,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 		{
 			Value = value;
 			var key = $"memory.attachment_mode.{value.ToString().ToLower()}";
-			DisplayName = LocalizationManager.LocalizeStatic(key);
+			DisplayName = Locale.Get(key);
 
 			// Fallback to enum name if localization missing
 			if (DisplayName == key || string.IsNullOrEmpty(DisplayName))
@@ -75,7 +75,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 		/// <summary>
 		/// Gets the display name of the attached block.
 		/// </summary>
-		public string Name => Block?.Name ?? string.Format(LocalizationManager.LocalizeStatic("settings.agent.memory.missing_block"), BlockId);
+		public string Name => Block?.Name ?? string.Format(Locale.Get("settings.agent.memory.missing_block"), BlockId);
 
 		/// <summary>
 		/// Gets the description of the attached block.
@@ -92,7 +92,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 		/// Gets the warning message shown when the attached block has both facts and logs disabled.
 		/// </summary>
 		public string? InvalidSettingsMessage => HasInvalidSettings
-			? LocalizationManager.LocalizeStatic("settings.agent.memory.block_warning_no_content")
+			? Locale.Get("settings.agent.memory.block_warning_no_content")
 			: null;
 
 		/// <summary>
@@ -408,7 +408,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 		{
 			var id = GenerateBlockId();
 			var block = BlocksCategory.Get(id);
-			block.Name = LocalizationManager.LocalizeStatic("settings.agent.memory.default_block_name");
+			block.Name = Locale.Get("settings.agent.memory.default_block_name");
 
 			Attach(id);
 		}

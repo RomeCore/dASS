@@ -63,7 +63,7 @@ public class MemorizedConsentItemViewModel : ViewModelBase
 	/// <summary>
 	/// Gets the localized decision text.
 	/// </summary>
-	public string DecisionText => LocalizationManager.LocalizeStatic(
+	public string DecisionText => Locale.Get(
 		Approved ? "tool.call.remember.manager.approved" : "tool.call.remember.manager.denied");
 
 	/// <summary>
@@ -131,7 +131,7 @@ public class MemorizedAlwaysItemViewModel : ViewModelBase
 	/// <summary>
 	/// Gets the localized decision text.
 	/// </summary>
-	public string DecisionText => LocalizationManager.LocalizeStatic(
+	public string DecisionText => Locale.Get(
 		Approved ? "tool.call.remember.manager.approved" : "tool.call.remember.manager.denied");
 
 	/// <summary>

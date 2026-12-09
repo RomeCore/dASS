@@ -76,7 +76,7 @@ namespace LLMDesktopAssistant.Tools.Execution.Services
 
 			var task = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 			{
-				TaskName = LocalizationManager.LocalizeStatic("tool.advisor.task"),
+				TaskName = Locale.Get("tool.advisor.task"),
 				Source = AgentTaskLaunchSource.Internal,
 				SourceId = ToolAdvisorExecutionService.SourceId,
 				Hidden = true,

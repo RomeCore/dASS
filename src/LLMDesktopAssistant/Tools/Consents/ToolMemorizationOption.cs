@@ -20,10 +20,10 @@ namespace LLMDesktopAssistant.Tools.Consents
 		/// <returns>The list of memorization options.</returns>
 		public static ImmutableList<ToolMemorizationOption> Create() =>
 		[
-			new(ToolApprovalMemorization.Once, LocalizationManager.LocalizeStatic("tool.call.remember.option.once")),
-			new(ToolApprovalMemorization.Session, LocalizationManager.LocalizeStatic("tool.call.remember.option.session")),
-			new(ToolApprovalMemorization.Task, LocalizationManager.LocalizeStatic("tool.call.remember.option.task")),
-			new(ToolApprovalMemorization.Always, LocalizationManager.LocalizeStatic("tool.call.remember.option.always"))
+			new(ToolApprovalMemorization.Once, Locale.Get("tool.call.remember.option.once")),
+			new(ToolApprovalMemorization.Session, Locale.Get("tool.call.remember.option.session")),
+			new(ToolApprovalMemorization.Task, Locale.Get("tool.call.remember.option.task")),
+			new(ToolApprovalMemorization.Always, Locale.Get("tool.call.remember.option.always"))
 		];
 	}
 }

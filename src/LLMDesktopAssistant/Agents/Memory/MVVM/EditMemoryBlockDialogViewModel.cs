@@ -153,15 +153,15 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 
 			Sections =
 			[
-				new EditMemoryBlockSection(LocalizationManager.LocalizeStatic("settings.memory.section.info.title"),
+				new EditMemoryBlockSection(Locale.Get("settings.memory.section.info.title"),
 					MaterialIconKind.InfoCircle,
 					() => this),
 
-				new EditMemoryBlockSection(LocalizationManager.LocalizeStatic("settings.memory.section.facts.title"),
+				new EditMemoryBlockSection(Locale.Get("settings.memory.section.facts.title"),
 					MaterialIconKind.FormatListBulleted,
 					() => new MemoryBlockFactsViewModel(Block, factStore)),
 
-				new EditMemoryBlockSection(LocalizationManager.LocalizeStatic("settings.memory.section.logs.title"),
+				new EditMemoryBlockSection(Locale.Get("settings.memory.section.logs.title"),
 					MaterialIconKind.History,
 					() => new MemoryBlockLogsViewModel(Block, logStore))
 			];
@@ -190,7 +190,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 				return;
 
 			var copy = BlocksCategory.Get(id);
-			copy.Name = Block.Name + " (" + LocalizationManager.LocalizeStatic("settings.memory.copy_suffix") + ")";
+			copy.Name = Block.Name + " (" + Locale.Get("settings.memory.copy_suffix") + ")";
 
 			await _databaseManager.CopyAsync(Block.Id, id);
 
@@ -229,10 +229,10 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.delete.title"),
-				Description = LocalizationManager.LocalizeStatic("settings.memory.delete.confirm"),
-				ConfirmText = LocalizationManager.LocalizeStatic("settings.memory.delete.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("settings.memory.delete.title"),
+				Description = Locale.Get("settings.memory.delete.confirm"),
+				ConfirmText = Locale.Get("settings.memory.delete.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 
@@ -253,12 +253,12 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 				DialogManager.CloseDialog(true);
 
 				var toast = ServiceRegistry.Provider.GetRequiredService<IToastService>();
-				toast.ShowSuccess(LocalizationManager.LocalizeStatic("settings.memory.delete.success"));
+				toast.ShowSuccess(Locale.Get("settings.memory.delete.success"));
 			}
 			catch (Exception ex)
 			{
 				var toast = ServiceRegistry.Provider.GetRequiredService<IToastService>();
-				toast.ShowError(LocalizationManager.LocalizeStatic("settings.memory.delete.error"), ex.Message);
+				toast.ShowError(Locale.Get("settings.memory.delete.error"), ex.Message);
 			}
 		}
 
@@ -266,10 +266,10 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		{
 			var confirm = new ConfirmDialogViewModel
 			{
-				Title = LocalizationManager.LocalizeStatic("settings.memory.clear.title"),
-				Description = LocalizationManager.LocalizeStatic("settings.memory.clear.confirm"),
-				ConfirmText = LocalizationManager.LocalizeStatic("settings.memory.clear.action"),
-				CancelText = LocalizationManager.LocalizeStatic("common.cancel"),
+				Title = Locale.Get("settings.memory.clear.title"),
+				Description = Locale.Get("settings.memory.clear.confirm"),
+				ConfirmText = Locale.Get("settings.memory.clear.action"),
+				CancelText = Locale.Get("common.cancel"),
 				IsDanger = true
 			};
 
@@ -286,13 +286,13 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 
 				var toast = ServiceRegistry.Provider.GetRequiredService<IToastService>();
 				toast.ShowSuccess(
-					LocalizationManager.LocalizeStatic("settings.memory.clear.success"),
-					LocalizationManager.LocalizeStaticFormat("settings.memory.clear.result", facts, logs));
+					Locale.Get("settings.memory.clear.success"),
+					Locale.Format("settings.memory.clear.result", facts, logs));
 			}
 			catch (Exception ex)
 			{
 				var toast = ServiceRegistry.Provider.GetRequiredService<IToastService>();
-				toast.ShowError(LocalizationManager.LocalizeStatic("settings.memory.clear.error"), ex.Message);
+				toast.ShowError(Locale.Get("settings.memory.clear.error"), ex.Message);
 			}
 		}
 

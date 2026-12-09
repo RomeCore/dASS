@@ -244,7 +244,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			string? text = args[0] switch
 			{
-				LuaString key => string.IsNullOrEmpty(key.Value) ? null : LocalizationManager.TryLocalizeStatic(key.Value),
+				LuaString key => string.IsNullOrEmpty(key.Value) ? null : Locale.TryGet(key.Value),
 				LuaTable map => ResolveMap(map),
 				_ => throw new LuaRuntimeException("dass.locale.get(what, ...): what must be a key string, a map of locale strings or nil.")
 			};

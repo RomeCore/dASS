@@ -34,16 +34,6 @@ namespace LLMDesktopAssistant.Localization
 		public static event EventHandler<string>? StaticLanguageChanged;
 
 		/// <summary>
-		/// Tries to localize a given key using the current localization manager.
-		/// </summary>
-		/// <param name="key">The key to localize.</param>
-		/// <returns>The localized string, or null if not found.</returns>
-		public static string? TryLocalizeStatic(string key)
-		{
-			return Current?.TryLocalize(key);
-		}
-
-		/// <summary>
 		/// Localizes a given key using the current localization manager.
 		/// </summary>
 		/// <param name="key">The key to localize.</param>
@@ -51,6 +41,16 @@ namespace LLMDesktopAssistant.Localization
 		public static string LocalizeStatic(string key)
 		{
 			return Current?.TryLocalize(key) ?? key;
+		}
+
+		/// <summary>
+		/// Tries to localize a given key using the current localization manager.
+		/// </summary>
+		/// <param name="key">The key to localize.</param>
+		/// <returns>The localized string, or null if not found.</returns>
+		public static string? TryLocalizeStatic(string key)
+		{
+			return Current?.TryLocalize(key);
 		}
 
 		/// <summary>

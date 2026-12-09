@@ -87,8 +87,8 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		/// </summary>
 		public ImmutableList<string> NoteOptions { get; } =
 		[
-			LocalizationManager.LocalizeStatic("tool.call.note.wait"),
-			LocalizationManager.LocalizeStatic("tool.call.note.try_another_tool")
+			Locale.Get("tool.call.note.wait"),
+			Locale.Get("tool.call.note.try_another_tool")
 		];
 
 		/// <summary>
@@ -362,7 +362,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			}
 			catch (JsonException)
 			{
-				EditorError = LocalizationManager.LocalizeStatic("tool.consent.editor.invalid_json");
+				EditorError = Locale.Get("tool.consent.editor.invalid_json");
 				return;
 			}
 

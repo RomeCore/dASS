@@ -430,7 +430,7 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 		ComponentCategories.Clear();
 		var grouped = _componentManager.GetAll()
 			.GroupBy(c => string.IsNullOrWhiteSpace(c.Category)
-				? LocalizationManager.LocalizeStatic("prompt.category.uncategorized")
+				? Locale.Get("prompt.category.uncategorized")
 				: c.Category);
 
 		foreach (var group in grouped.OrderBy(g => g.Key))

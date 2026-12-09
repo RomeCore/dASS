@@ -107,7 +107,7 @@ namespace LLMDesktopAssistant.LLM.Services
 					if (!continuesToolBatch)
 					{
 						statusService.Icon = MaterialIconKind.RobotConfused;
-						statusService.Text = LocalizationManager.LocalizeStatic("chat.status.selecting_agent");
+						statusService.Text = Locale.Get("chat.status.selecting_agent");
 
 						var agentTuple = await agentOrderer.GetNextAgentAsync(token);
 						nextAgentId = agentTuple?.Item1;
@@ -124,8 +124,8 @@ namespace LLMDesktopAssistant.LLM.Services
 					if (nextAgentId == null || agentStageId == null)
 					{
 						if (cycles == 0)
-							toastService.ShowWarning(LocalizationManager.LocalizeStatic("chat.toast.agent_selection_failed.title"),
-								LocalizationManager.LocalizeStatic("chat.toast.agent_selection_failed.description"));
+							toastService.ShowWarning(Locale.Get("chat.toast.agent_selection_failed.title"),
+								Locale.Get("chat.toast.agent_selection_failed.description"));
 						else
 							await RunExecutionFinishedHooksAsync(token);
 
@@ -166,8 +166,8 @@ namespace LLMDesktopAssistant.LLM.Services
 			catch (Exception ex)
 			{
 				Log.Error(ex, "An error occurred while generating the response using default agent: {ErrorMessage}", ex.Message);
-				toastService.ShowError(LocalizationManager.LocalizeStatic("chat.toast.generation_failed.title"),
-					LocalizationManager.LocalizeStaticFormat("chat.toast.generation_failed.description", ex.Message));
+				toastService.ShowError(Locale.Get("chat.toast.generation_failed.title"),
+					Locale.Format("chat.toast.generation_failed.description", ex.Message));
 				throw;
 			}
 			finally
@@ -298,8 +298,8 @@ namespace LLMDesktopAssistant.LLM.Services
 				}
 				catch
 				{
-					var toastTitle = LocalizationManager.LocalizeStatic("chat.toast.llm_not_configured.title");
-					var toastDesc = LocalizationManager.LocalizeStatic("chat.toast.llm_not_configured.description");
+					var toastTitle = Locale.Get("chat.toast.llm_not_configured.title");
+					var toastDesc = Locale.Get("chat.toast.llm_not_configured.description");
 					toastService.ShowError(toastTitle, toastDesc);
 					throw new ToastedException(toastTitle, toastDesc);
 				}
@@ -307,7 +307,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				if (mcpManager.HasMCPConnections())
 				{
 					statusService.Icon = MaterialIconKind.Connection;
-					statusService.Text = LocalizationManager.LocalizeStatic("chat.status.waiting_for_mcp_connections");
+					statusService.Text = Locale.Get("chat.status.waiting_for_mcp_connections");
 
 					await mcpManager.EnsureCurrentMCPConnectionsAsync(token);
 				}
@@ -358,7 +358,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				var toolset = promptBundle.Tools;
 
 				statusService.Icon = MaterialIconKind.ChatProcessing;
-				statusService.Text = LocalizationManager.LocalizeStatic("chat.status.waiting_for_first_response");
+				statusService.Text = Locale.Get("chat.status.waiting_for_first_response");
 
 				var response = await llm.ChatStreamingAsync(inputMessages, tools: toolset, cancellationToken: token);
 				var responseMessage = response.Message;

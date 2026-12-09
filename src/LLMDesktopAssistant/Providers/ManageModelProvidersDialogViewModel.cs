@@ -131,7 +131,7 @@ namespace LLMDesktopAssistant.Providers
 		public string Name => Source.Name;
 		public string Type => Source.Type;
 		public string? EndpointUri => Source.EndpointUri;
-		public string ModelCount => LocalizationManager.LocalizeStaticFormat("settings.provider.models.count", Source.Models.Count, Source.SelectedModelNames.Count, Source.CustomModels.Count);
+		public string ModelCount => Locale.Format("settings.provider.models.count", Source.Models.Count, Source.SelectedModelNames.Count, Source.CustomModels.Count);
 
 		private string? _connectionStatus;
 		public string? ConnectionStatus

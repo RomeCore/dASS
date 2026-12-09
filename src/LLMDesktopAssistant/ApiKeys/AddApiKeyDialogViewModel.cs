@@ -55,15 +55,15 @@ namespace LLMDesktopAssistant.ApiKeys
 		/// The title text for the dialog.
 		/// </summary>
 		public string TitleText => IsEditMode
-			? LocalizationManager.LocalizeStatic("settings.api.edit.title")
-			: LocalizationManager.LocalizeStatic("settings.api.add.title");
+			? Locale.Get("settings.api.edit.title")
+			: Locale.Get("settings.api.add.title");
 
 		/// <summary>
 		/// The confirm button text.
 		/// </summary>
 		public string ConfirmButtonText => IsEditMode
-			? LocalizationManager.LocalizeStatic("common.save")
-			: LocalizationManager.LocalizeStatic("common.add");
+			? Locale.Get("common.save")
+			: Locale.Get("common.add");
 
 		/// <summary>
 		/// The ID of the created/updated key, set after successful operation.
@@ -87,13 +87,13 @@ namespace LLMDesktopAssistant.ApiKeys
 
 			if (string.IsNullOrWhiteSpace(Name))
 			{
-				ErrorMessage = LocalizationManager.LocalizeStatic("settings.api.name.required.error");
+				ErrorMessage = Locale.Get("settings.api.name.required.error");
 				return;
 			}
 
 			if (string.IsNullOrEmpty(Value))
 			{
-				ErrorMessage = LocalizationManager.LocalizeStatic("settings.api.value.required.error");
+				ErrorMessage = Locale.Get("settings.api.value.required.error");
 				return;
 			}
 

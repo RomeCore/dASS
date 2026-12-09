@@ -131,9 +131,9 @@ namespace LLMDesktopAssistant.ApiKeys
 		public ApiKeyStorageScheme StorageScheme => Source.StorageScheme;
 		public string SchemeText => StorageScheme switch
 		{
-			ApiKeyStorageScheme.Encrypted => LocalizationManager.LocalizeStatic("settings.api.scheme.encrypted"),
-			ApiKeyStorageScheme.Raw => LocalizationManager.LocalizeStatic("settings.api.scheme.raw"),
-			ApiKeyStorageScheme.EnvironmentVariable => LocalizationManager.LocalizeStatic("settings.api.scheme.env"),
+			ApiKeyStorageScheme.Encrypted => Locale.Get("settings.api.scheme.encrypted"),
+			ApiKeyStorageScheme.Raw => Locale.Get("settings.api.scheme.raw"),
+			ApiKeyStorageScheme.EnvironmentVariable => Locale.Get("settings.api.scheme.env"),
 			_ => StorageScheme.ToString()
 		};
 

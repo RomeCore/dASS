@@ -20,11 +20,11 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Python
 		/// </summary>
 		private static FilePickerFileType[] CreateFileTypeFilter() =>
 		[
-			new(LocalizationManager.LocalizeStatic("env.python.venv_filter"))
+			new(Locale.Get("env.python.venv_filter"))
 			{
 				Patterns = ["*.bat", "*.cmd", "*.ps1", "*.sh"]
 			},
-			new(LocalizationManager.LocalizeStatic("env.python.all_files_filter"))
+			new(Locale.Get("env.python.all_files_filter"))
 			{
 				Patterns = ["*"]
 			}
@@ -75,7 +75,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Python
 		{
 			var result = await App.MainTopLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("env.python.select_venv_script"),
+				Title = Locale.Get("env.python.select_venv_script"),
 				FileTypeFilter = CreateFileTypeFilter(),
 				AllowMultiple = false
 			});
@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Python
 		{
 			var result = await App.MainTopLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("env.python.select_addon_venv_script"),
+				Title = Locale.Get("env.python.select_addon_venv_script"),
 				FileTypeFilter = CreateFileTypeFilter(),
 				AllowMultiple = false
 			});

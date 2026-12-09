@@ -86,7 +86,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 				return;
 
 			statusService.Icon = MaterialIconKind.Database;
-			statusService.Text = LocalizationManager.LocalizeStatic("memory.status.retrieval");
+			statusService.Text = Locale.Get("memory.status.retrieval");
 
 			var template = templates.GetMessagesTemplate("memory_retrieval_prompt");
 			var messages = template.RenderToAgent(new
@@ -108,7 +108,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 			var task = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 			{
-				TaskName = LocalizationManager.LocalizeStatic("memory.retrieval.task"),
+				TaskName = Locale.Get("memory.retrieval.task"),
 				Source = AgentTaskLaunchSource.Internal,
 				SourceId = "memory-retrieval",
 				TriggeredChat = chat,

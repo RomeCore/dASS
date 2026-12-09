@@ -77,7 +77,7 @@ namespace LLMDesktopAssistant.LLM.Services
 
 				var namingTask = agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 				{
-					TaskName = LocalizationManager.LocalizeStatic("chat.naming.task"),
+					TaskName = Locale.Get("chat.naming.task"),
 					Source = AgentTaskLaunchSource.Internal,
 					SourceId = "chat-naming",
 					TriggeredChat = chat,
@@ -179,11 +179,11 @@ namespace LLMDesktopAssistant.LLM.Services
 			if (string.IsNullOrWhiteSpace(title))
 				return true;
 
-			var defaultTitle = LocalizationManager.LocalizeStatic("chat.new");
+			var defaultTitle = Locale.Get("chat.new");
 			if (string.Equals(title, defaultTitle, StringComparison.OrdinalIgnoreCase))
 				return true;
 
-			var defaultTemporaryTitle = LocalizationManager.LocalizeStatic("chat.new_temporary");
+			var defaultTemporaryTitle = Locale.Get("chat.new_temporary");
 			if (string.Equals(title, defaultTemporaryTitle, StringComparison.OrdinalIgnoreCase))
 				return true;
 

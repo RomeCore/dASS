@@ -336,24 +336,24 @@ namespace LLMDesktopAssistant.Agents.Tasks.MVVM
 			(StatusIcon, StatusText, StatusBackground) = _task.Status switch
 			{
 				AgentTaskStatus.Pending => (MaterialIconKind.ClockOutline,
-					LocalizationManager.LocalizeStatic("task.status.pending"), (IBrush?)null),
+					Locale.Get("task.status.pending"), (IBrush?)null),
 				AgentTaskStatus.Executing => (MaterialIconKind.TimerSandComplete,
-					LocalizationManager.LocalizeStatic("task.status.executing"),
+					Locale.Get("task.status.executing"),
 					new SolidColorBrush(Color.FromArgb(0x1A, 0x4C, 0xAF, 0x50))),
 				AgentTaskStatus.Success => (MaterialIconKind.CheckCircle,
-					LocalizationManager.LocalizeStatic("task.status.success"),
+					Locale.Get("task.status.success"),
 					new SolidColorBrush(Color.FromArgb(0x0A, 0x4C, 0xAF, 0x50))),
 				AgentTaskStatus.Failed => (MaterialIconKind.AlertCircle,
-					LocalizationManager.LocalizeStatic("task.status.failed"),
+					Locale.Get("task.status.failed"),
 					new SolidColorBrush(Color.FromArgb(0x1A, 0xF4, 0x43, 0x36))),
 				AgentTaskStatus.Cancelled => (MaterialIconKind.Cancel,
-					LocalizationManager.LocalizeStatic("task.status.cancelled"),
+					Locale.Get("task.status.cancelled"),
 					new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0x98, 0x00))),
 				AgentTaskStatus.Blocked => (MaterialIconKind.Block,
-					LocalizationManager.LocalizeStatic("task.status.blocked"),
+					Locale.Get("task.status.blocked"),
 					new SolidColorBrush(Color.FromArgb(0x1A, 0x9E, 0x9E, 0x9E))),
 				_ => (MaterialIconKind.Help,
-					LocalizationManager.LocalizeStatic("task.status.unknown"), (IBrush?)null)
+					Locale.Get("task.status.unknown"), (IBrush?)null)
 			};
 		}
 

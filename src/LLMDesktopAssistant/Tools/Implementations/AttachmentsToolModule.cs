@@ -346,7 +346,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					tokenCounter++;
 
 					if (tokenCounter > 1)
-						ctx.Call.SetStatusTitle(string.Format(LocalizationManager.LocalizeStatic("tool.status.attach-describe_image.status"), tokenCounter));
+						ctx.Call.SetStatusTitle(string.Format(Locale.Get("tool.status.attach-describe_image.status"), tokenCounter));
 				}
 				agentTask.PropertyChanged += LastResponseChanged;
 

@@ -142,7 +142,7 @@ public partial class HelpViewModel : ViewModelBase
 		}
 		else
 		{
-			MarkdownText = LocalizationManager.LocalizeStatic("help.select_document");
+			MarkdownText = Locale.Get("help.select_document");
 		}
 	}
 

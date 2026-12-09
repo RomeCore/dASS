@@ -64,7 +64,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				foreach (var line in content.EnumerateLines())
 					lines++;
 
-			ctx.Call.SetStatusTitle(LocalizationManager.LocalizeStaticFormat("tool.status.fs-write_file.streaming_status",
+			ctx.Call.SetStatusTitle(Locale.Format("tool.status.fs-write_file.streaming_status",
 				path != null ? $"**{path.MarkdownEscape()}**" : string.Empty,
 				lines));
 
@@ -128,7 +128,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					unchangedShared.Interrupt = true;
 					ctx.SharedContext = unchangedShared;
 					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.FileQuestion,
-						LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
+						Locale.Format("tool.status.fs-edit.changes_none", $"**{path}**"));
 					return;
 				}
 
@@ -209,7 +209,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				if (fileExisted && oldContent == newContent)
 				{
 					ctx.Call.SetStatus(Material.Icons.MaterialIconKind.FileQuestion,
-						LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
+						Locale.Format("tool.status.fs-edit.changes_none", $"**{path}**"));
 					ctx.Call.SetResult($"File {path} already contains the same content.");
 					return ToolExecutionResult.Succeeded;
 				}

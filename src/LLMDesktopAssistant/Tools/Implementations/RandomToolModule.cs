@@ -141,7 +141,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 			ctx.Call.SetResult(value);
 			ctx.Call.SetStatus(MaterialIconKind.Coins,
-				result ? LocalizationManager.LocalizeStatic("tool.status.random-coin_flip.heads") : LocalizationManager.LocalizeStatic("tool.status.random-coin_flip.tails"));
+				result ? Locale.Get("tool.status.random-coin_flip.heads") : Locale.Get("tool.status.random-coin_flip.tails"));
 			return ToolExecutionResult.Succeeded;
 		}
 
@@ -155,7 +155,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 			ctx.Call.SetResult(value);
 			ctx.Call.SetStatus(result ? MaterialIconKind.Check : MaterialIconKind.Close,
-				$"{chance}%: " + (result ? LocalizationManager.LocalizeStatic("tool.status.random-check_chance.success") : LocalizationManager.LocalizeStatic("tool.status.random-check_chance.failure")));
+				$"{chance}%: " + (result ? Locale.Get("tool.status.random-check_chance.success") : Locale.Get("tool.status.random-check_chance.failure")));
 			return ToolExecutionResult.Succeeded;
 		}
 
@@ -192,7 +192,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				? rolls[0].ToText()
 				: string.Join(Environment.NewLine, rolls.Select((roll, index) => $"#{index + 1} {roll.ToText()}")));
 
-			var rolled = LocalizationManager.LocalizeStatic("tool.status.random-dice.rolled");
+			var rolled = Locale.Get("tool.status.random-dice.rolled");
 			var totals = string.Join(", ", rolls.Select(roll => roll.Total.ToString(CultureInfo.InvariantCulture)));
 
 			ctx.Call.SetStatus(DiceIcon(parsed), rolls.Count == 1
@@ -269,7 +269,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 			ctx.Call.SetResult(value);
 			ctx.Call.SetStatus(MaterialIconKind.Shuffle,
-				string.Format(LocalizationManager.LocalizeStatic("tool.status.random-shuffle_list.shuffled"), items.Length));
+				string.Format(Locale.Get("tool.status.random-shuffle_list.shuffled"), items.Length));
 			return ToolExecutionResult.Succeeded;
 		}
 	}

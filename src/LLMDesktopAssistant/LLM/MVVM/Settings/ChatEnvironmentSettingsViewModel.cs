@@ -229,7 +229,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 		{
 			var result = await App.MainTopLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("env.select_working_directory"),
+				Title = Locale.Get("env.select_working_directory"),
 				AllowMultiple = false
 			});
 
@@ -289,7 +289,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 
 			var result = await App.MainTopLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("env.select_working_directory"),
+				Title = Locale.Get("env.select_working_directory"),
 				AllowMultiple = false
 			});
 
@@ -343,7 +343,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 
 			var result = await App.MainTopLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
 			{
-				Title = LocalizationManager.LocalizeStatic("env.select_working_directory"),
+				Title = Locale.Get("env.select_working_directory"),
 				AllowMultiple = false
 			});
 

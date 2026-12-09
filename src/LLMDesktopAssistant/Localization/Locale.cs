@@ -52,6 +52,16 @@ namespace LLMDesktopAssistant.Localization
 		}
 
 		/// <summary>
+		/// Gets the localized value for the specified key. If the key is not found, null is returned.
+		/// </summary>
+		/// <param name="key">The full localization key.</param>
+		/// <returns>The localized string, or null if the key is not found.</returns>
+		public static string? TryGet(string key)
+		{
+			return LocalizationManager.TryLocalizeStatic(key);
+		}
+
+		/// <summary>
 		/// Gets the localized value for the specified key and formats it with the given arguments.
 		/// </summary>
 		/// <param name="key">The full localization key.</param>

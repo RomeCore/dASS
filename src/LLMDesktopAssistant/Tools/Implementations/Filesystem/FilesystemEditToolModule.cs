@@ -259,7 +259,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				};
 
 				ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
-					LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
+					Locale.Format("tool.status.fs-edit.changes_none", $"**{path}**"));
 				ctx.Call.SetResult(DescribeNoChange(run));
 				return;
 			}
@@ -341,7 +341,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				if (newContent == originalContent)
 				{
 					ctx.Call.SetStatus(MaterialIconKind.FileQuestion,
-						LocalizationManager.LocalizeStaticFormat("tool.status.fs-edit.changes_none", $"**{path}**"));
+						Locale.Format("tool.status.fs-edit.changes_none", $"**{path}**"));
 					ctx.Call.SetResult(DescribeNoChange(patchErrors, appliedPatches));
 					return ToolExecutionResult.Succeeded;
 				}

@@ -52,8 +52,8 @@ public class AddonDiagnosticFlagInfo
 	public static AddonDiagnosticFlagInfo Create(AddonDiagnosticCode flag)
 	{
 		var key = $"addon.diagnostic.{flag.ToString().ToLower()}";
-		var displayName = LocalizationManager.LocalizeStatic(key);
-		var description = LocalizationManager.LocalizeStatic($"{key}.hint");
+		var displayName = Locale.Get(key);
+		var description = Locale.Get($"{key}.hint");
 
 		if (displayName == key || string.IsNullOrEmpty(displayName))
 			displayName = flag.ToString();

@@ -225,8 +225,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 		{
 			ctx.Call.SetStatus(MaterialIconKind.DatabaseSearch,
 				from.HasValue || to.HasValue || timeLineFrom.HasValue || timeLineTo.HasValue
-					? LocalizationManager.LocalizeStatic("tool.status.memory-view_logs.time_window")
-					: LocalizationManager.LocalizeStaticFormat("tool.status.memory-view_logs.latest", maxCount));
+					? Locale.Get("tool.status.memory-view_logs.time_window")
+					: Locale.Format("tool.status.memory-view_logs.latest", maxCount));
 
 			var resolution = GetBlocks(ctx, blocks, requireReading: true, requireWriting: false, requireLogs: true);
 

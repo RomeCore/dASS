@@ -56,8 +56,8 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 			var text = entry.UserInput.Content.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
 			Preview = text.Length <= PreviewLength ? text : text[..(PreviewLength - 3)] + "...";
-			Sender = LocalizationManager.LocalizeStaticFormat("chat.follow_up.item.sender", entry.UserInput.SenderLogin);
-			Level = LocalizationManager.LocalizeStatic(LevelKey(entry.Level));
+			Sender = Locale.Format("chat.follow_up.item.sender", entry.UserInput.SenderLogin);
+			Level = Locale.Get(LevelKey(entry.Level));
 			CreatedAt = entry.CreatedAt.ToLocalTime().ToString("g");
 
 			RemoveCommand = new AsyncRelayCommand(() =>
@@ -98,12 +98,12 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// <summary>
 		/// Gets the dialog title.
 		/// </summary>
-		public string Title => LocalizationManager.LocalizeStatic("chat.follow_up.dialog.title");
+		public string Title => Locale.Get("chat.follow_up.dialog.title");
 
 		/// <summary>
 		/// Gets the placeholder shown when the queue is empty.
 		/// </summary>
-		public string EmptyText => LocalizationManager.LocalizeStatic("chat.follow_up.dialog.empty");
+		public string EmptyText => Locale.Get("chat.follow_up.dialog.empty");
 
 		/// <summary>
 		/// Closes the dialog.

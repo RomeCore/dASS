@@ -11,7 +11,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.ExecutionStages;
 public sealed class StageTypeOption
 {
 	public required string Name { get; init; }
-	public string DisplayName => LocalizationManager.LocalizeStatic(Name);
+	public string DisplayName => Locale.Get(Name);
 	public required Type StageType { get; init; }
 
 	public static StageTypeOption Sequential { get; } = new StageTypeOption

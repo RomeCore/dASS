@@ -112,7 +112,7 @@ public class FormsFilePickerViewModel : AdditionalChatData
 				{
 					AllowMultiple = AllowMultiple,
 					Title = Title,
-					FileTypeFilter = [new FilePickerFileType(LocalizationManager.LocalizeStatic("forms.file_picker.selected_files"))
+					FileTypeFilter = [new FilePickerFileType(Locale.Get("forms.file_picker.selected_files"))
 					{
 						Patterns = Filter?.Split(';')
 					}]
@@ -128,7 +128,7 @@ public class FormsFilePickerViewModel : AdditionalChatData
 				var saveParams = new FilePickerSaveOptions
 				{
 					Title = Title,
-					FileTypeChoices = [new FilePickerFileType(LocalizationManager.LocalizeStatic("forms.file_picker.selected_files"))
+					FileTypeChoices = [new FilePickerFileType(Locale.Get("forms.file_picker.selected_files"))
 					{
 						Patterns = Filter?.Split(';')
 					}]

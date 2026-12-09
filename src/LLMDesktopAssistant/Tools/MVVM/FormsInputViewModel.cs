@@ -128,7 +128,7 @@ public class FormsInputViewModel : AdditionalChatData
 			inputField.Error = null;
 			if (inputField.IsRequired && string.IsNullOrWhiteSpace(inputField.Value))
 			{
-				inputField.Error = string.Format(LocalizationManager.LocalizeStatic("forms.input.field_required"), inputField.Label);
+				inputField.Error = string.Format(Locale.Get("forms.input.field_required"), inputField.Label);
 			}
 		}
 

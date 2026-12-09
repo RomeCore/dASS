@@ -145,33 +145,33 @@ namespace LLMDesktopAssistant.LLM.Settings
 		private void InitializeTree()
 		{
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.users"),
+				new SettingsLeafNode(Locale.Get("settings.chat.users"),
 				MaterialIconKind.AccountCircle,
 				() => new ChatUserSettingsViewModel(Settings.Users.Users)));
 
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.agents"),
+				new SettingsLeafNode(Locale.Get("settings.agents"),
 				MaterialIconKind.Robot,
 				() => new ChatAgentsSettingsViewModel(Settings.Agents, _agentManager)));
 
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.execution_stages"),
+				new SettingsLeafNode(Locale.Get("settings.execution_stages"),
 				MaterialIconKind.RobotConfused,
 				() => new ChatExecutionStagesSettingsViewModel(Settings.Agents, _agentManager)));
 
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.models"),
+				new SettingsLeafNode(Locale.Get("settings.chat.models"),
 				MaterialIconKind.Brain,
 				() => new ChatModelSettingsViewModel(Settings.Models)));
 
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.environment"),
+				new SettingsLeafNode(Locale.Get("settings.chat.environment"),
 				MaterialIconKind.FolderSettings,
 				() => new ChatEnvironmentSettingsViewModel(Settings.Environment,
 					Chat.Services.GetServices<IScriptEngineEnvConfigurationProvider>(), Chat.Services.GetService<IExplorerOpener>())));
 
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.databases"),
+				new SettingsLeafNode(Locale.Get("settings.chat.databases"),
 				MaterialIconKind.DatabaseSearch,
 				() => new ChatDatabaseSettingsViewModel(Settings.Databases,
 					Chat.Services.GetRequiredService<IApiKeyManagerService>(),
@@ -179,7 +179,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 					Chat.Services.GetRequiredService<IDatabaseConnectionManager>())));
 
 			SettingsTree.Add(
-				new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.mcp"),
+				new SettingsLeafNode(Locale.Get("settings.chat.mcp"),
 				MaterialIconKind.Connection,
 				() => new ChatMCPSettingsViewModel(Settings.Mcp, Chat.Services.GetRequiredService<IMCPManagementService>())));
 
@@ -187,35 +187,35 @@ namespace LLMDesktopAssistant.LLM.Settings
 				Locale.Get("addon.settings.title"),
 				MaterialIconKind.PuzzleOutline,
 				[
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.tools"),
+					new SettingsLeafNode(Locale.Get("settings.chat.tools"),
 						MaterialIconKind.Wrench,
 							() => new ChatToolsSettingsViewModel(Chat.Services, Settings.Tools)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.skills"),
+					new SettingsLeafNode(Locale.Get("settings.chat.skills"),
 						MaterialIconKind.Cards,
 							() => new ChatSkillsSettingsViewModel(Chat.Services, Settings.Skills)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.sub_agents"),
+					new SettingsLeafNode(Locale.Get("settings.chat.sub_agents"),
 						MaterialIconKind.RobotHappy,
 							() => new ChatSubAgentsSettingsViewModel(Chat.Services, Settings.SubAgents)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.memory"),
+					new SettingsLeafNode(Locale.Get("settings.chat.memory"),
 						MaterialIconKind.Database,
 						() => new ChatMemorySettingsViewModel(Settings.Memory)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.commands"),
+					new SettingsLeafNode(Locale.Get("settings.chat.commands"),
 						MaterialIconKind.Console,
 							() => new ChatCommandsSettingsViewModel(Chat.Services, Settings.Commands)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.hooks"),
+					new SettingsLeafNode(Locale.Get("settings.chat.hooks"),
 						MaterialIconKind.Webhook,
 							() => new ChatHooksSettingsViewModel(Chat.Services, Settings.Hooks)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.prompt_contexts"),
+					new SettingsLeafNode(Locale.Get("settings.chat.prompt_contexts"),
 						MaterialIconKind.LayersOutline,
 							() => new ChatPromptContextsSettingsViewModel(Chat.Services, Settings.PromptContexts)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.scripts"),
+					new SettingsLeafNode(Locale.Get("settings.chat.scripts"),
 						MaterialIconKind.ScriptTextOutline,
 							() => new ChatScriptsSettingsViewModel(Chat.Services, Settings.Scripts))
 				],
@@ -260,20 +260,20 @@ namespace LLMDesktopAssistant.LLM.Settings
 			{
 				var agentChildren = new List<SettingsTreeNode>
 				{
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.execution"),
+					new SettingsLeafNode(Locale.Get("settings.chat.execution"),
 						MaterialIconKind.Play,
 						() => new AgentExecutionConditionsSettingsViewModel(descriptor.ExecutionConditions, Settings)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.read"),
+					new SettingsLeafNode(Locale.Get("settings.chat.read"),
 						MaterialIconKind.Eye,
 						() => new AgentReadSettingsViewModel(
 							descriptor.Read, Settings.Agents.ChatAgents, descriptor, Settings)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.context"),
+					new SettingsLeafNode(Locale.Get("settings.chat.context"),
 						MaterialIconKind.Layers,
 							() => new AgentContextSettingsViewModel(Chat.Services, descriptor, descriptor.Context, Settings)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.prompts"),
+					new SettingsLeafNode(Locale.Get("settings.chat.prompts"),
 						MaterialIconKind.Text,
 						() => new AgentPromptSettingsViewModel(
 							descriptor.Prompts,
@@ -283,18 +283,18 @@ namespace LLMDesktopAssistant.LLM.Settings
 							Chat.Services.GetRequiredService<IPromptComponentManager>(),
 							Chat.Services.GetRequiredService<IPromptSlotElementManager>())),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.tools"),
+					new SettingsLeafNode(Locale.Get("settings.chat.tools"),
 						MaterialIconKind.Wrench,
 							() => new AgentToolSettingsViewModel(Chat.Services, descriptor, descriptor.Tools, Settings)),
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.skills"),
+					new SettingsLeafNode(Locale.Get("settings.chat.skills"),
 						MaterialIconKind.Cards,
 							() => new AgentSkillSettingsViewModel(Chat.Services, descriptor, descriptor.Skills, Settings)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.sub_agents"),
+					new SettingsLeafNode(Locale.Get("settings.chat.sub_agents"),
 						MaterialIconKind.RobotHappy,
 							() => new AgentSubAgentSettingsViewModel(Chat.Services, descriptor, descriptor.SubAgents, Settings)),
 
-					new SettingsLeafNode(LocalizationManager.LocalizeStatic("settings.chat.memory"),
+					new SettingsLeafNode(Locale.Get("settings.chat.memory"),
 						MaterialIconKind.Database,
 						() => new AgentMemorySettingsViewModel(
 							descriptor.Memory,

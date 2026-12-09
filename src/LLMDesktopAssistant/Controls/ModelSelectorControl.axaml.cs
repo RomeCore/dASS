@@ -88,7 +88,7 @@ namespace LLMDesktopAssistant.Controls
 	/// </summary>
 	public class ComboBoxEmptyItem
 	{
-		public string Title { get; init; } = LocalizationManager.LocalizeStatic("model.selector.no_models");
+		public string Title { get; init; } = Locale.Get("model.selector.no_models");
 	}
 
 	/// <summary>
@@ -339,7 +339,7 @@ namespace LLMDesktopAssistant.Controls
 				Log.Warning(ex, "Failed to load models for ModelSelectorControl");
 				ModelSelector.Items.Add(new ComboBoxEmptyItem
 				{
-					Title = LocalizationManager.LocalizeStatic("model.selector.load.error")
+					Title = Locale.Get("model.selector.load.error")
 				});
 			}
 

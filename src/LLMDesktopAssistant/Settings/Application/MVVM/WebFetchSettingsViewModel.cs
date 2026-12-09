@@ -43,7 +43,7 @@ namespace LLMDesktopAssistant.Settings.Application.MVVM
 		/// default fetch level selector.
 		/// </summary>
 		public IReadOnlyList<FetchLevelItemViewModel> FetchLevels { get; } = Enum.GetValues<WebFetchLevel>()
-			.Select(level => new FetchLevelItemViewModel(level, LocalizationManager.LocalizeStatic(LevelKey(level))))
+			.Select(level => new FetchLevelItemViewModel(level, Locale.Get(LevelKey(level))))
 			.ToArray();
 
 		private static string LevelKey(WebFetchLevel level) => level switch
@@ -80,13 +80,13 @@ namespace LLMDesktopAssistant.Settings.Application.MVVM
 		/// <summary>
 		/// Gets the localized status text for the Playwright runtime.
 		/// </summary>
-		public string PlaywrightStatusText => LocalizationManager.LocalizeStatic(
+		public string PlaywrightStatusText => Locale.Get(
 			IsPlaywrightInstalled ? "appsettings.web.installed" : "appsettings.web.not_installed");
 
 		/// <summary>
 		/// Gets the localized status text for the stealth CloakBrowser runtime.
 		/// </summary>
-		public string CloakBrowserStatusText => LocalizationManager.LocalizeStatic(
+		public string CloakBrowserStatusText => Locale.Get(
 			IsCloakBrowserInstalled ? "appsettings.web.installed" : "appsettings.web.not_installed");
 
 		/// <summary>
