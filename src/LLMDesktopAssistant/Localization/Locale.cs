@@ -18,14 +18,14 @@ namespace LLMDesktopAssistant.Localization
 		}
 
 		/// <summary>
-		/// Gets a <see cref="ConstLocaleKey"/> for the specified value. The returned instance always returns
+		/// Gets a <see cref="LocaleConstKey"/> for the specified value. The returned instance always returns
 		/// the same <paramref name="value"/> regardless of the current language.
 		/// </summary>
 		/// <param name="value">The value to return.</param>
-		/// <returns>The <see cref="ConstLocaleKey"/> instance.</returns>
-		public static ConstLocaleKey GetConstKey(string value)
+		/// <returns>The <see cref="LocaleConstKey"/> instance.</returns>
+		public static LocaleConstKey GetConstKey(string value)
 		{
-			return new ConstLocaleKey(value);
+			return new LocaleConstKey(value);
 		}
 
 		/// <summary>

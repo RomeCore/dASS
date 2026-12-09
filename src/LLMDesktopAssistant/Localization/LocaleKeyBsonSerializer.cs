@@ -19,7 +19,7 @@ namespace LLMDesktopAssistant.Localization
 				var doc = new BsonDocument();
 				switch (key)
 				{
-					case ConstLocaleKey:
+					case LocaleConstKey:
 						doc["type"] = "const";
 						break;
 					case LocaleFormattedKey formatted:
@@ -44,7 +44,7 @@ namespace LLMDesktopAssistant.Localization
 				switch (type)
 				{
 					case "const":
-						return new ConstLocaleKey(key);
+						return new LocaleConstKey(key);
 					case "formatted":
 						var args = doc["args"].AsArray
 							.Select(arg => arg.IsNull ? null : arg.AsString)

@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace LLMDesktopAssistant.Localization
 {
-	public class ConstLocaleKey : LocaleKeyBase, IEquatable<ConstLocaleKey>
+	public class LocaleConstKey : LocaleKeyBase, IEquatable<LocaleConstKey>
 	{
 		private readonly string _value;
 
@@ -14,23 +14,23 @@ namespace LLMDesktopAssistant.Localization
 			remove { }
 		}
 
-		public ConstLocaleKey(string value) : base(value)
+		public LocaleConstKey(string value) : base(value)
 		{
 			_value = value;
 		}
 
-		public static implicit operator string(ConstLocaleKey key)
+		public static implicit operator string(LocaleConstKey key)
 		{
 			return key.Value;
 		}
 
-		public static implicit operator ConstLocaleKey(string key)
+		public static implicit operator LocaleConstKey(string key)
 		{
 			return new(key);
 		}
 
 		/// <inheritdoc />
-		public bool Equals(ConstLocaleKey? other)
+		public bool Equals(LocaleConstKey? other)
 		{
 			return other is not null && string.Equals(Key, other.Key, StringComparison.Ordinal);
 		}
@@ -38,7 +38,7 @@ namespace LLMDesktopAssistant.Localization
 		/// <inheritdoc />
 		public override bool Equals(object? obj)
 		{
-			return Equals(obj as ConstLocaleKey);
+			return Equals(obj as LocaleConstKey);
 		}
 
 		/// <inheritdoc />

@@ -37,7 +37,7 @@ public class LocaleKeySerializationTests
 
 		var back = JsonSerializer.Deserialize<LocaleKeyBase>(json, options);
 
-		Assert.IsType<ConstLocaleKey>(back);
+		Assert.IsType<LocaleConstKey>(back);
 		Assert.Equal("raw text", back!.Key);
 	}
 
@@ -75,7 +75,7 @@ public class LocaleKeySerializationTests
 		var defaultBack = mapper.Deserialize(typeof(LocaleKeyBase),
 			mapper.Serialize(typeof(LocaleKeyBase), Locale.GetKey("test.hello")));
 
-		Assert.IsType<ConstLocaleKey>(constBack);
+		Assert.IsType<LocaleConstKey>(constBack);
 		Assert.IsType<LocaleKey>(defaultBack);
 		Assert.Equal("test.hello", ((LocaleKeyBase)defaultBack!).Key);
 	}

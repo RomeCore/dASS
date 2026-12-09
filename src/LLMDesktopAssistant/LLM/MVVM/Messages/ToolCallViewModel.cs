@@ -308,7 +308,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			_chat = chat;
 
 			ToolName = toolCall.ToolName;
-			ToolTitle = toolCall.Title ?? new ConstLocaleKey(toolCall.ToolName);
+			ToolTitle = toolCall.Title ?? new LocaleConstKey(toolCall.ToolName);
 			ToolCallId = toolCall.ToolCallId;
 
 			AdditionalData = new ToolCallAdditionalDataViewModel(toolCall.AdditionalData);

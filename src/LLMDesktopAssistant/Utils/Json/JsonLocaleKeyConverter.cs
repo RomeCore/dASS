@@ -82,7 +82,7 @@ namespace LLMDesktopAssistant.Utils.Json
 
 			switch (value)
 			{
-				case ConstLocaleKey:
+				case LocaleConstKey:
 					writer.WriteString("type", "const");
 					writer.WriteString("key", value.Key);
 					break;

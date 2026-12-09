@@ -128,14 +128,14 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 		{
 			if (skill.ArgumentSchema is { } schema)
 			{
-				if (schema.RestPositional is { } rest && rest.Name is ConstLocaleKey { } restArgName && restArgName.Key == name)
+				if (schema.RestPositional is { } rest && rest.Name is LocaleConstKey { } restArgName && restArgName.Key == name)
 					return arguments.RestPositionalArguments;
 
 				for (int i = 0; i < schema.Positionals.Count; i++)
 				{
 					var positional = schema.Positionals[i];
 					// Schema's positional argument names are created from 'argument-hint' names
-					if (positional.Name is ConstLocaleKey { } argName && argName.Key == name)
+					if (positional.Name is LocaleConstKey { } argName && argName.Key == name)
 						return arguments.Positionals[i].Ready ?? string.Empty;
 				}
 			}
