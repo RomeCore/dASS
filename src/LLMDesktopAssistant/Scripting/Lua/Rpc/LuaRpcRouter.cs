@@ -20,16 +20,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 	/// many peers: <c>function(params, connection)</c> by name, <c>function(method, params, connection)</c>
 	/// for the fallback.
 	/// </para>
-	/// <para>
-	/// A gate is passed by listeners only: the handlers of one listener share a single chat Lua state, and
-	/// two peers must not interleave in it. A client handle has a peer that is already serialized by its
-	/// own read loop, so it passes none.
-	/// </para>
 	/// </remarks>
 	public sealed class LuaRpcRouter(
 		LuaTable routing,
-		LuaCallingContext context,
-		SemaphoreSlim? gate = null) : IJsonRpcMessageHandler
+		LuaCallingContext context) : IJsonRpcMessageHandler
 	{
 		/// <summary>
 		/// Gets the routing table this router reads.
@@ -127,22 +121,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 				? new LuaValue[] { new LuaString(method), arguments, connection }
 				: [arguments, connection];
 
-			if (gate is null)
-			{
-				// The call's own token belongs to that one execution and is dead by now.
-				return await context.WithCancellation(cancellationToken).CallAsync(handler, args).ConfigureAwait(false);
-			}
-
-			await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-
-			try
-			{
-				return await context.WithCancellation(cancellationToken).CallAsync(handler, args).ConfigureAwait(false);
-			}
-			finally
-			{
-				gate.Release();
-			}
+			// The call's own token belongs to that one execution and is dead by now, and the context is
+			// cloned per call, so concurrent handlers do not share a token or an ambient object.
+			return await context.WithCancellation(cancellationToken).CallAsync(handler, args).ConfigureAwait(false);
 		}
 
 		private static JsonNode? ToJson(LuaValue value)

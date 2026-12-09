@@ -16,9 +16,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 	/// the script can answer it, invoke it and notify it either way.
 	/// </para>
 	/// <para>
-	/// The routing table is shared with every accepted connection and read on each message, and handlers
-	/// of one listener are serialized through a gate, because the chat has a single Lua state and two
-	/// peers must not interleave in it.
+	/// The routing table is shared with every accepted connection and read on each message, so assigning a
+	/// key later subscribes every peer. Concurrency is per connection: each accepted peer enforces its own
+	/// inbound and outbound limits, and nothing is serialized across peers.
 	/// </para>
 	/// <para>
 	/// Only <see cref="Accept"/> is asynchronous. Binding and stopping a socket are not, so
@@ -32,10 +32,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		private readonly LuaRpcHandleRegistry _handles;
 		private readonly LuaRpcServerRegistry _servers;
 		private readonly RpcFraming _framing;
+		private readonly RpcConcurrencyLimits _concurrency;
 		private readonly TimeSpan? _invokeTimeout;
 		private readonly LuaCallingContext _context;
 		private readonly IWorkingDirectoryAccessService _workingDirectory;
-		private readonly SemaphoreSlim _gate = new(1, 1);
 		private readonly List<LuaRpcHandle> _connections = [];
 		private readonly Lock _lock = new();
 
@@ -49,6 +49,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// <param name="handles">The chat-scoped registry that closes accepted connections when the chat dies.</param>
 		/// <param name="servers">The chat-scoped registry that closes the listener when the chat dies.</param>
 		/// <param name="framing">The framing every accepted connection speaks.</param>
+		/// <param name="concurrency">The inbound and outbound limits every accepted connection enforces.</param>
 		/// <param name="invokeTimeout">The default timeout of a request sent through an accepted handle.</param>
 		/// <param name="context">The listen call's context, used to call into Lua when a peer sends a message.</param>
 		/// <param name="workingDirectory">Resolves a relative stderr path, which a socket peer never uses.</param>
@@ -58,6 +59,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			LuaRpcHandleRegistry handles,
 			LuaRpcServerRegistry servers,
 			RpcFraming framing,
+			RpcConcurrencyLimits concurrency,
 			TimeSpan? invokeTimeout,
 			LuaCallingContext context,
 			IWorkingDirectoryAccessService workingDirectory)
@@ -67,6 +69,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			_handles = handles;
 			_servers = servers;
 			_framing = framing;
+			_concurrency = concurrency;
 			_invokeTimeout = invokeTimeout;
 			_context = context;
 			_workingDirectory = workingDirectory;
@@ -156,13 +159,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 				return new LuaTuple(LuaNil.Instance, new LuaString($"the listener is closed ({ex.Message})"));
 			}
 
-			var router = new LuaRpcRouter(_routing, _context, _gate);
+			var router = new LuaRpcRouter(_routing, _context);
 			var peer = new LuaRpcHandle(
 				transport,
 				router,
 				_handles,
 				LuaRpcStandardError.Create(null, LuaRpcStandardError.DefaultLimit, _workingDirectory),
 				_framing,
+				_concurrency,
 				_invokeTimeout,
 				_context);
 			router.Connection = peer;

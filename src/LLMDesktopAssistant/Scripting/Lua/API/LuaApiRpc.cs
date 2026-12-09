@@ -95,6 +95,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    stderr                    - nil, a file path, a table or a function (see below)
 			    stderr_limit      number  - lines kept by a buffer or table sink (default 1000, 0 = unlimited)
 			    invoke_timeout_ms number  - default timeout of a request; absent means none
+			    parallel_in       number  - inbound messages of this connection handled at once
+			                                (0 or absent = no limit; 1 = strictly in arrival order)
+			    parallel_out      number  - requests and notifications in flight at once
+			                                (0 or absent = no limit)
+
+			  PARALLELISM: parallel_in caps how many inbound messages of this connection are handled at
+			  the same time; at the cap the next message waits for a free slot before its handler starts,
+			  so 1 keeps a strict arrival order and the default lets every message start at once, which
+			  also means answers may go back out of order. parallel_out caps what this side has in flight:
+			  a message waiting for a slot is not written to the peer yet, so a limit of 1 stalls a handler
+			  that answers a peer's request by sending another request of its own.
 
 			  FRAMING: `content_length` is the LSP dialect (a Content-Length header block), `lines` is one
 			  JSON object per line (the MCP dialect). `auto` detects the dialect from the first message the
@@ -169,11 +180,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  that await, because closing cancels the token the request runs under - nothing after the call
 			  runs, and the requester receives -32000. To answer and then hang up, detach the close by
 			  calling an async helper without awaiting it, and return the answer normally:
-				local async function hangUp()
-				  await task.delay(200)
-				  await connection:close()
-				end
-				hangUp()
+			    local async function hangUp()
+			      await task.delay(200)
+			      await connection:close()
+			    end
+			    hangUp()
 
 			  Script loading is synchronous, so `await rpc.connect(...)` at file scope (script addon in scripts/lua/) is impossible.
 			  Connect inside a function that is invoked from a tool or a command, or make the first use
@@ -233,13 +244,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  bound. A host name is resolved once, while the listener is bound.
 
 			  routing: the same table as rpc.connect, shared by every accepted connection and read on each
-			  message - assigning routing["x"] later subscribes every peer. Handlers of one listener run
-			  one at a time.
+			  message - assigning routing["x"] later subscribes every peer. Every accepted connection
+			  follows its own parallel_in and parallel_out.
 
 			  options:
 			    framing           string  - "auto" (default), "content_length" or "lines"
 			    invoke_timeout_ms number  - default timeout of a request sent through an accepted handle
 			    backlog           number  - connections the operating system queues before an accept
+			    parallel_in       number  - inbound messages of one accepted connection handled at once
+			                                (0 or absent = no limit; 1 = strictly in arrival order)
+			    parallel_out      number  - requests and notifications in flight on one accepted handle
+			                                (0 or absent = no limit)
 
 			  There is no stderr option: a socket peer has no standard error, so handle:stderr() reads an
 			  empty buffer.
@@ -354,6 +369,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var framing = ReadFraming(options);
 			var stderrLimit = ReadStderrLimit(options);
 			var timeout = ReadTimeout(options);
+			var concurrency = ReadConcurrency(options, "rpc.connect");
 
 			// Built before connecting: a sink that cannot be created must not leave a process behind.
 			var standardError = LuaRpcStandardError.Create(options?.Get("stderr"), stderrLimit, workingDirectory);
@@ -381,7 +397,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				try
 				{
 					var router = new LuaRpcRouter(routing, ctx);
-					var handle = new LuaRpcHandle(transport, router, registry, standardError, framing, timeout, ctx);
+					var handle = new LuaRpcHandle(
+						transport, router, registry, standardError, framing, concurrency, timeout, ctx);
 					router.Connection = handle;
 					registry.Register(handle);
 
@@ -445,6 +462,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var framing = ReadFraming(options);
 			var timeout = ReadTimeout(options);
 			var backlog = ReadBacklog(options);
+			var concurrency = ReadConcurrency(options, "rpc.listen");
 
 			try
 			{
@@ -456,6 +474,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					registry,
 					serverRegistry,
 					framing,
+					concurrency,
 					timeout,
 					ctx,
 					workingDirectory);
@@ -591,6 +610,35 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				return defaultStderrLimit;
 
 			return limit.Value <= 0 ? 0 : (int)Math.Min(limit.Value, int.MaxValue);
+		}
+
+		/// <summary>
+		/// Reads the inbound and outbound limits.
+		/// </summary>
+		/// <param name="options">The options table of the call.</param>
+		/// <param name="call">The call name, for the error message.</param>
+		/// <returns>The limits, with no limit in a direction the script did not mention.</returns>
+		private static RpcConcurrencyLimits ReadConcurrency(LuaTable? options, string call)
+			=> new(ReadLimit(options, "parallel_in", call), ReadLimit(options, "parallel_out", call));
+
+		/// <summary>
+		/// Reads one limit: a whole number, zero or above, where zero means no limit.
+		/// </summary>
+		/// <param name="options">The options table of the call.</param>
+		/// <param name="name">The option name.</param>
+		/// <param name="call">The call name, for the error message.</param>
+		private static int ReadLimit(LuaTable? options, string name, string call)
+		{
+			if (options?.Get(name) is not LuaNumber limit)
+				return 0;
+
+			if (limit.Value < 0 || limit.Value != Math.Floor(limit.Value))
+			{
+				throw new LuaRuntimeException(
+					$"{call}(): options.{name} must be a whole number; 0 means no limit.");
+			}
+
+			return (int)Math.Min(limit.Value, int.MaxValue);
 		}
 
 		private static int ReadBacklog(LuaTable? options)

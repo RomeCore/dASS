@@ -14,9 +14,13 @@ namespace LLMDesktopAssistant.Utils.Rpc
 	/// <para>
 	/// Three paths, and the separation between them is what keeps the connection from deadlocking. The
 	/// read loop only parses frames and resolves responses through a pending map, never entering the
-	/// handler. Requests and notifications go to a queue that one sequential dispatcher drains. Because
-	/// responses bypass the dispatcher, a handler that awaits a nested request still gets its answer
-	/// while it is running.
+	/// handler. Requests and notifications go to a queue that one dispatcher drains without waiting for
+	/// the handlers it starts. Because responses bypass the dispatcher, a handler that awaits a nested
+	/// request still gets its answer while it is running.
+	/// </para>
+	/// <para>
+	/// Handlers overlap unless <see cref="RpcConcurrencyLimits.Inbound"/> is set, so two inbound messages
+	/// may complete, and be answered, in either order.
 	/// </para>
 	/// <para>
 	/// JSON-RPC is symmetric: either side may send a request at any moment, so a connection that reads
@@ -35,9 +39,14 @@ namespace LLMDesktopAssistant.Utils.Rpc
 
 		private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonNode?>> _pending = new(StringComparer.Ordinal);
 		private readonly CancellationTokenSource _lifetime = new();
+		private readonly SemaphoreSlim? _inbound;
+		private readonly SemaphoreSlim? _outbound;
+		private readonly Lock _drainLock = new();
 
 		private Task? _readLoop;
 		private Task? _dispatchLoop;
+		private TaskCompletionSource _drained = CompletedSource();
+		private int _running;
 		private Exception? _failure;
 		private long _nextId;
 		private int _started;
@@ -52,15 +61,20 @@ namespace LLMDesktopAssistant.Utils.Rpc
 		/// <param name="handler">The handler of the messages the peer initiates.</param>
 		/// <param name="framing">The framing to use. <see cref="RpcFraming.Auto"/> writes
 		/// <c>Content-Length</c> until the reader recognises the peer's dialect.</param>
+		/// <param name="concurrency">How much of the traffic may be in flight at once; the default and
+		/// zero mean no limit in either direction.</param>
 		public JsonRpcConnection(
 			Stream input,
 			Stream output,
 			IJsonRpcMessageHandler handler,
-			RpcFraming framing = RpcFraming.ContentLength)
+			RpcFraming framing = RpcFraming.ContentLength,
+			RpcConcurrencyLimits concurrency = default)
 		{
 			_reader = new JsonRpcFrameReader(input, framing);
 			_writer = new JsonRpcFrameWriter(output, framing);
 			_handler = handler;
+			_inbound = concurrency.Inbound > 0 ? new SemaphoreSlim(concurrency.Inbound, concurrency.Inbound) : null;
+			_outbound = concurrency.Outbound > 0 ? new SemaphoreSlim(concurrency.Outbound, concurrency.Outbound) : null;
 		}
 
 		/// <summary>
@@ -111,6 +125,34 @@ namespace LLMDesktopAssistant.Utils.Rpc
 		{
 			ThrowIfNotAlive();
 
+			if (_outbound is not { } slots)
+				return await InvokeCoreAsync(method, parameters, timeout, cancellationToken).ConfigureAwait(false);
+
+			await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+			try
+			{
+				return await InvokeCoreAsync(method, parameters, timeout, cancellationToken).ConfigureAwait(false);
+			}
+			finally
+			{
+				slots.Release();
+			}
+		}
+
+		/// <summary>
+		/// Sends a request and waits for its response, outside any outbound limit.
+		/// </summary>
+		/// <param name="method">The method name.</param>
+		/// <param name="parameters">The parameters to send, or <see langword="null"/> for none.</param>
+		/// <param name="timeout">How long to wait, or <see langword="null"/> to wait for the connection.</param>
+		/// <param name="cancellationToken">The token to cancel the call.</param>
+		private async Task<JsonNode?> InvokeCoreAsync(
+			string method,
+			JsonNode? parameters,
+			TimeSpan? timeout,
+			CancellationToken cancellationToken)
+		{
 			var id = Interlocked.Increment(ref _nextId);
 			var key = id.ToString(CultureInfo.InvariantCulture);
 			var completion = new TaskCompletionSource<JsonNode?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -153,6 +195,32 @@ namespace LLMDesktopAssistant.Utils.Rpc
 		{
 			ThrowIfNotAlive();
 
+			if (_outbound is not { } slots)
+			{
+				await NotifyCoreAsync(method, parameters, cancellationToken).ConfigureAwait(false);
+				return;
+			}
+
+			await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+			try
+			{
+				await NotifyCoreAsync(method, parameters, cancellationToken).ConfigureAwait(false);
+			}
+			finally
+			{
+				slots.Release();
+			}
+		}
+
+		/// <summary>
+		/// Sends a notification, outside any outbound limit.
+		/// </summary>
+		/// <param name="method">The method name.</param>
+		/// <param name="parameters">The parameters to send, or <see langword="null"/> for none.</param>
+		/// <param name="cancellationToken">The token to cancel the write.</param>
+		private async Task NotifyCoreAsync(string method, JsonNode? parameters, CancellationToken cancellationToken)
+		{
 			var message = new JsonObject
 			{
 				["jsonrpc"] = "2.0",
@@ -182,6 +250,10 @@ namespace LLMDesktopAssistant.Utils.Rpc
 				try
 				{
 					await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+
+					// A handler started but still running would write into a stream nobody owns any more,
+					// so the loops are waited for first and the handlers the loop started after them.
+					await DrainAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 				}
 				catch (Exception ex)
 				{
@@ -234,10 +306,19 @@ namespace LLMDesktopAssistant.Utils.Rpc
 			{
 				await foreach (var message in _queue.Reader.ReadAllAsync(_lifetime.Token).ConfigureAwait(false))
 				{
-					if (message.Id is { } id)
-						await HandleRequestAsync(message, id).ConfigureAwait(false);
-					else
-						await HandleNotificationAsync(message).ConfigureAwait(false);
+					var holdsSlot = false;
+
+					if (_inbound is { } slots)
+					{
+						await slots.WaitAsync(_lifetime.Token).ConfigureAwait(false);
+						holdsSlot = true;
+					}
+
+					// The handler is started, not awaited: the loop's only job is to hand the message over,
+					// and the limit above, when there is one, is what keeps a burst in check. The counter
+					// is raised before the start, so a dispose cannot miss a handler that is about to run.
+					EnterHandler();
+					_ = HandleAsync(message, holdsSlot);
 				}
 			}
 			catch (OperationCanceledException)
@@ -247,6 +328,81 @@ namespace LLMDesktopAssistant.Utils.Rpc
 			{
 				Log.Error(ex, "The JSON-RPC dispatch loop ended.");
 			}
+		}
+
+		/// <summary>
+		/// Runs one inbound message, then frees the slot it held, if any.
+		/// </summary>
+		/// <param name="message">The parsed frame.</param>
+		/// <param name="holdsSlot">Whether the dispatcher took a slot of the inbound limit.</param>
+		private async Task HandleAsync(InboundMessage message, bool holdsSlot)
+		{
+			try
+			{
+				if (message.Id is { } id)
+					await HandleRequestAsync(message, id).ConfigureAwait(false);
+				else
+					await HandleNotificationAsync(message).ConfigureAwait(false);
+			}
+			catch (Exception ex)
+			{
+				// Both paths guard themselves; this only keeps a stray failure off the dispatch loop.
+				Log.Warning(ex, "A JSON-RPC inbound handler failed outside its own guards.");
+			}
+			finally
+			{
+				if (holdsSlot)
+					_inbound!.Release();
+
+				LeaveHandler();
+			}
+		}
+
+		/// <summary>
+		/// Counts a handler as running, before it starts.
+		/// </summary>
+		private void EnterHandler()
+		{
+			lock (_drainLock)
+				_running++;
+		}
+
+		/// <summary>
+		/// Counts a handler as ended and releases a waiting dispose when it was the last one.
+		/// </summary>
+		private void LeaveHandler()
+		{
+			TaskCompletionSource? drained = null;
+
+			lock (_drainLock)
+			{
+				if (--_running == 0)
+				{
+					drained = _drained;
+					_drained = CompletedSource();
+				}
+			}
+
+			drained?.TrySetResult();
+		}
+
+		/// <summary>
+		/// Gets a task that ends when no handler is running, or an already finished one when none is.
+		/// </summary>
+		private Task DrainAsync()
+		{
+			lock (_drainLock)
+				return _running == 0 ? Task.CompletedTask : _drained.Task;
+		}
+
+		/// <summary>
+		/// Creates a completion source that is already completed.
+		/// </summary>
+		private static TaskCompletionSource CompletedSource()
+		{
+			var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			source.SetResult();
+			return source;
 		}
 
 		/// <summary>

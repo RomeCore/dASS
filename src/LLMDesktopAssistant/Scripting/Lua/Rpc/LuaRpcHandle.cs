@@ -48,6 +48,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// <param name="registry">The chat-scoped registry that closes leftovers when the chat dies.</param>
 		/// <param name="standardError">The sink for the peer's standard error.</param>
 		/// <param name="framing">The framing to speak.</param>
+		/// <param name="concurrency">The inbound and outbound limits to enforce on the connection.</param>
 		/// <param name="invokeTimeout">The default timeout of a request, or <see langword="null"/> for none.</param>
 		/// <param name="context">The connect call's context, used to call into Lua from the drain task.</param>
 		public LuaRpcHandle(
@@ -56,6 +57,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			LuaRpcHandleRegistry registry,
 			LuaRpcStandardError standardError,
 			RpcFraming framing,
+			RpcConcurrencyLimits concurrency,
 			TimeSpan? invokeTimeout,
 			LuaCallingContext context)
 		{
@@ -67,7 +69,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			_invoker = new Lazy<LuaUserData>(() => LuaRpcInvoker.Wrap(new LuaRpcInvoker(this)));
 			_notifier = new Lazy<LuaUserData>(() => LuaRpcInvoker.Wrap(new LuaRpcInvoker(this, isNotification: true)));
 
-			_connection = new JsonRpcConnection(transport.Input, transport.Output, handler, framing);
+			_connection = new JsonRpcConnection(transport.Input, transport.Output, handler, framing, concurrency);
 			_connection.Start();
 
 			_standardErrorPump = Task.Run(PumpStandardErrorAsync);

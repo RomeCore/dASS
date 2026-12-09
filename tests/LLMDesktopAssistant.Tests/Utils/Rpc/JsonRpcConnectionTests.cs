@@ -129,6 +129,93 @@ namespace LLMDesktopAssistant.Tests.Utils
 		}
 
 		[Fact]
+		public async Task OverlapsInboundHandlersWithoutALimit()
+		{
+			using var feed = new FeedStream();
+			var bothEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var running = 0;
+
+			var handler = new Handler(onRequest: async (_, _) =>
+			{
+				if (Interlocked.Increment(ref running) == 2)
+					bothEntered.TrySetResult();
+
+				await release.Task;
+				return null;
+			});
+
+			await using var connection = new JsonRpcConnection(feed, new CapturingStream(), handler, RpcFraming.Auto);
+			connection.Start();
+
+			feed.Write("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"a\"}\n");
+			feed.Write("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"b\"}\n");
+
+			await bothEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+			release.TrySetResult();
+		}
+
+		[Fact]
+		public async Task AnswersInboundRequestsOneAtATimeWhenTheInboundLimitIsOne()
+		{
+			using var feed = new FeedStream();
+			var output = new CapturingStream();
+			var gate = new object();
+			var running = 0;
+			var peak = 0;
+
+			var handler = new Handler(onRequest: async (_, _) =>
+			{
+				lock (gate)
+					peak = Math.Max(peak, ++running);
+
+				await Task.Delay(100);
+
+				lock (gate)
+					running--;
+
+				return null;
+			});
+
+			await using var connection = new JsonRpcConnection(
+				feed, output, handler, RpcFraming.Auto, new RpcConcurrencyLimits(inbound: 1));
+			connection.Start();
+
+			feed.Write("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"a\"}\n");
+			feed.Write("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"b\"}\n");
+
+			await output.WaitForFramesAsync(2);
+			Assert.Equal(1, peak);
+		}
+
+		[Fact]
+		public async Task HoldsOutboundRequestsToTheLimit()
+		{
+			using var feed = new FeedStream();
+			var output = new CapturingStream();
+
+			await using var connection = new JsonRpcConnection(
+				feed, output, new Handler(), RpcFraming.Auto, new RpcConcurrencyLimits(outbound: 1));
+			connection.Start();
+
+			var first = connection.InvokeAsync("first", timeout: TimeSpan.FromSeconds(5));
+			await output.WaitForFramesAsync(1);
+
+			var second = connection.InvokeAsync("second", timeout: TimeSpan.FromSeconds(5));
+			await Task.Delay(200);
+			Assert.Single(output.Frames);
+
+			feed.Write("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"ok\"}\n");
+			await first.WaitAsync(TimeSpan.FromSeconds(5));
+
+			var frames = await output.WaitForFramesAsync(2);
+			Assert.Contains("second", frames[1]);
+
+			feed.Write("{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":\"ok\"}\n");
+			await second.WaitAsync(TimeSpan.FromSeconds(5));
+		}
+
+		[Fact]
 		public async Task TimesOutAnUnansweredRequest()
 		{
 			using var feed = new FeedStream();
@@ -189,28 +276,58 @@ namespace LLMDesktopAssistant.Tests.Utils
 			public string Text => Encoding.UTF8.GetString(_inner.ToArray());
 
 			/// <summary>
+			/// Gets every complete frame written so far, in order.
+			/// </summary>
+			public IReadOnlyList<string> Frames => ReadFrames(Text);
+
+			/// <summary>
 			/// Waits for one complete frame and returns its payload.
 			/// </summary>
 			public async Task<string> WaitForFrameAsync()
+			{
+				var frames = await WaitForFramesAsync(1);
+				return frames[0];
+			}
+
+			/// <summary>
+			/// Waits for the given number of complete frames and returns them.
+			/// </summary>
+			/// <param name="count">How many frames to wait for.</param>
+			public async Task<IReadOnlyList<string>> WaitForFramesAsync(int count)
 			{
 				var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
 
 				while (DateTime.UtcNow < deadline)
 				{
-					var text = Text;
+					var frames = ReadFrames(Text);
 
-					if (TryReadFirstFrame(text, out var frame))
-						return frame!;
+					if (frames.Count >= count)
+						return frames;
 
 					await Task.Delay(10);
 				}
 
-				throw new TimeoutException($"No frame was written. Output so far: '{Text}'.");
+				throw new TimeoutException(
+					$"Only {ReadFrames(Text).Count} frame(s) of {count} were written. Output so far: '{Text}'.");
 			}
 
-			private static bool TryReadFirstFrame(string text, out string? frame)
+			private static List<string> ReadFrames(string text)
+			{
+				var frames = new List<string>();
+
+				while (TryReadFirstFrame(text, out var frame, out var consumed) && frame is not null)
+				{
+					frames.Add(frame);
+					text = text[consumed..];
+				}
+
+				return frames;
+			}
+
+			private static bool TryReadFirstFrame(string text, out string? frame, out int consumed)
 			{
 				frame = null;
+				consumed = 0;
 
 				if (text.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
 				{
@@ -229,6 +346,7 @@ namespace LLMDesktopAssistant.Tests.Utils
 						return false;
 
 					frame = text.Substring(bodyStart, length);
+					consumed = bodyStart + length;
 					return true;
 				}
 
@@ -237,6 +355,7 @@ namespace LLMDesktopAssistant.Tests.Utils
 					return false;
 
 				frame = text[..newLine].TrimEnd('\r');
+				consumed = newLine + 1;
 				return true;
 			}
 
