@@ -70,9 +70,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			  Returns: table - array of tool info tables. Each entry contains:
 			    - name: string - tool name (e.g. "web-search")
-			    - description: string - tool description
-			    - category: string - tool category (e.g. "web", "scripting")
-			    - display_name: string or nil - user-friendly name
+				- description: string - tool description, the text the model reads
+				- category: string - localized category text (e.g. "web", "scripting")
+				- category_key: string - the localized key behind the category
+				- display_name: string - localized user-friendly name
+				- display_name_key: string - the localized key behind the display name
+				- display_description: string - localized description for the user interface
+				- display_description_key: string - the localized key behind the display description
 			    - enabled: boolean or nil - whether the tool is enabled, nil when tool is not changed by settings and default 'enabled' state is used
 			    - approval_level: string - the tool's approval policy, in kebab-case. One of:
 			        "default" - tool is subject to the agent's default approval level
@@ -207,9 +211,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var result = new LuaTable();
 			result["name"] = new LuaString(tool.Name);
 			result["description"] = new LuaString(tool.Description);
-			result["category"] = new LuaString(tool.CategoryKey?.Key ?? string.Empty);
-			if (tool.NameKey != null)
-				result["display_name"] = new LuaString(tool.NameKey.Key);
+			result["category"] = new LuaString(tool.CategoryKey?.Value ?? string.Empty);
+			result["category_key"] = new LuaString(tool.CategoryKey?.Key ?? string.Empty);
+			result["display_name"] = new LuaString(tool.NameKey.Value);
+			result["display_name_key"] = new LuaString(tool.NameKey.Key);
+			result["display_description"] = new LuaString(tool.DescriptionKey.Value);
+			result["display_description_key"] = new LuaString(tool.DescriptionKey.Key);
 			result["enabled"] = tool.Enabled is null ? LuaNil.Instance : LuaBoolean.FromBoolean(tool.Enabled.Value);
 			result["approval_level"] = tool.ApprovalLevel is null ? new LuaString("default") :
 				new LuaString(KebabEnumNames<ToolApprovalLevel>.Serialize(tool.ApprovalLevel.Value) ?? "policy-based");
