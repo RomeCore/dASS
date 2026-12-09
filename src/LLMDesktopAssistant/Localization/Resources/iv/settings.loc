@@ -93,7 +93,8 @@ chat.memory.hint: Configure how this chat records and retrieves conversation mem
 chat.memory.manual_control: Manual control (via tools)
 chat.memory.manual_control.hint: Allow the agent to control memory manually using memory tools.
 chat.memory.options: Memory options
-chat.model.chat.hint: Chat model
+chat.model.chat.hint: Generic chat model
+chat.model.embedding.hint: Embedding model
 chat.model.router.hint: Agentic routing model
 chat.model.tools.hint: Agentic tools model
 chat.model.vision.hint: Vision model

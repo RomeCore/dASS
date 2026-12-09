@@ -93,7 +93,8 @@ chat.memory.hint: Настройте запись и поиск памяти э�
 chat.memory.manual_control: Ручное управление (через инструменты)
 chat.memory.manual_control.hint: Разрешить агенту управлять памятью вручную с помощью инструментов памяти.
 chat.memory.options: Параметры памяти
-chat.model.chat.hint: Модель чата
+chat.model.chat.hint: Универсальная модель чата
+chat.model.embedding.hint: Модель для генерации векторных представлений (эмбеддингов)
 chat.model.router.hint: Модель для роутера агентов
 chat.model.tools.hint: Модель для агентных инструментов
 chat.model.vision.hint: Зрительная модель

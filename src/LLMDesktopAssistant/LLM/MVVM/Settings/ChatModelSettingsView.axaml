@@ -17,10 +17,10 @@
 		<!-- ============================================================ -->
 		<Grid ColumnDefinitions="*,Auto">
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.chat.models}"
-					   FontSize="{DynamicResource FontSizeL}"
-					   FontWeight="Bold"
-					   VerticalAlignment="Center"/>
+								 Text="{loc:Loc settings.chat.models}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"
+								 VerticalAlignment="Center"/>
 
 			<ComboBox Grid.Column="1"
 					  ItemsSource="{x:Static local:InheritanceLevelItem.AllProfile}"
@@ -38,44 +38,48 @@
 		</Grid>
 
 		<TextBlock Text="{loc:Loc settings.chat.models.hint}"
-				   Opacity="0.6"
-				   TextWrapping="Wrap"
-				   Margin="0,0,0,8"/>
+							 Opacity="0.6"
+							 TextWrapping="Wrap"
+							 Margin="0,0,0,8"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.chat.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding EffectiveSelection.ChatModel, Mode=TwoWay}"/>
+		
+		<TextBlock Text="{loc:Loc settings.chat.model.embedding.hint}"
+							 Margin="0,2"/>
+		<ctrl:ModelSelectorControl SelectedModel="{Binding EffectiveSelection.EmbeddingModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.router.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding RouterModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.tools.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding ToolsModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.vision.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding VisionModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.advisor.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding AdvisorModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.summarization.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding SummarizationModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.naming.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding NamingModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.memory_retrieval.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding MemoryRetrievalModel, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.chat.model.memory_recording.hint}"
-				   Margin="0,2"/>
+							 Margin="0,2"/>
 		<ctrl:ModelSelectorControl SelectedModel="{Binding MemoryRecordingModel, Mode=TwoWay}"/>
 
 	</StackPanel>
