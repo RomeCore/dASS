@@ -36,14 +36,13 @@ namespace LLMDesktopAssistant.Localization
 		/// <inheritdoc />
 		public override string? TryLocalize(string key)
 		{
-			if (_entriesByLocale.TryGetValue(_currentLocale, out var entries) && entries.TryGetValue(key, out var value))
-				return value;
-
-			// Fall back to the neutral locale entries before asking the fallback manager.
-			if (!string.IsNullOrEmpty(_currentLocale)
-				&& _entriesByLocale.TryGetValue(string.Empty, out var neutralEntries)
-				&& neutralEntries.TryGetValue(key, out value))
-				return value;
+			// A regional language falls back to its neutral form before the invariant one, so a 'ru' file serves
+			// a 'ru-RU' user and an inline locale map follows the same chain.
+			foreach (var code in LanguageCodes.Fallbacks(_currentLocale))
+			{
+				if (_entriesByLocale.TryGetValue(code, out var entries) && entries.TryGetValue(key, out var value))
+					return value;
+			}
 
 			return null;
 		}
