@@ -61,18 +61,19 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  Events logged from inside the callback are not delivered back to it.
 
 			  subscribe(filter, callback) and subscribe(callback) are both accepted.
-			  The handle has .cancel() and .registered.
+			  The handle has :cancel() (returns true if was registered before) and .registered
+			  (boolean, true if registered).
 
 			ENTRY:
 
 			  entry = {
-			    seq = 12345,                  -- integer, strictly increasing
-			    timestamp = 1764012345.678,   -- Unix seconds, see datetime.from_timestamp
-			    level = "info",               -- verbose|debug|info|warning|error|fatal
+			    seq = 12345,                       -- integer, strictly increasing
+			    timestamp = 1764012345.678,        -- Unix seconds, see datetime.from_timestamp
+			    level = "info",                    -- verbose|debug|info|warning|error|fatal
 			    message = "User John logged in",   -- rendered message
 			    template = "User {Name} logged in",
 			    properties = { Name = "John" },    -- string -> string
-			    exception = nil,              -- full exception text with the stack, or nil
+			    exception = nil,                   -- full exception text with the stack, or nil
 			  }
 
 			EXAMPLES:
@@ -99,9 +100,6 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
-			// The state is rebuilt on every refresh: the registrations of the old one are dead.
-			feed.Reset();
-
 			ns["count"] = new LuaCallbackFunction(Count);
 			ns["query"] = new LuaCallbackFunction(Query);
 			ns["subscribe"] = new LuaCallbackFunction(Subscribe);
