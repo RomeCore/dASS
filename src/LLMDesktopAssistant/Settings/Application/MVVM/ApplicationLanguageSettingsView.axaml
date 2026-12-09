@@ -11,13 +11,13 @@
 	<StackPanel Margin="10" Spacing="8">
 
 		<TextBlock Text="{loc:Loc appsettings.language.title}"
-				   FontWeight="Bold"
-				   FontSize="{DynamicResource FontSizeL}"/>
+							 FontWeight="Bold"
+							 FontSize="{DynamicResource FontSizeL}"/>
 
 		<ComboBox ItemsSource="{Binding AvailableLanguages}"
-				  SelectedItem="{Binding CurrentLanguage}"
-				  MinWidth="220"
-				  HorizontalAlignment="Left">
+							SelectedItem="{Binding CurrentLanguage}"
+							MinWidth="220"
+							HorizontalAlignment="Left">
 			<ComboBox.ItemTemplate>
 				<DataTemplate x:DataType="local:LanguageItemViewModel">
 					<TextBlock Text="{Binding DisplayName}"/>
