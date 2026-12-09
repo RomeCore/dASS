@@ -18,7 +18,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 	public sealed class LuaScriptTree : Disposable
 	{
 		private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(50);
-		private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMilliseconds(500);
+		private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(500);
 
 		private readonly LuaService _lua;
 		private readonly IAddonSetCollector<LuaScriptInfo> _collector;
@@ -102,7 +102,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (!_lock.TryEnter())
 			{
 				_reconcilePending = true;
-				_reconcileTimer.Change(BusyRetryDelay, Timeout.InfiniteTimeSpan);
+				_reconcileTimer.Change(RetryDelay, Timeout.InfiniteTimeSpan);
 				return;
 			}
 
@@ -138,7 +138,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			_reconcilePending = true;
 			if (!TryReconcile())
-				_reconcileTimer.Change(BusyRetryDelay, Timeout.InfiniteTimeSpan);
+				_reconcileTimer.Change(RetryDelay, Timeout.InfiniteTimeSpan);
 		}
 
 		/// <summary>
@@ -161,13 +161,13 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (!_reconcilePending || TryReconcile())
 				return;
 
-			// The Lua state was busy: the request stays pending and is retried, never dropped.
-			_reconcileTimer.Change(BusyRetryDelay, Timeout.InfiniteTimeSpan);
+			// Another pass holds the lock: the request stays pending and is retried, never dropped.
+			_reconcileTimer.Change(RetryDelay, Timeout.InfiniteTimeSpan);
 		}
 
 		/// <summary>
-		/// Reconciles the applied scripts against the effective set, or leaves the request pending when the state is
-		/// busy so the retry timer picks it up later.
+		/// Reconciles the applied scripts against the effective set, or leaves the request pending when another pass
+		/// is already running, so the retry timer picks it up later.
 		/// </summary>
 		private bool TryReconcile()
 		{
@@ -175,7 +175,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				return true;
 			if (!_lock.TryEnter())
 			{
-				Log.Debug("Lua reconcile deferred: the Lua state is busy");
+				Log.Debug("Lua reconcile deferred: another reconcile pass is running");
 				return false;
 			}
 
