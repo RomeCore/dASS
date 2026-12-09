@@ -176,7 +176,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 
 				ctx.Call.AddAttachment(new NativeAttachmentMessagePart
 				{
-					NativeAttachment = new SerializableImageAttachment(image),
+					NativeAttachment = new SerializableImageAttachment(image, ImageFormat.JPEG, quality: 75),
 					ChipTitle = Locale.GetConstKey(Path.GetFileName(fullPath)),
 					ChipIcon = MaterialIconKind.Image,
 					IsVisible = true
@@ -284,7 +284,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 		{
 			ctx.Call.SetStatus(MaterialIconKind.Image, $"**{path.MarkdownEscape()}**");
 			ctx.Call.UseMarkdown = true;
-
+			
 			var modelName = _chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Vision);
 			if (string.IsNullOrEmpty(modelName))
 			{
@@ -313,11 +313,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 			{
 				fullPath ??= _wdAccess.AccessPath(path, DirectoryAccessMode.Read);
 				var image = Image.Load(fullPath);
-				using var memstream = new MemoryStream();
-				image.SaveAsPng(memstream);
-				var format = "png";
-				var base64 = Convert.ToBase64String(memstream.ToArray());
-				var url = "data:image/" + format + ";base64," + base64;
+				var attachment = new SerializableImageAttachment(image, ImageFormat.PNG);
 
 				var agentTask = _agentTaskExecutor.Execute(new AgentTaskLaunchParameters
 				{
@@ -335,7 +331,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 							Attachments = [new AgentNativeAttachment
 							{
 								Type = AttachmentKind.Image,
-								Url = url
+								Url = attachment.Url
 							}]
 						}
 					]
