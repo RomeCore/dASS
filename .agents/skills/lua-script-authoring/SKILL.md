@@ -241,7 +241,7 @@ A persisted store keeps a Lua **function** as bytecode: it comes back callable, 
 - **Replacing a published key to hold state.** `myns.cache = {}` a second time fails; keep the mutable table and mutate *its* keys instead.
 - **`next(ns)` and `ipairs(ns)`.** Both see nothing; use `pairs`, `#`, and `manuals(ns)`.
 - **A captured reference to a script whose dependency you did not declare.** It keeps the old function for the rest of its life: the reload only follows declared dependencies. The `without declaring the dependency` warning exists for exactly this, and only sees load-time reads.
-- **Editing a script while another script is running.** The reload is deferred until the Lua state is free, not dropped - but it lands a moment later than the edit.
+- **Editing a script while a reload pass is running.** The pass is deferred and retried, never dropped - but it lands a moment later than the edit.
 - **Expensive load-time work.** The body runs per chat, on first Lua use and on every change that touches the script or a dependency - not on every addon reload any more, but still more than once per process.
 - **`print` at load.** No output surface; `dass.log` is the only visible channel.
 - **A plain `[[ ... ]]` cannot hold `]]`.** It ends the string there and the remainder fails to parse; add a level (`[==[ ... ]==]`) rather than concatenating pieces - levels parse and run.

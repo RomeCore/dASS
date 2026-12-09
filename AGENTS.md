@@ -187,6 +187,11 @@ Packs are discovered under the working directories, the user profile and `Direct
 other runtimes' home folders (`.agents`, `.claude`, `.gemini`, `.codex`, `.github`, `.cursor`, ...) -
 **expect addons you did not create**.
 
+Adding a kind = `<X>Info : AddonBase<X>` + parser + `IAddonFileLocator<X>` (`Folders`, `Extensions`,
+`AllowShortFormat`, `FullFormatName`) + `IAddonTypeDescriptor` marked `[AddonTypeDescriptor]` +
+`AddonSetCollectorBase<X, TChange>`, plus an optional card factory and search provider. `MemoryBlock`
+is declared but reserved.
+
 ### Hot reload
 
 Addon managers are invalidated after every write to an addon file and after every script tool call
@@ -229,13 +234,19 @@ to relearn: a `#` inside a value of a `#`-prefixed frontmatter starts a YAML com
 `run-terminal` are impossible for Lua (in-process, no stdout channel); and a builder may refuse a document, which
 lands as a `ProcessFailed` result because `BuildScript` runs inside the guarded `try`.
 
-**Trap**: addons are **frozen after collection**; mutating one throws. `addon.Clone()` returns an
-unfrozen copy to change.
+### Lua runtime (AsyncLua)
 
-Adding a kind = `<X>Info : AddonBase<X>` + parser + `IAddonFileLocator<X>` (`Folders`, `Extensions`,
-`AllowShortFormat`, `FullFormatName`) + `IAddonTypeDescriptor` marked `[AddonTypeDescriptor]` +
-`AddonSetCollectorBase<X, TChange>`, plus an optional card factory and search provider. `MemoryBlock`
-is declared but reserved.
+One `LuaState` per chat is **not** a serialization point. The state is thin: a call's execution state lives on
+its own stack, the interpreter builds the frames per call, and the tables are thread-safe (methods are serialized
+per-table) - so any number of bodies may run concurrently, and neither `LuaService` nor `LuaStateManager` holds
+an execution gate. A `LuaCallingContext` is cloned per call (`WithCancellation`, `WithAmbient`), so the ambient object and
+the cancellation token are per call too.
+
+Do not add a gate "because the chat has one state". The serializations that do exist are elsewhere and for
+other reasons: `LuaScriptTree._lock` keeps two reconcile passes apart, `JsonRpcFrameWriter` keeps frames from
+interleaving on the wire, and a `sequential` hook chain is ordered by `HookInfo.Order` because each hook
+replaces `previous` and a blocker stops it. In a Lua `rpc.listen`, concurrency is the connection's own
+`parallel_in`, nothing listener-wide.
 
 ## Slash commands
 
@@ -338,7 +349,7 @@ Microsoft.Extensions.DependencyInjection plus a reflection-based registration of
 | WebUI | `[WebUIService(IsScoped = true)]` (not repeatable) | ASP.NET web app |
 
 All App services are visible in Chat, all Chat (and App) services in WebUI. Sugar: `[ToolModule]` for
-`ToolModule` inheritors and `[LuaApi]` for `LuaApiBaseAsync` inheritors, both `chatScoped = true` by default.
+`ToolModule` inheritors and `[LuaApi]` for `LuaApiBase` inheritors, both `chatScoped = true` by default.
 
 ```csharp
 [Service(typeof(IAgentTaskExecutor))]
