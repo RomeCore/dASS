@@ -185,6 +185,29 @@ Packs are discovered under the working directories, the user profile and `Direct
 other runtimes' home folders (`.agents`, `.claude`, `.gemini`, `.codex`, `.github`, `.cursor`, ...) -
 **expect addons you did not create**.
 
+### Hot reload
+
+Addon managers are invalidated after every write to an addon file and after every script tool call
+(`shell-*`, `python-execute`, `lua-execute`, a Lua tool). That covers every kind of addon: a
+skill, sub-agent, tool, slash command, hook, prompt context or template is recollected, announced to the
+agent in the next prompt and usable before the next agent step, so `/addon-reload` is redundant and
+can be used as the last escape hatch.
+
+A Lua script is the one kind with live state behind the file, and that state is **re-run**, not merely
+re-read. The old chunk is told first: a script returns `before_update, before_disable` (or one function,
+called with `is_before_disable`). `before_update` runs when the same file is being replaced and its new
+version takes over - the old chunk is still compiled and still in the config, so only what the new
+version will not recreate needs releasing. `before_disable` runs when no version will remain: the file
+removed, the script disabled, a dependency lost, or the new chunk failing to compile. Nothing is
+unregistered automatically - chat data handles included stay attached until the chat closes unless the
+handler takes them down. An edit therefore keeps an appended window in place; a syntax error does not,
+because `before_disable` removed the old window and the next successful load appends a new one at the
+default geometry.
+
+The one exception is an addon written from inside a script and then used in the same run: the managers
+are invalidated when the tool batch ends, so the file just written is invisible until then.
+`dass.addon.reload()` inside the script, called once after the last write, recollects it immediately.
+
 ### Scriptable languages
 
 A scriptable tool, slash command or prompt context is one file whose extension picks the engine:
