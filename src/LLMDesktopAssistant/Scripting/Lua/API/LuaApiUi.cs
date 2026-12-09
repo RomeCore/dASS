@@ -76,6 +76,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    - axaml: string - the new AXAML markup (reflection bindings, as in create_control).
 
 			NOTES:
+			  - Static text localizes itself inside the markup: declare
+				xmlns:loc="using:LLMDesktopAssistant.Localization" and write Text="{loc:Loc 'my-tool.title'}".
+				The markup extension re-resolves when the language changes, so that text needs no Lua code at all.
 			  - The handle is reusable: the same uicontrol may be appended multiple times.
 			  - The AXAML source is mutable (ui:set_axaml); the view model is fixed at creation.
 			  - Images survive a chat reload together with the view model: an image member is shown

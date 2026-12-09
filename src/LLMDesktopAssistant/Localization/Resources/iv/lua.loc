@@ -80,6 +80,8 @@ api.dass-tool-result: Tool result
 api.dass-tool-result.description: Writes output, progress, status and attachments into the result of the tool call that is running right now, through dass.tool.result.
 api.dass-ui: Dynamic UI
 api.dass-ui.description: Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a tool result.
+api.dass-locale: Localization
+api.dass-locale.description: Reads the application language, lists the codes that have translations, describes any locale and resolves localized text from a .loc key or an inline map of locale strings.
 api.dass-notification: Prompt notifications
 api.dass-notification.description: Pushes notifications into the chat's prompt pool so the agents, or only some of them, read them in their next request.
 api.dass-toast: Toasts
