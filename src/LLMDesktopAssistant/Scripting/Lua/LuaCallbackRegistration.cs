@@ -4,17 +4,16 @@ using AsyncLua.Values;
 namespace LLMDesktopAssistant.Scripting.Lua
 {
 	/// <summary>
-	/// One Lua function registered with <c>dass.chat.on_close</c>, exposed to Lua as a
-	/// <c>close_hook</c> handle.
+	/// One Lua function registered using native API. Can be unregistered.
 	/// </summary>
 	public class LuaCallbackRegistration
 	{
 		private readonly ILuaCallbackOwner _owner;
 
 		/// <summary>
-		/// Initialises a hook that runs the given function when its chat closes.
+		/// Initializes a new instance of the <see cref="LuaCallbackRegistration"/> class.
 		/// </summary>
-		/// <param name="owner">The registry the hook belongs to.</param>
+		/// <param name="owner">The owner of the callback.</param>
 		/// <param name="function">The function to run.</param>
 		/// <param name="context">The calling context the function was registered from.</param>
 		public LuaCallbackRegistration(ILuaCallbackOwner owner, LuaFunction function, LuaCallingContext context)
@@ -25,7 +24,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
-		/// The function the hook runs.
+		/// The function of the callback.
 		/// </summary>
 		[LuaHidden]
 		public LuaFunction Function { get; }
@@ -37,14 +36,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public LuaCallingContext Context { get; }
 
 		/// <summary>
-		/// Whether the hook still runs when the chat closes.
+		/// Whether the callback will be run when requested.
 		/// </summary>
 		public bool Registered => _owner.Contains(this);
 
 		/// <summary>
 		/// Removes the registration from the registry.
 		/// </summary>
-		/// <returns><see langword="true"/> when it was still registered.</returns>
+		/// <returns><see langword="true"/> when it was registered.</returns>
 		public bool Cancel() => _owner.Unregister(this);
 
 		/// <summary>
