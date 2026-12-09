@@ -91,25 +91,31 @@ type.commands.description: User-triggered commands (/skill:<name>, /agent:<name>
 // =====================================================
 diagnostic.fileaccesserror: File Access Error
 diagnostic.fileaccesserror.hint: Unable to read the addon file. Check file permissions.
+diagnostic.frontmatterdecodingerror: Frontmatter Decode Error
+diagnostic.frontmatterdecodingerror.hint: Failed to deserialize the YAML frontmatter into the expected structure.
+diagnostic.frontmatterparsingerror: Frontmatter Syntax Error
+diagnostic.frontmatterparsingerror.hint: The YAML frontmatter contains invalid syntax.
 diagnostic.generalparsingerror: Parse Error
 diagnostic.generalparsingerror.hint: An unexpected error occurred while parsing the addon file.
+diagnostic.invalidargumenthint: Invalid Argument Hint
+diagnostic.invalidargumenthint.hint: The 'argument-hint' starts with an argument that could not be parsed.
+diagnostic.invalidkind: Invalid Kind
+diagnostic.invalidkind.hint: The 'kind' field has an unsupported value.
+diagnostic.invalidparameterschema: Invalid Parameter Schema
+diagnostic.invalidparameterschema.hint: The 'params-schema' block contains errors.
 diagnostic.missingdescription: Missing Description
 diagnostic.missingdescription.hint: The addon has no description. Add a description in YAML frontmatter or as the first paragraph.
 diagnostic.missingfile: File Missing
 diagnostic.missingfile.hint: The addon file could not be found at the expected location.
+diagnostic.missingfrontmatter: Missing Frontmatter
+diagnostic.missingfrontmatter.hint: The addon file does not have a YAML frontmatter block (--- ... ---).
+diagnostic.missingfrontmatterdescription: Missing Frontmatter Description
+diagnostic.missingfrontmatterdescription.hint: The 'description' field is missing from the YAML frontmatter. A fallback was used.
+diagnostic.missingfrontmattername: Missing Frontmatter Name
+diagnostic.missingfrontmattername.hint: The 'name' field is missing from the YAML frontmatter. A fallback name was used.
 diagnostic.missingname: Missing Name
 diagnostic.missingname.hint: The addon has no name defined in YAML frontmatter, header, or folder name.
-diagnostic.missingyaml: Missing YAML
-diagnostic.missingyaml.hint: The addon file does not have a YAML frontmatter block (--- ... ---).
-diagnostic.missingyamldescription: Missing YAML Description
-diagnostic.missingyamldescription.hint: The 'description' field is missing from the YAML frontmatter. A fallback was used.
-diagnostic.missingyamlname: Missing YAML Name
-diagnostic.missingyamlname.hint: The 'name' field is missing from the YAML frontmatter. A fallback name was used.
-diagnostic.namedirectorymismatch: Name/Directory Mismatch
-diagnostic.namedirectorymismatch.hint: The addon name does not match the name of the directory containing the addon file.
 diagnostic.nameformaterror: Invalid Name Format
 diagnostic.nameformaterror.hint: The addon name contains invalid characters. Addon names must use lowercase letters, digits and hyphens.
-diagnostic.yamldecodingerror: YAML Decode Error
-diagnostic.yamldecodingerror.hint: Failed to deserialize the YAML frontmatter into the expected structure.
-diagnostic.yamlparsingerror: YAML Syntax Error
-diagnostic.yamlparsingerror.hint: The YAML frontmatter contains invalid syntax.
+diagnostic.namefsmismatch: Name/Directory Mismatch
+diagnostic.namefsmismatch.hint: The addon name does not match the name of the directory containing the addon file.

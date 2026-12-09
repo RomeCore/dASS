@@ -91,25 +91,31 @@ type.commands.description: Пользовательские команды (/ski
 // =====================================================
 diagnostic.fileaccesserror: Ошибка доступа к файлу
 diagnostic.fileaccesserror.hint: Не удалось прочитать файл аддона. Проверьте права доступа.
+diagnostic.frontmatterdecodingerror: Ошибка декодирования frontmatter
+diagnostic.frontmatterdecodingerror.hint: Не удалось десериализовать YAML frontmatter в ожидаемую структуру.
+diagnostic.frontmatterparsingerror: Ошибка синтаксиса frontmatter
+diagnostic.frontmatterparsingerror.hint: YAML frontmatter содержит недопустимый синтаксис.
 diagnostic.generalparsingerror: Ошибка парсинга
 diagnostic.generalparsingerror.hint: Произошла непредвиденная ошибка при разборе файла аддона.
+diagnostic.invalidargumenthint: Неверная подсказка аргументов
+diagnostic.invalidargumenthint.hint: Поле 'argument-hint' начинается с аргумента, который не удалось разобрать.
+diagnostic.invalidkind: Неверный вид аддона
+diagnostic.invalidkind.hint: Поле 'kind' имеет неподдерживаемое значение.
+diagnostic.invalidparameterschema: Неверная схема параметров
+diagnostic.invalidparameterschema.hint: Блок 'params-schema' содержит ошибки.
 diagnostic.missingdescription: Отсутствует описание
 diagnostic.missingdescription.hint: У аддона нет описания. Добавьте описание в YAML frontmatter или первым абзацем.
 diagnostic.missingfile: Файл не найден
 diagnostic.missingfile.hint: Файл аддона не найден по ожидаемому пути.
+diagnostic.missingfrontmatter: Отсутствует frontmatter
+diagnostic.missingfrontmatter.hint: В файле аддона отсутствует блок YAML frontmatter (--- ... ---).
+diagnostic.missingfrontmatterdescription: Отсутствует описание во frontmatter
+diagnostic.missingfrontmatterdescription.hint: Поле 'description' отсутствует в YAML frontmatter. Использовано значение по умолчанию.
+diagnostic.missingfrontmattername: Отсутствует имя во frontmatter
+diagnostic.missingfrontmattername.hint: Поле 'name' отсутствует в YAML frontmatter. Использовано имя по умолчанию.
 diagnostic.missingname: Отсутствует имя
 diagnostic.missingname.hint: У аддона нет имени, указанного в YAML frontmatter, заголовке или имени папки.
-diagnostic.missingyaml: Отсутствует YAML
-diagnostic.missingyaml.hint: В файле аддона отсутствует блок YAML frontmatter (--- ... ---).
-diagnostic.missingyamldescription: Отсутствует описание в YAML
-diagnostic.missingyamldescription.hint: Поле 'description' отсутствует в YAML frontmatter. Использовано значение по умолчанию.
-diagnostic.missingyamlname: Отсутствует имя в YAML
-diagnostic.missingyamlname.hint: Поле 'name' отсутствует в YAML frontmatter. Использовано имя по умолчанию.
-diagnostic.namedirectorymismatch: Несоответствие имени и каталога
-diagnostic.namedirectorymismatch.hint: Имя аддона не совпадает с именем каталога, содержащего файл аддона.
 diagnostic.nameformaterror: Неверный формат имени
 diagnostic.nameformaterror.hint: Имя аддона содержит недопустимые символы. Имена аддонов должны использовать строчные буквы, цифры и дефисы.
-diagnostic.yamldecodingerror: Ошибка декодирования YAML
-diagnostic.yamldecodingerror.hint: Не удалось десериализовать YAML frontmatter в ожидаемую структуру.
-diagnostic.yamlparsingerror: Ошибка синтаксиса YAML
-diagnostic.yamlparsingerror.hint: YAML frontmatter содержит недопустимый синтаксис.
+diagnostic.namefsmismatch: Несоответствие имени и каталога
+diagnostic.namefsmismatch.hint: Имя аддона не совпадает с именем каталога, содержащего файл аддона.
