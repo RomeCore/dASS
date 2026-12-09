@@ -36,6 +36,20 @@ manuals: |
   --- llmcost.fill(view_model)
     Writes the aggregation into an existing dynamic view model.
 
+  --- llmcost.balance() -> info, error
+    The cached account balance and the last failure, if any. Never performs a request.
+    info carries `available`, `entries` (currency, total, granted, topped_up) and `at`.
+
+  --- async llmcost.refresh_balance() -> info, error
+    Fetches the balance, refreshes the overlay and returns it. Awaited by the llm-cost tool.
+
+  BALANCE:
+    The account balance comes from the provider's /user/balance endpoint, authenticated with
+    the DEEPSEEK_API_KEY environment variable. It is account-wide, so it lives in the shared
+    app-session store rather than the chat ledger, and the script refreshes it in the
+    background when it loads. A missing key or a failed request leaves the line out of the
+    overlay and is reported by the tool instead of breaking anything.
+
   PRICES:
     Fixed from https://api-docs.deepseek.com/quick_start/pricing (2026-11-18), USD per 1M
     tokens. Off-peak is half of the peak rate; peak is 01:00-04:00 and 06:00-10:00 UTC,
@@ -71,6 +85,8 @@ local xaml = [==[
 	<StackPanel Spacing="2">
 		<TextBlock Text="{Binding total}" FontSize="20" FontWeight="Bold"/>
 		<TextBlock Text="{Binding calls}" FontSize="11" Opacity="0.65"/>
+		<TextBlock Text="{Binding balance}" FontSize="11" Opacity="0.65" TextWrapping="Wrap"
+			IsVisible="{Binding has_balance}"/>
 	</StackPanel>
 	<Border Height="1" Background="#33808080"/>
 	<TextBlock Text="by token type" FontSize="10" Opacity="0.5"/>
@@ -197,6 +213,40 @@ local function pct(part, whole)
 	return string.format("%.1f%%", part / whole * 100)
 end
 
+-- The balance is account-wide, not chat-wide, so it is kept in the store shared by every open
+-- chat and never in the chat ledger.
+local balanceStore = store.appsession
+local balanceKey = "llmcost.balance"
+local balanceErrorKey = "llmcost.balance.error"
+
+-- Two decimals always: a balance is money the user may compare with a top-up receipt.
+local function fmtBalanceMoney(currency, value)
+	local text = string.format("%.2f", value or 0)
+	if currency == "CNY" then return "¥" .. text end
+	if currency == "USD" then return "$" .. text end
+	return text .. " " .. (currency ~= "" and currency or "?")
+end
+
+-- One line for every currency the provider reports, e.g. "$0.75 · ¥-0.01". Sorted, because
+-- a table that travelled through the shared store does not keep the order the API sent.
+local function fmtBalance(info)
+	local entries = {}
+	for _, entry in ipairs(info.entries or {}) do
+		entries[#entries + 1] = entry
+	end
+	table.sort(entries, function(a, b)
+		local aUsd, bUsd = a.currency == "USD", b.currency == "USD"
+		if aUsd ~= bUsd then return aUsd end
+		return (a.currency or "") < (b.currency or "")
+	end)
+
+	local parts = {}
+	for _, entry in ipairs(entries) do
+		parts[#parts + 1] = fmtBalanceMoney(entry.currency, entry.total)
+	end
+	return table.concat(parts, " · ")
+end
+
 -- One entry per message or task launch, deduplicated by id: a hook registered twice (a pack
 -- file and a runtime registration) must not bill the same request twice.
 local function record(id, model, usage, who, kind, status, at)
@@ -315,6 +365,15 @@ local function fill(vm)
 	local stats = aggregate()
 	put(vm, "total", fmtCost(stats.total))
 	put(vm, "calls", string.format("%d messages · %d task launches", stats.messages, stats.tasks))
+	local balance = balanceStore.get(balanceKey)
+	if balance ~= nil then
+		put(vm, "has_balance", true)
+		put(vm, "balance", "balance " .. fmtBalance(balance))
+	else
+		local balanceError = balanceStore.get(balanceErrorKey)
+		put(vm, "has_balance", balanceError ~= nil)
+		put(vm, "balance", balanceError ~= nil and ("balance n/a - " .. balanceError) or "")
+	end
 	put(vm, "breakdown", stats.breakdown)
 	put(vm, "models", stats.models)
 	put(vm, "has_note", stats.unpriced > 0)
@@ -329,6 +388,8 @@ local function newVm()
 	local vm = {
 		total = "$0",
 		calls = "",
+		balance = "",
+		has_balance = false,
 		breakdown = {},
 		models = {},
 		note = "",
@@ -361,15 +422,97 @@ local function createOverlay()
 	fill(vm)
 end
 
+-- A missing key is a fact to report, not an exception: the tool shows it and the overlay drops
+-- the line, so a machine without DeepSeek credentials still renders the cost table.
+local async function fetchBalance()
+	local key = os.env("DEEPSEEK_API_KEY")
+	if key == nil or key == "" then
+		return nil, "DEEPSEEK_API_KEY is not set"
+	end
+
+	local response = await web.request("GET", "https://api.deepseek.com/user/balance", {
+		headers = { ["Authorization"] = "Bearer " .. key, ["Accept"] = "application/json" },
+		timeout = 15,
+	})
+	if response == nil then
+		return nil, "no response from the balance endpoint"
+	end
+	if response.status_code ~= 200 then
+		return nil, string.format("the balance endpoint answered HTTP %s", tostring(response.status_code))
+	end
+
+	local parsed, data = pcall(json.decode, response.content or "")
+	if not parsed or type(data) ~= "table" then
+		return nil, "the balance endpoint returned no JSON"
+	end
+
+	local entries = {}
+	for _, item in ipairs(data.balance_infos or {}) do
+		entries[#entries + 1] = {
+			currency = item.currency or "",
+			total = tonumber(item.total_balance) or 0,
+			granted = tonumber(item.granted_balance) or 0,
+			topped_up = tonumber(item.topped_up_balance) or 0,
+		}
+	end
+	if #entries == 0 then
+		return nil, "the balance endpoint returned no balances"
+	end
+
+	return { available = data.is_available == true, entries = entries, at = time.now() }, nil
+end
+
+-- The cached value and the last failure, for callers that must not block on the network.
+llmcost.balance = function()
+	return balanceStore.get(balanceKey), balanceStore.get(balanceErrorKey)
+end
+
+-- A failed overlay refresh must not fail the tool that asked for the balance.
+local async function refreshBalance()
+	local info, balanceError = await fetchBalance()
+	if info == nil then
+		balanceStore.set(balanceErrorKey, balanceError)
+	else
+		balanceStore.set(balanceErrorKey, nil)
+		balanceStore.set(balanceKey, info)
+	end
+
+	local rendered, renderError = pcall(llmcost.render)
+	if not rendered then
+		dass.log.warning("llmcost: the overlay could not be refreshed: {Error}", tostring(renderError))
+	end
+	return info, balanceError
+end
+
+llmcost.refresh_balance = refreshBalance
+llmcost.format_balance = fmtBalance
+
+-- A spent message is the natural moment to re-price the account: the endpoint is account-wide and
+-- rate-limited, so it is polled on a period instead of on every render.
+local balanceRefreshPeriod = 300
+local balanceRefreshStartedAt = 0
+
+local function maybeRefreshBalance()
+	local info = balanceStore.get(balanceKey)
+	local now = time.now()
+	if now - ((info ~= nil and info.at) or 0) < balanceRefreshPeriod then return end
+	if balanceRefreshStartedAt ~= 0 and now - balanceRefreshStartedAt < 60 then return end
+	balanceRefreshStartedAt = now
+	task.run(async function()
+		await task.without_cancellation(refreshBalance)
+	end)
+end
+
 llmcost.fill = fill
 llmcost.stats = aggregate
 
 llmcost.render = function()
 	if liveVm == nil then
 		createOverlay()
-		return
+	else
+		fill(liveVm)
 	end
-	fill(liveVm)
+	maybeRefreshBalance()
 end
 
 llmcost.record_message = function(payload)
