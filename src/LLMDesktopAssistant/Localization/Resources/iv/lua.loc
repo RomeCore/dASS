@@ -52,6 +52,8 @@ api.dass-addon: Addons
 api.dass-addon.description: Reloads and inspects addon kinds (skills, tools, agents, packs) from inside a running script.
 api.dass-model: Models
 api.dass-model.description: Lists configured LLM models and modifiers and parses or composes full model names of the form Provider$Model.
+api.dass-embedding: Embeddings
+api.dass-embedding.description: Generates text embeddings, compares them with cosine, dot and distance metrics, and keeps lightweight semantic databases.
 api.dass-user: Users
 api.dass-user.description: Read-only view of the chat's users, local and WebUI-registered, with their availability and online state.
 api.dass-chat: Chat

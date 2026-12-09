@@ -67,6 +67,12 @@ namespace LLMDesktopAssistant.Utils
 		public static string Memory { get; }
 
 		/// <summary>
+		/// The path where to store the semantic databases created through the Lua <c>dass.embedding</c> API.
+		/// Each subdirectory is one database.
+		/// </summary>
+		public static string EmbeddingDatabases { get; }
+
+		/// <summary>
 		/// The path where to store the user locale files (.loc) that override the built-in localization.
 		/// </summary>
 		public static string LocaleFiles { get; }
@@ -114,6 +120,7 @@ namespace LLMDesktopAssistant.Utils
 			Skills = Path.Combine(LocalAppData, "skills");
 			Agents = Path.Combine(LocalAppData, "agents");
 			Memory = Path.Combine(LocalAppData, "memory");
+			EmbeddingDatabases = Path.Combine(LocalAppData, "embeddings");
 			LocaleFiles = Path.Combine(LocalAppData, "locale");
 			Settings = Path.Combine(LocalAppData, "settings");
 			Data = Path.Combine(LocalAppData, "data");
@@ -134,6 +141,7 @@ namespace LLMDesktopAssistant.Utils
 			Directory.CreateDirectory(Skills);
 			Directory.CreateDirectory(Agents);
 			Directory.CreateDirectory(Memory);
+			Directory.CreateDirectory(EmbeddingDatabases);
 			Directory.CreateDirectory(LocaleFiles);
 			Directory.CreateDirectory(Settings);
 			Directory.CreateDirectory(Data);
