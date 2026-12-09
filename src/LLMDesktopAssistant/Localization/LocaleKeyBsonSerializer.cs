@@ -5,9 +5,10 @@ namespace LLMDesktopAssistant.Localization
 {
 	/// <summary>
 	/// Registers the LiteDB/BSON representation of <see cref="LocaleKeyBase"/>: a discriminated object so a
-	/// persisted key survives a restart - <c>{ "type": "default" | "const" | "formatted", "key": "…", "args": […] }</c>
-	/// (<c>args</c> only for <see cref="LocaleFormattedKey"/>). Kept in lock-step with the JSON representation in
-	/// <c>JsonLocaleKeyConverter</c>.
+	/// persisted key survives a restart - <c>{ "type": "default" | "const" | "formatted" | "table", "key": "…",
+	/// "args": […], "entries": { "…": "…" } }</c> (<c>args</c> only for <see cref="LocaleFormattedKey"/>, <c>entries</c>
+	/// only for <see cref="LocaleTableKey"/>, which spells the invariant locale <c>iv</c> instead of an empty field
+	/// name). Kept in lock-step with the JSON representation in <c>JsonLocaleKeyConverter</c>.
 	/// </summary>
 	public static class LocaleKeyBsonSerializer
 	{
@@ -27,6 +28,10 @@ namespace LLMDesktopAssistant.Localization
 						doc["args"] = new BsonArray(formatted.FormatArgs.Select(arg =>
 							arg is null ? BsonValue.Null : new BsonValue(arg)));
 						break;
+					case LocaleTableKey table:
+						doc["type"] = "table";
+						doc["entries"] = ToBsonEntries(table.Entries);
+						break;
 					case LocaleKey:
 					default:
 						doc["type"] = "default";
@@ -40,6 +45,11 @@ namespace LLMDesktopAssistant.Localization
 					return null!;
 				var doc = bson.AsDocument;
 				var type = doc["type"].AsString;
+
+				// A table derives its key from the map, so it does not read the stored 'key' at all.
+				if (type == "table")
+					return new LocaleTableKey(ReadEntries(doc));
+
 				var key = doc["key"].AsString;
 				switch (type)
 				{
@@ -54,6 +64,24 @@ namespace LLMDesktopAssistant.Localization
 						return LocaleKey.GetOrCreate(key);
 				}
 			});
+		}
+
+		private static BsonDocument ToBsonEntries(IReadOnlyDictionary<string, string> entries)
+		{
+			var document = new BsonDocument();
+			foreach (var (code, text) in entries)
+				document[code.Length == 0 ? LanguageCodes.Invariant : code] = text;
+
+			return document;
+		}
+
+		private static Dictionary<string, string> ReadEntries(BsonDocument document)
+		{
+			var entries = document["entries"].AsDocument;
+			return entries.Keys.ToDictionary(
+				code => code,
+				code => entries[code].AsString,
+				StringComparer.OrdinalIgnoreCase);
 		}
 	}
 }

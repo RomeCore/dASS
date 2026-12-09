@@ -7,9 +7,10 @@ namespace LLMDesktopAssistant.Utils.Json
 {
 	/// <summary>
 	/// (De)serializes <see cref="LocaleKeyBase"/> as a discriminated object so that a persisted key survives a restart:
-	/// <c>{ "type": "default" | "const" | "formatted", "key": "…", "args": ["…"] }</c> (<c>args</c> only for
-	/// <see cref="LocaleFormattedKey"/>). Mirrors the BSON representation in
-	/// <c>LiteDB_BSON_SerializerConfig</c>.
+	/// <c>{ "type": "default" | "const" | "formatted" | "table", "key": "…", "args": ["…"], "entries": { "…": "…" } }</c>
+	/// (<c>args</c> only for <see cref="LocaleFormattedKey"/>, <c>entries</c> only for <see cref="LocaleTableKey"/>, which
+	/// spells the invariant locale <c>iv</c> instead of an empty property name). Mirrors the BSON representation in
+	/// <see cref="LocaleKeyBsonSerializer"/>.
 	/// </summary>
 	public class JsonLocaleKeyConverter : JsonConverter<LocaleKeyBase>
 	{
@@ -24,6 +25,7 @@ namespace LLMDesktopAssistant.Utils.Json
 			string? type = null;
 			string? key = null;
 			ImmutableArray<string?>? args = null;
+			Dictionary<string, string>? entries = null;
 
 			while (reader.Read())
 			{
@@ -45,10 +47,22 @@ namespace LLMDesktopAssistant.Utils.Json
 					case "args":
 						args = ReadArgs(ref reader);
 						break;
+					case "entries":
+						entries = ReadEntries(ref reader);
+						break;
 					default:
 						reader.Skip();
 						break;
 				}
+			}
+
+			// A table derives its key from the map, so it does not need the stored 'key' property.
+			if (type == "table")
+			{
+				if (entries is null)
+					throw new JsonException("A table locale key must contain an 'entries' object.");
+
+				return new LocaleTableKey(entries);
 			}
 
 			if (key is null)
@@ -60,6 +74,30 @@ namespace LLMDesktopAssistant.Utils.Json
 				"formatted" => Locale.GetFormattedKey(key, [.. args ?? []]),
 				_ => Locale.GetKey(key)
 			};
+		}
+
+		private static Dictionary<string, string> ReadEntries(ref Utf8JsonReader reader)
+		{
+			var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+			if (reader.TokenType != JsonTokenType.StartObject)
+			{
+				reader.Skip();
+				return entries;
+			}
+
+			while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+			{
+				var code = reader.GetString()!;
+				reader.Read();
+
+				if (reader.TokenType == JsonTokenType.String)
+					entries[code] = reader.GetString()!;
+				else
+					reader.Skip();
+			}
+
+			return entries;
 		}
 
 		private static ImmutableArray<string?> ReadArgs(ref Utf8JsonReader reader)
@@ -85,6 +123,15 @@ namespace LLMDesktopAssistant.Utils.Json
 				case LocaleConstKey:
 					writer.WriteString("type", "const");
 					writer.WriteString("key", value.Key);
+					break;
+
+				case LocaleTableKey table:
+					writer.WriteString("type", "table");
+					writer.WriteString("key", value.Key);
+					writer.WriteStartObject("entries");
+					foreach (var (code, text) in table.Entries)
+						writer.WriteString(code.Length == 0 ? LanguageCodes.Invariant : code, text);
+					writer.WriteEndObject();
 					break;
 
 				case LocaleFormattedKey formatted:

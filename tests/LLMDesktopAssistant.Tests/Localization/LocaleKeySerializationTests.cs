@@ -54,6 +54,43 @@ public class LocaleKeySerializationTests
 	}
 
 	[Fact]
+	public void Json_RoundTrips_TableKey()
+	{
+		var options = JsonOptions();
+		var table = new LocaleTableKey(new Dictionary<string, string>
+		{
+			[string.Empty] = "invariant",
+			["ru-RU"] = "regional"
+		});
+
+		var json = JsonSerializer.Serialize<LocaleKeyBase>(table, options);
+		var back = Assert.IsType<LocaleTableKey>(JsonSerializer.Deserialize<LocaleKeyBase>(json, options));
+
+		Assert.Equal("invariant", back.Key);
+		Assert.Equal("invariant", back.Entries[string.Empty]);
+		Assert.Equal("regional", back.Entries["ru-RU"]);
+		Assert.Contains("\"iv\":\"invariant\"", json);
+	}
+
+	[Fact]
+	public void Bson_RoundTrips_TableKey()
+	{
+		var mapper = BsonMapper();
+		var table = new LocaleTableKey(new Dictionary<string, string>
+		{
+			[string.Empty] = "invariant",
+			["ru-RU"] = "regional"
+		});
+
+		var bson = mapper.Serialize(typeof(LocaleKeyBase), table);
+		var back = Assert.IsType<LocaleTableKey>(mapper.Deserialize(typeof(LocaleKeyBase), bson));
+
+		Assert.Equal("invariant", back.Key);
+		Assert.Equal("invariant", back.Entries[string.Empty]);
+		Assert.Equal("regional", back.Entries["ru-RU"]);
+	}
+
+	[Fact]
 	public void Bson_RoundTrips_FormattedKey_WithArgs()
 	{
 		var mapper = BsonMapper();

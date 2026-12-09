@@ -33,6 +33,11 @@ namespace LLMDesktopAssistant.Localization
 			LocalizationManager.StaticLanguageChanged += OnStaticLanguageChanged;
 		}
 
+		/// <summary>
+		/// The text of each locale, keyed by normalized locale code; the invariant locale is the empty string.
+		/// </summary>
+		internal IReadOnlyDictionary<string, string> Entries => _entries;
+
 		/// <inheritdoc/>
 		public override string? RawValue
 		{
