@@ -91,9 +91,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					dass.tool.result.complete_with_success()
 					
 					# SEE MANUALS BEFORE USING THE API
-					Use `manuals(...)` function to get the documentation for a specific namespace:
-					`print(manuals(_G, dass.agent, dass.notification, dass.tool, dass.tool.result))` for example.
-					To get list of all available namespaces, use `print(namespaces())`
+					Use `addon-info(*script name*)` tool to get information about specific script (native API or custom).
+					To get list of all available scripts, use `addon-list_available(kinds: ["scripts/lua"])` tool.
 					""",
 				NameKey = Locale.GetKey("tool.name.lua-execute"),
 				DescriptionKey = Locale.GetKey("tool.description.lua-execute"),
