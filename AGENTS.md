@@ -91,6 +91,13 @@ does three things.
 | Addon loading | `Addons/Loading/`, per-kind folders in their own domain (`Agents/SubAgents/`, `Prompting/Skills/`, `SlashCommands/`) |
 | Chat agent | `Agents/ChatAgentDescriptor.cs` (configuration) vs `Agents/ChatAgentInstance.cs` (a GUID reference held by execution stages) |
 
+### Projects
+
+- `LLMDesktopAssistant` - core Avalonia project, contains platform-independent code and features.
+- `LLMDesktopAssistant.Android` - Android project, provides no platform-specific features at this time, but most features are still available.
+- `LLMDesktopAssistant.Blazor` - Blazor Server WebUI (no WASM is used), hosted from **`Desktop`**, but references only core (so `Desktop` project can reference `Blazor` and inject services needed to launch it). WebUI can be launched only from the **chat** scope, so a chat is required to launch.
+- `LLMDesktopAssistant.Desktop` - cross-platform desktop project that can launch WebUI and run external processes.
+
 ### Desktop project
 
 Anything that touches an OS process or a real window lives in `src/LLMDesktopAssistant.Desktop`, not
@@ -102,7 +109,7 @@ locators and their settings blocks), `Scripting/Lua/API/LuaApiProcess.cs`,
 (explorer and link openers), `Markdown/MermaidPreviewProvider`.
 
 A feature that shells out, spawns an interpreter or paints a terminal belongs there - the core project
-must stay portable (`.Android` and `.Blazor` builds reference it).
+must stay portable (the `.Android` build references it).
 
 ## Localization
 
@@ -237,7 +244,7 @@ lands as a `ProcessFailed` result because `BuildScript` runs inside the guarded 
 ### Lua runtime (AsyncLua)
 
 One `LuaState` per chat is **not** a serialization point. The state is thin: a call's execution state lives on
-its own stack, the interpreter builds the frames per call, and the tables are thread-safe (methods are serialized
+its own C# stack, the interpreter builds the frames per call, and the tables are thread-safe (methods are serialized
 per-table) - so any number of bodies may run concurrently, and neither `LuaService` nor `LuaStateManager` holds
 an execution gate. A `LuaCallingContext` is cloned per call (`WithCancellation`, `WithAmbient`), so the ambient object and
 the cancellation token are per call too.
