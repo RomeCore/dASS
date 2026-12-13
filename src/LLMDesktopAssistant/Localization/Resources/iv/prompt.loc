@@ -4,6 +4,37 @@
 %namespace: prompt
 
 assistant_nickname.hint: The assistant nickname
+audit.block.anchor: Anchor #{0}
+audit.block.notifications: Notifications
+audit.button.anchor: What the system prompt of this anchor costs
+audit.button.debug: Additional data of this message
+audit.button.deltas: The prompt-state deltas of this message
+audit.button.notifications: The notifications the agent saw
+audit.button.stamps: The superseded contexts of this message
+audit.column.items: Items
+audit.column.names: Names
+audit.column.section: Section
+audit.column.total: Total
+audit.column.wrapper: Wrapper
+audit.dialog.anchor: Anchor #{0} of the system prompt
+audit.dialog.debug: Additional data of this message
+audit.dialog.debug.note: The full viewer is not written yet. This is the list of what the message carries.
+audit.dialog.deltas: Prompt-state deltas
+audit.dialog.notifications: Notifications
+audit.dialog.stamps: Superseded contexts
+audit.note.rounding: Every number is a heuristic estimate of the same text the model reads, not a measurement.
+audit.note.turn: Deltas, live reminders and stamps travel on messages, not in this text, and are not counted here.
+audit.row.failed: The section did not answer
+audit.section.static: Frozen snapshot
+audit.section.summary: Summary checkpoint
+audit.status.anchor: Taken from an anchor of this chat: the text is what was sent, and the rows are its sections rendered by the current code.
+audit.status.anchor_pending: No anchor above the newest checkpoint yet: the next message creates one, and this is the live render.
+audit.status.live: Rendered now: this is what the next request builds.
+audit.status.snapshot_missing: No snapshot yet: it is created on the first request, or by the refresh button above.
+audit.status.static: The frozen snapshot this agent sends.
+audit.title: System prompt preview and token details
+audit.toggle: Show or hide the system prompt preview and its token details
+audit.total: System prompt: about {0} tokens
 behavior_sliders: Behavior sliders
 card.broken: Broken
 card.delete: Delete
@@ -77,8 +108,6 @@ new_specialization: New specialization
 persona: Persona
 persona.clear: Clear persona
 personas: Personas
-preview.header: System Prompt Preview
-preview.toggle: Toggle system prompt preview
 search.placeholder: Search prompt elements...
 select_persona: Select persona...
 select_specialization: Select specialization...

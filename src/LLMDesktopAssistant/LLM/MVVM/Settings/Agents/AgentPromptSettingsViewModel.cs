@@ -101,8 +101,6 @@ public class ComponentCategoryViewModel : NotifyPropertyChanged
 public class AgentPromptSettingsViewModel : ViewModelBase
 {
 	private readonly ChatSettings _chatSettings;
-	private readonly IAddonSetCollector<PromptContextInfo> _promptContextCollector;
-	private readonly ChatAgentDescriptor _agent;
 	private readonly IPromptSlotElementManager _slotElementManager;
 	private readonly IPromptComponentManager _componentManager;
 
@@ -255,50 +253,30 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 	/// </summary>
 	public ObservableCollection<ComponentCategoryViewModel> ComponentCategories { get; } = [];
 
-	private bool _isPreviewVisible;
 	/// <summary>
-	/// Whether the system prompt preview is visible.
+	/// Gets the shared prompt preview: the text, the section table and the tool definitions priced apart.
 	/// </summary>
-	public bool IsPreviewVisible
-	{
-		get => _isPreviewVisible;
-		set => SetProperty(ref _isPreviewVisible, value);
-	}
-
-	private string _systemPromptPreview = string.Empty;
-	/// <summary>
-	/// The fully rendered system prompt preview text.
-	/// </summary>
-	public string SystemPromptPreview
-	{
-		get => _systemPromptPreview;
-		private set => SetProperty(ref _systemPromptPreview, value);
-	}
-
-	public ICommand TogglePreviewCommand { get; }
+	public PromptPreviewViewModel Preview { get; }
 
 	public AgentPromptSettingsViewModel(
 		AgentPromptSettings settings,
 		ChatSettings chatSettings,
-		IAddonSetCollector<PromptContextInfo> promptContextCollector,
 		ChatAgentDescriptor agent,
 		IPromptComponentManager componentManager,
-		IPromptSlotElementManager slotElementManager)
+		IPromptSlotElementManager slotElementManager,
+		PromptAuditService promptAudit)
 	{
 		PromptSettings = settings;
 		_chatSettings = chatSettings;
-		_promptContextCollector = promptContextCollector;
-		_agent = agent;
-
 		_componentManager = componentManager;
 		_slotElementManager = slotElementManager;
+
+		Preview = new PromptPreviewViewModel(promptAudit, agent);
 
 		_selectedSystemPromptInheritance = InheritanceLevelItem.AllAgent.First(i => i.Value == settings.SystemPromptInheritance);
 		_selectedComponentsInheritance = InheritanceLevelItem.AllAgent.First(i => i.Value == settings.PromptComponentsInheritance);
 		_selectedPersonaInheritance = InheritanceLevelItem.AllAgent.First(i => i.Value == settings.PersonaInheritance);
 		_selectedSpecializationInheritance = InheritanceLevelItem.AllAgent.First(i => i.Value == settings.SpecializationInheritance);
-
-		TogglePreviewCommand = new RelayCommand(() => IsPreviewVisible = !IsPreviewVisible);
 
 		BuildTypeFilters();
 
@@ -307,7 +285,6 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 
 		Refresh();
 		RebuildSections();
-		RegeneratePreview();
 	}
 
 	private void BuildTypeFilters()
@@ -350,7 +327,7 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 		SubscribeEffectiveComponents();
 		Refresh();
 		RebuildSections();
-		RegeneratePreview();
+		Preview.Refresh();
 	}
 
 	private RangeObservableCollection<PromptPartKeyedSelection<Guid>>? _subscribedComponents;
@@ -370,26 +347,7 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 	{
 		RefreshSelectionStates();
 		RefreshComponentItems();
-		RegeneratePreview();
-	}
-
-	/// <summary>
-	/// Regenerates the system prompt preview from the prompt sections.
-	/// </summary>
-	public void RegeneratePreview() => _ = RegeneratePreviewAsync();
-
-	private async Task RegeneratePreviewAsync()
-	{
-		try
-		{
-			var header = await _promptContextCollector.GetAddonsForAgent(_agent)
-				.Select(c => c.Provider).Anchored().RenderHeaderAsync(_agent);
-			SystemPromptPreview = header.Text;
-		}
-		catch (Exception ex)
-		{
-			SystemPromptPreview = $"// Failed to render preview: {ex.Message}";
-		}
+		Preview.Refresh();
 	}
 
 	/// <summary>
@@ -491,7 +449,7 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 	private void OnSectionChanged()
 	{
 		RefreshSelectionStates();
-		RegeneratePreview();
+		Preview.Refresh();
 	}
 
 	/// <summary>
@@ -651,6 +609,7 @@ public class AgentPromptSettingsViewModel : ViewModelBase
 		if (disposing)
 		{
 			PromptSettings.PropertyChanged -= PromptSettings_PropertyChanged;
+			Preview.Dispose();
 			if (_subscribedComponents is not null)
 				_subscribedComponents.CollectionChanged -= EffectiveComponents_CollectionChanged;
 

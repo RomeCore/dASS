@@ -4,6 +4,37 @@
 %namespace: prompt
 
 assistant_nickname.hint: Имя ассистента
+audit.block.anchor: Якорь #{0}
+audit.block.notifications: Уведомления
+audit.button.anchor: Сколько стоит системный промпт этого якоря
+audit.button.debug: Дополнительные данные этого сообщения
+audit.button.deltas: Дельты состояния промпта в этом сообщении
+audit.button.notifications: Уведомления, которые видел агент
+audit.button.stamps: Перекрытые контексты этого сообщения
+audit.column.items: Элементы
+audit.column.names: Имена
+audit.column.section: Секция
+audit.column.total: Всего
+audit.column.wrapper: Обвязка
+audit.dialog.anchor: Якорь #{0} системного промпта
+audit.dialog.debug: Дополнительные данные этого сообщения
+audit.dialog.debug.note: Полный просмотрщик ещё не написан. Здесь список того, что несёт сообщение.
+audit.dialog.deltas: Дельты состояния промпта
+audit.dialog.notifications: Уведомления
+audit.dialog.stamps: Перекрытые контексты
+audit.note.rounding: Каждое число - эвристическая оценка того же текста, который читает модель, а не замер.
+audit.note.turn: Дельты, live-tail напоминания и штампы едут в сообщениях, а не в этом тексте, и здесь не считаются.
+audit.row.failed: Секция не ответила
+audit.section.static: Замороженный снапшот
+audit.section.summary: Саммари-чекпоинт
+audit.status.anchor: Взято из якоря этого чата: текст - то, что было отправлено, а строки - его секции, отрисованные текущим кодом.
+audit.status.anchor_pending: Якоря выше новейшего чекпоинта ещё нет: его создаст следующее сообщение, а здесь живой рендер.
+audit.status.live: Отрисовано сейчас: это то, что соберёт следующий запрос.
+audit.status.snapshot_missing: Снапшота ещё нет: он создаётся на первом запросе или кнопкой обновления выше.
+audit.status.static: Замороженный снапшот, который отправляет этот агент.
+audit.title: Предпросмотр и токены системного промпта
+audit.toggle: Показать или скрыть предпросмотр и токены системного промпта
+audit.total: Системный промпт: около {0} токенов
 behavior_sliders: Слайдеры поведения
 card.broken: Сломан
 card.delete: Удалить
@@ -77,8 +108,6 @@ new_specialization: Новая специализация
 persona: Персона
 persona.clear: Очистить персону
 personas: Персоны
-preview.header: Предпросмотр системного промпта
-preview.toggle: Показать/скрыть предпросмотр системного промпта
 search.placeholder: Поиск элементов промптов...
 select_persona: Выберите персону...
 select_specialization: Выберите специализацию...

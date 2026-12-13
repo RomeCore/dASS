@@ -59,6 +59,11 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 		public AddonListViewModel List { get; }
 
 		/// <summary>
+		/// Gets the shared prompt preview, showing what the selected prompt mode really sends.
+		/// </summary>
+		public PromptPreviewViewModel Preview { get; }
+
+		/// <summary>
 		/// Gets the context set resolved by the current inheritance level.
 		/// </summary>
 		public ContextSetConfiguration EffectiveContextSet => Settings.GetEffectiveContextSet(_chatSettings);
@@ -70,6 +75,9 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 			_chatSettings = chatSettings;
 			_agent = agent;
 			_promptContextCollector = services.GetRequiredService<IAddonSetCollector<PromptContextInfo>>();
+
+			// The preview sits next to the mode selector, so flipping the mode shows its consequence in place.
+			Preview = new PromptPreviewViewModel(services.GetRequiredService<PromptAuditService>(), agent);
 
 			List = new AddonListViewModel<PromptContextInfo, PromptContextChange>(services, agent, AddonKind.PromptContext, (list, addon) => new AddonCardContext<PromptContextInfo, PromptContextChange>
 			{
@@ -120,20 +128,32 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 
 		public int PromptModeIndex
 		{
-			get => (int)Settings.PromptMode;
+			get => Settings.PromptMode switch
+			{
+				PromptContextMode.Hybrid => 1,
+				PromptContextMode.Dynamic => 0,
+				PromptContextMode.Static => 2,
+				_ => -1
+			};
 			set
 			{
-				if (value < 0)
-					return;
-				Settings.PromptMode = (PromptContextMode)value;
+				Settings.PromptMode = value switch
+				{
+					0 => PromptContextMode.Dynamic,
+					1 => PromptContextMode.Hybrid,
+					2 => PromptContextMode.Static,
+					_ => PromptContextMode.Hybrid
+				};
 				RaisePropertyChanged();
+				RaisePropertyChanged(nameof(IsDynamicMode));
+				RaisePropertyChanged(nameof(IsHybridMode));
 				RaisePropertyChanged(nameof(IsStaticMode));
 			}
 		}
 
-		public bool IsHybridMode => PromptModeIndex == (int)PromptContextMode.Hybrid;
-		public bool IsDynamicMode => PromptModeIndex == (int)PromptContextMode.Dynamic;
-		public bool IsStaticMode => PromptModeIndex == (int)PromptContextMode.Static;
+		public bool IsDynamicMode => PromptModeIndex == 0;
+		public bool IsHybridMode => PromptModeIndex == 1;
+		public bool IsStaticMode => PromptModeIndex == 2;
 
 		/// <summary>
 		/// Refreshes the static system prompt snapshot of the agent.
@@ -224,6 +244,8 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 					InitializeCheckpointKinds();
 					break;
 			}
+
+			Preview.Refresh();
 		}
 
 		protected override void Dispose(bool disposing)
@@ -233,6 +255,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 			if (disposing)
 			{
 				Settings.PropertyChanged -= Settings_PropertyChanged;
+				Preview.Dispose();
 				List.Dispose();
 			}
 		}

@@ -7,107 +7,136 @@
 			 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
 			 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
 			 xmlns:loc="using:LLMDesktopAssistant.Localization"
+			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
 			 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.Agents.AgentContextSettingsView"
 			 x:DataType="local:AgentContextSettingsViewModel">
 
 	<StackPanel Orientation="Vertical"
-							Margin="8" Spacing="8">
+				Margin="8" Spacing="8">
 
-		<!-- ===================== Static snapshot ===================== -->
-		<TextBlock Text="{loc:Loc settings.agent.snapshot.title}"
-							 FontWeight="Bold"
-							 FontSize="{DynamicResource FontSizeL}"
-							 Margin="0,5,0,0"/>
-
-		<TextBlock Text="{loc:Loc settings.agent.snapshot.hint}"
-							 Opacity="0.6"
-							 TextWrapping="Wrap"/>
-
-		<Button Content="{loc:Loc settings.agent.snapshot.refresh}"
-						Command="{Binding RefreshSnapshotCommand}"
-						IsEnabled="{Binding IsStaticMode}"
-						HorizontalAlignment="Left"/>
+		<!-- ===================== Prompt preview ===================== -->
+		<!-- The preview sits first: what the mode below really sends is the first thing to see. -->
+		<local:PromptPreviewView DataContext="{Binding Preview}"/>
 
 		<Separator Classes="section"/>
 
 		<!-- ===================== Prompt mode ===================== -->
 		<TextBlock Text="{loc:Loc settings.agent.prompt_mode}"
-							 FontWeight="Bold"
-							 FontSize="{DynamicResource FontSizeL}"
-							 Margin="0,5,0,0"/>
+				   FontWeight="Bold"
+				   FontSize="{DynamicResource FontSizeL}"
+				   Margin="0,5,0,0"/>
 
 		<TextBlock Text="{loc:Loc settings.agent.prompt_mode.hint}"
 							 Opacity="0.6"
 							 TextWrapping="Wrap"/>
 
-		<ComboBox SelectedIndex="{Binding PromptModeIndex, Mode=TwoWay}"
-							Width="220"
-							HorizontalAlignment="Left">
-			<ComboBox.Items>
-				<ComboBoxItem Content="{loc:Loc settings.agent.prompt_mode.hybrid}"/>
-				<ComboBoxItem Content="{loc:Loc settings.agent.prompt_mode.dynamic}"/>
-				<ComboBoxItem Content="{loc:Loc settings.agent.prompt_mode.static}"/>
-			</ComboBox.Items>
-		</ComboBox>
+		<TabStrip SelectedIndex="{Binding PromptModeIndex, Mode=TwoWay}"
+							HorizontalAlignment="Left"
+							Margin="0,2">
+			
+			<TabStripItem ToolTip.Tip="{loc:Loc settings.agent.prompt_mode.dynamic_hint}">
+				<StackPanel Orientation="Horizontal" Spacing="6">
+					<ico:VisualIcon Kind="Flash" Width="16" Height="16" VerticalAlignment="Center"/>
+					<TextBlock Text="{loc:Loc settings.agent.prompt_mode.dynamic}" VerticalAlignment="Center"/>
+				</StackPanel>
+			</TabStripItem>
+			
+			<TabStripItem ToolTip.Tip="{loc:Loc settings.agent.prompt_mode.hybrid_hint}">
+				<StackPanel Orientation="Horizontal" Spacing="6">
+					<ico:VisualIcon Kind="SnowflakeMelt" Width="16" Height="16" VerticalAlignment="Center"/>
+					<TextBlock Text="{loc:Loc settings.agent.prompt_mode.hybrid}" VerticalAlignment="Center"/>
+				</StackPanel>
+			</TabStripItem>
+
+			<TabStripItem ToolTip.Tip="{loc:Loc settings.agent.prompt_mode.static_hint}">
+				<StackPanel Orientation="Horizontal" Spacing="6">
+					<ico:VisualIcon Kind="Snowflake" Width="16" Height="16" VerticalAlignment="Center"/>
+					<TextBlock Text="{loc:Loc settings.agent.prompt_mode.static}" VerticalAlignment="Center"/>
+				</StackPanel>
+			</TabStripItem>
+
+		</TabStrip>
 
 		<Separator Classes="section"/>
+
+		<!-- ===================== Static snapshot ===================== -->
+		<StackPanel Spacing="8" IsVisible="{Binding IsStaticMode}">
+
+			<TextBlock Text="{loc:Loc settings.agent.snapshot.title}"
+					   FontWeight="Bold"
+					   FontSize="{DynamicResource FontSizeL}"
+					   Margin="0,5,0,0"/>
+
+			<TextBlock Text="{loc:Loc settings.agent.snapshot.hint}"
+					   Opacity="0.6"
+					   TextWrapping="Wrap"/>
+
+			<Button Content="{loc:Loc settings.agent.snapshot.refresh}"
+					Command="{Binding RefreshSnapshotCommand}"
+					HorizontalAlignment="Left"/>
+
+		</StackPanel>
+
+		<Separator Classes="section" IsVisible="{Binding IsStaticMode}"/>
 
 		<!-- ===================== Max visible rounds ===================== -->
-		<Grid ColumnDefinitions="*,Auto"
-					IsEnabled="{Binding !IsHybridMode}">
-			<TextBlock Grid.Column="0"
-								 Text="{loc:Loc settings.agent.max_visible_rounds}"
-								 FontWeight="Bold"
-								 FontSize="{DynamicResource FontSizeL}"
-								 VerticalAlignment="Center"
-								 Margin="0,5,0,0"/>
+		<StackPanel Spacing="8" IsVisible="{Binding !IsHybridMode}">
 
-			<ComboBox Grid.Column="1"
-								ItemsSource="{x:Static set:InheritanceLevelItem.AllAgent}"
-								SelectedItem="{Binding SelectedMaxVisibleRoundsInheritance}"
-								VerticalAlignment="Center"
-								Margin="8,5,0,0"
-								MinWidth="120">
+			<Grid ColumnDefinitions="*,Auto">
+				<TextBlock Grid.Column="0"
+						   Text="{loc:Loc settings.agent.max_visible_rounds}"
+						   FontWeight="Bold"
+						   FontSize="{DynamicResource FontSizeL}"
+						   VerticalAlignment="Center"
+						   Margin="0,5,0,0"/>
 
-				<ComboBox.ItemTemplate>
-					<DataTemplate x:DataType="set:InheritanceLevelItem">
-						<TextBlock Text="{Binding DisplayName}"/>
-					</DataTemplate>
-				</ComboBox.ItemTemplate>
+				<ComboBox Grid.Column="1"
+						  ItemsSource="{x:Static set:InheritanceLevelItem.AllAgent}"
+						  SelectedItem="{Binding SelectedMaxVisibleRoundsInheritance}"
+						  VerticalAlignment="Center"
+						  Margin="8,5,0,0"
+						  MinWidth="120">
 
-			</ComboBox>
-		</Grid>
+					<ComboBox.ItemTemplate>
+						<DataTemplate x:DataType="set:InheritanceLevelItem">
+							<TextBlock Text="{Binding DisplayName}"/>
+						</DataTemplate>
+					</ComboBox.ItemTemplate>
 
-		<NumericUpDown Value="{Binding MaxVisibleRounds, Mode=TwoWay}"
-									 Minimum="0"
-									 Maximum="999"
-									 Width="170"
-									 HorizontalAlignment="Left"
-									 IsEnabled="{Binding !IsHybridMode}"/>
+				</ComboBox>
+			</Grid>
 
-		<TextBlock Text="{loc:Loc settings.agent.max_visible_rounds.hint}"
-							 Opacity="0.5"
-							 FontSize="11"
-							 Margin="24,0,0,4"
-							 TextWrapping="Wrap"/>
+			<NumericUpDown Value="{Binding MaxVisibleRounds, Mode=TwoWay}"
+						   Minimum="0"
+						   Maximum="999"
+						   Width="170"
+						   HorizontalAlignment="Left"/>
 
-		<Separator Classes="section"/>
+			<TextBlock Text="{loc:Loc settings.agent.max_visible_rounds.hint}"
+					   Opacity="0.5"
+					   FontSize="11"
+					   Margin="24,0,0,4"
+					   TextWrapping="Wrap"/>
+
+		</StackPanel>
+
+		<Separator Classes="section" IsVisible="{Binding !IsHybridMode}"/>
 
 		<!-- ===================== Checkpoint kinds ===================== -->
 		<Grid ColumnDefinitions="*,Auto">
 			<TextBlock Grid.Column="0"
-								 Text="{loc:Loc settings.agent.checkpoint.disabled_flags}"
-								 FontWeight="Bold"
-								 FontSize="{DynamicResource FontSizeL}"
-								 VerticalAlignment="Center"
-								 Margin="0,5,0,0"/>
+					   Text="{loc:Loc settings.agent.checkpoint.disabled_flags}"
+					   FontWeight="Bold"
+					   FontSize="{DynamicResource FontSizeL}"
+					   VerticalAlignment="Center"
+					   Margin="0,5,0,0"/>
 
 			<ComboBox Grid.Column="1"
-								ItemsSource="{x:Static set:InheritanceLevelItem.AllAgent}"
-								SelectedItem="{Binding SelectedDisabledFlagsInheritance}"
-								VerticalAlignment="Center"
-								Margin="8,5,0,0"
-								MinWidth="120">
+					  ItemsSource="{x:Static set:InheritanceLevelItem.AllAgent}"
+					  SelectedItem="{Binding SelectedDisabledFlagsInheritance}"
+					  VerticalAlignment="Center"
+					  Margin="8,5,0,0"
+					  MinWidth="120">
 
 				<ComboBox.ItemTemplate>
 					<DataTemplate x:DataType="set:InheritanceLevelItem">
@@ -119,20 +148,20 @@
 		</Grid>
 
 		<TextBlock Text="{loc:Loc settings.agent.checkpoint.disabled_flags.hint}"
-							 Opacity="0.6"
-							 TextWrapping="Wrap"/>
+				   Opacity="0.6"
+				   TextWrapping="Wrap"/>
 
 		<ItemsControl ItemsSource="{Binding CheckpointKindItems}">
 			<ItemsControl.ItemTemplate>
 				<DataTemplate x:DataType="local:CheckpointKindItem">
 					<StackPanel Orientation="Vertical" Margin="0,2">
 						<CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-											Content="{loc:Loc {Binding Name}}"/>
+								  Content="{loc:Loc {Binding Name}}"/>
 						<TextBlock Text="{loc:Loc {Binding Description}}"
-											 Opacity="0.5"
-											 FontSize="11"
-											 Margin="24,0,0,4"
-											 TextWrapping="Wrap"/>
+								   Opacity="0.5"
+								   FontSize="11"
+								   Margin="24,0,0,4"
+								   TextWrapping="Wrap"/>
 					</StackPanel>
 				</DataTemplate>
 			</ItemsControl.ItemTemplate>
@@ -142,22 +171,22 @@
 
 		<!-- ===================== Prompt contexts ===================== -->
 		<TextBlock Text="{loc:Loc settings.agent.prompt_contexts}"
-							 FontWeight="Bold"
-							 FontSize="{DynamicResource FontSizeL}"
-							 Margin="0,5,0,0"/>
+				   FontWeight="Bold"
+				   FontSize="{DynamicResource FontSizeL}"
+				   Margin="0,5,0,0"/>
 
 		<TextBlock Text="{loc:Loc settings.agent.prompt_contexts.hint}"
-							 Opacity="0.6"
-							 TextWrapping="Wrap"/>
+				   Opacity="0.6"
+				   TextWrapping="Wrap"/>
 
 		<CheckBox Content="{loc:Loc settings.prompt_contexts.enabled_by_default}"
-							IsChecked="{Binding EffectiveContextSet.EnabledByDefault, Mode=TwoWay}"/>
+				  IsChecked="{Binding EffectiveContextSet.EnabledByDefault, Mode=TwoWay}"/>
 
 		<TextBlock Text="{loc:Loc settings.prompt_contexts.enabled_by_default.hint}"
-							 Opacity="0.5"
-							 FontSize="11"
-							 Margin="24,0,0,4"
-							 TextWrapping="Wrap"/>
+				   Opacity="0.5"
+				   FontSize="11"
+				   Margin="24,0,0,4"
+				   TextWrapping="Wrap"/>
 
 		<cards:AddonListView DataContext="{Binding List}"/>
 

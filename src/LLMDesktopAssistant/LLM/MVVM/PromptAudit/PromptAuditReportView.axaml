@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			 mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="360"
+			 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.PromptAudit"
+			 xmlns:charts="using:LLMDesktopAssistant.Controls.Charts"
+			 xmlns:loc="using:LLMDesktopAssistant.Localization"
+			 x:Class="LLMDesktopAssistant.LLM.MVVM.PromptAudit.PromptAuditReportView"
+			 x:DataType="local:PromptAuditReportViewModel">
+
+	<!--
+		The one number of the report is the total; the rows are estimated on their own, so their sum may differ by a
+		token or two and the note says so. Tool definitions travel in the tools array, never in the text, so they are
+		priced apart and never added to that number.
+	-->
+	<UserControl.Styles>
+
+		<Style Selector="TextBlock.auditNumber">
+			<Setter Property="HorizontalAlignment" Value="Right"/>
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+			<Setter Property="FontSize" Value="12"/>
+		</Style>
+
+		<Style Selector="TextBlock.auditHeader">
+			<Setter Property="HorizontalAlignment" Value="Right"/>
+			<Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
+			<Setter Property="FontSize" Value="11"/>
+		</Style>
+
+		<Style Selector="TextBlock.auditName">
+			<Setter Property="VerticalAlignment" Value="Center"/>
+			<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		</Style>
+
+		<Style Selector="TextBlock.auditNote">
+			<Setter Property="Opacity" Value="0.6"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
+		</Style>
+
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+
+		<TextBlock Text="{loc:Loc {Binding StatusText}}" Classes="auditNote"/>
+
+		<TextBox Text="{Binding Text}"
+						 IsVisible="{Binding HasText}"
+						 IsReadOnly="True"
+						 AcceptsReturn="True"
+						 TextWrapping="Wrap"
+						 FontFamily="Cascadia Code,Consolas,monospace"
+						 FontSize="12"
+						 MinHeight="60"
+						 MaxHeight="360"
+						 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+
+		<Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+			
+			<charts:PieChart Grid.Column="0" Grid.Row="1"
+											 Items="{Binding PieItems}"
+											 ShowLegend="False"
+											 IsVisible="{Binding HasPie}"
+											 VerticalAlignment="Center"
+											 HorizontalAlignment="Left"/>
+			
+			<Grid Grid.Column="1" Grid.Row="0"
+						ColumnDefinitions="*,72,64,64,64" ColumnSpacing="4">
+
+				<TextBlock Grid.Column="0" Text="{loc:Loc prompt.audit.column.section}" Classes="auditHeader"
+									 HorizontalAlignment="Left"/>
+				<TextBlock Grid.Column="1" Text="{loc:Loc prompt.audit.column.total}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="2" Text="{loc:Loc prompt.audit.column.items}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="3" Text="{loc:Loc prompt.audit.column.names}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="4" Text="{loc:Loc prompt.audit.column.wrapper}" Classes="auditHeader"/>
+
+			</Grid>
+
+			<ItemsControl Grid.Column="1" Grid.Row="1"
+										ItemsSource="{Binding Rows}">
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="local:PromptAuditRowViewModel">
+
+						<Grid ColumnDefinitions="*,72,64,64,64" ColumnSpacing="4" Margin="0,1">
+
+							<TextBlock Grid.Column="0"
+												 Text="{loc:Loc {Binding Name}}"
+												 Foreground="{Binding Fill}"
+												 Classes="auditName"/>
+
+							<TextBlock Grid.Column="1"
+												 Text="{Binding TotalText}"
+												 Classes="auditNumber"
+												 IsVisible="{Binding IsTotalVisible}"/>
+
+							<TextBlock Grid.Column="2"
+												 Text="{Binding ItemsText}"
+												 Classes="auditNumber"
+												 IsVisible="{Binding IsSplitVisible}"/>
+
+							<TextBlock Grid.Column="3"
+												 Text="{Binding NamesText}"
+												 Classes="auditNumber"
+												 IsVisible="{Binding IsSplitVisible}"/>
+
+							<TextBlock Grid.Column="4"
+												 Text="{Binding ScaffoldingText}"
+												 Classes="auditNumber"
+												 IsVisible="{Binding IsSplitVisible}"/>
+
+							<TextBlock Grid.Column="1"
+												 Grid.ColumnSpan="4"
+												 Text="{loc:Loc {Binding FailedText}}"
+												 Classes="auditNote"
+												 HorizontalAlignment="Right"
+												 IsVisible="{Binding IsFailed}"/>
+
+						</Grid>
+
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+
+		</Grid>
+			
+		<Separator Classes="flush"/>
+
+		<TextBlock Text="{loc:Loc {Binding TotalText}}"
+							 FontWeight="Bold"
+							 TextWrapping="Wrap"/>
+
+		<TextBlock Text="{loc:Loc prompt.audit.note.rounding}" Classes="auditNote"/>
+
+		<TextBlock Text="{loc:Loc prompt.audit.note.turn}" Classes="auditNote"/>
+
+	</StackPanel>
+
+</UserControl>

@@ -354,7 +354,7 @@ public class PromptPartCardViewModel : ViewModelBase
 
 	private void Parameters_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		_parent.RegeneratePreview();
+		_parent.Preview.Refresh();
 	}
 
 	private IEnumerable<PromptPartMetadataItem> BuildMetadata()

@@ -20,8 +20,11 @@ agent.max_visible_rounds.hint: Limits how many recent conversation rounds (user 
 agent.prompt_mode: Prompt context mode
 agent.prompt_mode.hint: How the system prompt is assembled: dynamic (live rebuild each request), hybrid (frozen snapshot + change announcements) or static (snapshot with manual refresh).
 agent.prompt_mode.dynamic: Dynamic
+agent.prompt_mode.dynamic_hint: Rebuilt on every request: the agent always sees the current state, but any change rewrites the whole prompt prefix.
 agent.prompt_mode.hybrid: Hybrid
+agent.prompt_mode.hybrid_hint: The prefix is frozen as an anchor in the history and changes are announced to the agent as deltas; a change that invalidates the anchor rebaselines the prompt.
 agent.prompt_mode.static: Static
+agent.prompt_mode.static_hint: Frozen once and sent unchanged until the snapshot is refreshed by hand: the cheapest per request, but the agent never learns about changes.
 agent.checkpoint.disabled_flags: Disabled checkpoints
 agent.checkpoint.disabled_flags.hint: Checkpoint kinds that this agent ignores.
 agent.checkpoint.shield: Context shields

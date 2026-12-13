@@ -278,10 +278,10 @@ namespace LLMDesktopAssistant.LLM.Settings
 						() => new AgentPromptSettingsViewModel(
 							descriptor.Prompts,
 							Settings,
-							Chat.Services.GetRequiredService<IAddonSetCollector<PromptContextInfo>>(),
 							descriptor,
 							Chat.Services.GetRequiredService<IPromptComponentManager>(),
-							Chat.Services.GetRequiredService<IPromptSlotElementManager>())),
+							Chat.Services.GetRequiredService<IPromptSlotElementManager>(),
+							Chat.Services.GetRequiredService<PromptAuditService>())),
 
 					new SettingsLeafNode(Locale.Get("settings.chat.tools"),
 						MaterialIconKind.Wrench,

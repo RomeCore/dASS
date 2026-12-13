@@ -14,42 +14,10 @@
 
 	<StackPanel Margin="8" Spacing="8">
 
-		<!-- Preview Toggle -->
-		<StackPanel Orientation="Horizontal"
-					Spacing="6"
-					Margin="0,0,0,4">
+		<!-- Prompt preview: the text, the section table and the tool definitions priced apart -->
+		<local:PromptPreviewView DataContext="{Binding Preview}" Margin="0,0,0,4"/>
 
-			<ToggleButton Command="{Binding TogglePreviewCommand}"
-						  ToolTip.Tip="{loc:Loc prompt.preview.toggle}"
-						  IsChecked="{Binding IsPreviewVisible, Mode=OneWay}">
-
-				<StackPanel Orientation="Horizontal" Spacing="8">
-
-					<ico:VisualIcon Kind="Eye" Width="18" Height="18"/>
-
-					<TextBlock Text="{loc:Loc prompt.preview.header}"
-							   FontWeight="Bold"
-							   VerticalAlignment="Center"/>
-
-				</StackPanel>
-
-			</ToggleButton>
-
-		</StackPanel>
-
-		<!-- Preview Content -->
-		<TextBox IsVisible="{Binding IsPreviewVisible}"
-				 Text="{Binding SystemPromptPreview}"
-				 IsReadOnly="True"
-				 AcceptsReturn="True"
-				 TextWrapping="Wrap"
-				 FontFamily="Cascadia Code,Consolas,monospace"
-				 FontSize="12"
-				 MinHeight="60"
-				 MaxHeight="450"
-				 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-
-		<Separator Classes="flush" IsVisible="{Binding IsPreviewVisible}"/>
+		<Separator Classes="flush"/>
 
 		<!-- ============================================================ -->
 		<!-- PROMPT LIBRARY SEARCH / PICKER                               -->
