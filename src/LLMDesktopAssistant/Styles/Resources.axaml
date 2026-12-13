@@ -35,6 +35,8 @@
 		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TreeViewItem.axaml"/>
 		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TabControl.axaml"/>
 		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TabItem.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TabStrip.axaml"/>
+		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/TabStripItem.axaml"/>
 		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Expander.axaml"/>
 		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/ToolTip.axaml"/>
 		<ResourceInclude Source="avares://LLMDesktopAssistant/Styles/Controls/Separator.axaml"/>
