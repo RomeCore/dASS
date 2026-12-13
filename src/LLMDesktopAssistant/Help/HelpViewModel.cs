@@ -1,166 +1,507 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Text.RegularExpressions;
-using Avalonia.Controls;
-using LiveMarkdown.Avalonia;
 using LLMDesktopAssistant.Localization;
-using LLMDesktopAssistant.MVVM;
 using LLMDesktopAssistant.Settings.Application;
+using LLMDesktopAssistant.Utils;
 
-namespace LLMDesktopAssistant.Help;
-
-/// <summary>
-/// View model for the built-in help viewer: exposes the documentation tree and the
-/// markdown content of the currently selected document. Reacts to language changes.
-/// </summary>
-[ViewModelFor(typeof(HelpView))]
-public partial class HelpViewModel : ViewModelBase
+namespace LLMDesktopAssistant.Help
 {
-	private readonly HelpDocumentStore _store;
-	private string _locale = string.Empty;
-
 	/// <summary>
-	/// Gets the callback that handles link clicks in the help viewer. Returns <see langword="true"/>
-	/// when the link was handled (navigated to another help document), or <see langword="false"/>
-	/// when the link should be opened externally.
+	/// View model of the reusable help pages control: folds a reactive page collection into a tree and renders the
+	/// selected page as markdown.
 	/// </summary>
-	public Func<Uri, bool> LinkClicked { get; }
-
-	/// <summary>
-	/// Gets the child nodes of the documentation root, used as the tree items source.
-	/// </summary>
-	public IReadOnlyList<HelpDocumentNode> RootNodes => _store.Root.Children;
-
-	private HelpDocumentNode? _selectedNode;
-	/// <summary>
-	/// Gets or sets the currently selected node. Selecting a document updates <see cref="MarkdownText"/>.
-	/// </summary>
-	public HelpDocumentNode? SelectedNode
+	/// <remarks>
+	/// The collection is the only input, so the same control serves the application viewer and the chat one.
+	/// The tree is maintained from the collection notifications themselves: an added page takes its place, a removed
+	/// page releases its node, and every other node keeps its identity, so the viewer keeps its selection and its
+	/// expanded branches while pages come and go.
+	/// </remarks>
+	[ViewModelFor(typeof(HelpView))]
+	public partial class HelpViewModel : ViewModelBase
 	{
-		get => _selectedNode;
-		set
+		private readonly List<HelpPageInfo> _subscribed = [];
+		private string _locale;
+		private string? _selectedKey;
+
+		/// <summary>
+		/// Gets the reactive collection of pages the control shows: the chat set of the help page collector.
+		/// </summary>
+		public ReadOnlyObservableCollection<HelpPageInfo> Pages { get; }
+
+		/// <summary>
+		/// Gets the first-level nodes of the help tree. The collection itself never changes: nodes come and go inside it.
+		/// </summary>
+		public RangeObservableCollection<HelpPageNode> RootNodes { get; } = [];
+
+		/// <summary>
+		/// Gets or sets the selected node. Selecting a page updates <see cref="MarkdownText"/>.
+		/// </summary>
+		public HelpPageNode? SelectedNode
 		{
-			if (SetProperty(ref _selectedNode, value))
+			get;
+			set
+			{
+				if (!SetProperty(ref field, value))
+					return;
+
+				_selectedKey = value?.Key;
+				UpdateMarkdown();
+			}
+		}
+
+		/// <summary>
+		/// Gets the markdown of the selected page, or a placeholder when a category is selected.
+		/// </summary>
+		public string MarkdownText
+		{
+			get => field ?? string.Empty;
+			private set => SetProperty(ref field, value);
+		}
+
+		/// <summary>
+		/// Gets the callback that handles link clicks: <see langword="true"/> when the link navigated to another
+		/// page, <see langword="false"/> when the link belongs to the shell.
+		/// </summary>
+		public Func<Uri, bool> LinkClicked { get; }
+
+		/// <summary>
+		/// Initializes a new instance of the <see cref="HelpViewModel"/> class.
+		/// </summary>
+		/// <param name="pages">The reactive collection of pages the control shows.</param>
+		public HelpViewModel(ReadOnlyObservableCollection<HelpPageInfo> pages)
+		{
+			ArgumentNullException.ThrowIfNull(pages);
+
+			Pages = pages;
+			_locale = GetCurrentLocale();
+			LinkClicked = HandleLinkClicked;
+
+			foreach (var page in pages)
+				ApplyAdded(page);
+
+			UpdateMarkdown();
+
+			if (Pages.CanRaiseCollectionChanged)
+				Pages.CollectionChanged += OnPagesChanged;
+
+			LocalizationManager.StaticLanguageChanged += OnLanguageChanged;
+		}
+
+		/// <summary>
+		/// Applies the notification itself: the collection never reports a reset, so every change names the items it
+		/// added and removed and only those items are folded into the tree.
+		/// </summary>
+		private void OnPagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+		{
+			switch (e.Action)
+			{
+				case NotifyCollectionChangedAction.Add:
+				case NotifyCollectionChangedAction.Move:
+					foreach (var page in e.NewItems?.OfType<HelpPageInfo>() ?? [])
+						ApplyAdded(page);
+					break;
+
+				case NotifyCollectionChangedAction.Remove:
+					foreach (var page in e.OldItems?.OfType<HelpPageInfo>() ?? [])
+						ApplyRemoved(page);
+					break;
+
+				case NotifyCollectionChangedAction.Replace:
+					foreach (var page in e.OldItems?.OfType<HelpPageInfo>() ?? [])
+						ApplyRemoved(page);
+					foreach (var page in e.NewItems?.OfType<HelpPageInfo>() ?? [])
+						ApplyAdded(page);
+					break;
+			}
+		}
+
+		/// <summary>
+		/// Gives an added page its node, unless a better locale variant of the same path already holds it.
+		/// </summary>
+		private void ApplyAdded(HelpPageInfo page)
+		{
+			Subscribe(page);
+
+			var node = FindNode(RootNodes, $"{page.ScopeKey}|{page.PagePath}");
+			if (node?.Page is { } current && LocaleRank(page) > LocaleRank(current))
+				return;
+
+			var container = GetScopeContainer(page);
+			node = EnsureNode(container, page.ScopeKey, page.PagePath, page.Order);
+
+			if (!ReferenceEquals(node.Page, page))
+				node.SetPage(page);
+
+			SetNodeTitle(node);
+
+			if (node.Key == _selectedKey)
 				UpdateMarkdown();
 		}
-	}
 
-	private string _markdownText = string.Empty;
-	/// <summary>
-	/// Gets the markdown content of the selected document, or a placeholder when a category is selected.
-	/// </summary>
-	public string MarkdownText
-	{
-		get => _markdownText;
-		private set => SetProperty(ref _markdownText, value);
-	}
-
-	/// <summary>
-	/// Initializes a new instance of the <see cref="HelpViewModel"/> class.
-	/// </summary>
-	/// <param name="store">The help document store.</param>
-	public HelpViewModel(HelpDocumentStore store)
-	{
-		_store = store;
-		_locale = GetCurrentLocale();
-		_store.UpdateTitles(_locale);
-		LocalizationManager.StaticLanguageChanged += OnLanguageChanged;
-
-		LinkClicked = HandleLinkClicked;
-	}
-
-	private bool HandleLinkClicked(Uri uri)
-	{
-		if (uri.IsAbsoluteUri)
-			return false;
-
-		var relativePath = uri.OriginalString;
-		var fragmentIndex = relativePath.IndexOf('#');
-		if (fragmentIndex >= 0)
-			relativePath = relativePath[..fragmentIndex];
-
-		if (relativePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
-			relativePath = relativePath[..^3];
-
-		var currentPath = _selectedNode?.NodePath ?? string.Empty;
-		var resolvedPath = ResolveRelativePath(currentPath, relativePath.Trim('/'));
-
-		if (FindNode(RootNodes, resolvedPath) is { HasDocument: true } node)
+		/// <summary>
+		/// Releases the node of a removed page: the next best locale variant takes the page over, and a page without
+		/// variants leaves an empty node that is pruned together with the categories it leaves empty.
+		/// </summary>
+		private void ApplyRemoved(HelpPageInfo page)
 		{
-			SelectedNode = node;
-			return true;
-		}
+			Unsubscribe(page);
 
-		return false;
-	}
+			var node = FindNode(RootNodes, $"{page.ScopeKey}|{page.PagePath}");
+			if (node is null || !ReferenceEquals(node.Page, page))
+				return;
 
-	private static string ResolveRelativePath(string currentPath, string relativePath)
-	{
-		var directory = currentPath.Contains('/') ? currentPath[..currentPath.LastIndexOf('/')] : string.Empty;
-		var combined = string.IsNullOrEmpty(directory) ? relativePath : directory + "/" + relativePath;
-
-		var segments = new List<string>();
-		foreach (var segment in combined.Split('/'))
-		{
-			if (segment.Length == 0 || segment == ".")
-				continue;
-			if (segment == "..")
+			if (FindBestVariant(page.ScopeKey, page.PagePath) is { } replacement)
 			{
-				if (segments.Count > 0)
-					segments.RemoveAt(segments.Count - 1);
-				continue;
+				node.SetPage(replacement);
+				SetNodeTitle(node);
+
+				if (node.Key == _selectedKey)
+					UpdateMarkdown();
+
+				return;
 			}
-			segments.Add(segment);
+
+			node.SetPage(null);
+			RemoveIfEmpty(RootNodes, node);
+
+			if (node.Key == _selectedKey)
+				UpdateMarkdown();
 		}
 
-		return string.Join("/", segments);
-	}
-
-	private static HelpDocumentNode? FindNode(IEnumerable<HelpDocumentNode> nodes, string path)
-	{
-		foreach (var node in nodes)
+		private HelpPageInfo? FindBestVariant(string scopeKey, string pagePath)
 		{
-			if (string.Equals(node.NodePath, path, StringComparison.OrdinalIgnoreCase))
-				return node;
-			if (FindNode(node.Children, path) is { } found)
-				return found;
+			HelpPageInfo? best = null;
+
+			foreach (var page in Pages)
+			{
+				if (!string.Equals(page.ScopeKey, scopeKey, StringComparison.Ordinal)
+					|| !string.Equals(page.PagePath, pagePath, StringComparison.Ordinal))
+					continue;
+
+				if (best is null || LocaleRank(page) < LocaleRank(best))
+					best = page;
+			}
+
+			return best;
 		}
 
-		return null;
-	}
-
-	private void OnLanguageChanged(object? sender, string language)
-	{
-		_locale = GetCurrentLocale();
-		_store.UpdateTitles(_locale);
-		UpdateMarkdown();
-	}
-
-	private void UpdateMarkdown()
-	{
-		if (_selectedNode?.DocumentPath is { } path)
+		/// <summary>
+		/// The preference order of the locale variants of one page: the current locale, then the neutral document,
+		/// then whatever the source has.
+		/// </summary>
+		private int LocaleRank(HelpPageInfo page)
 		{
-			MarkdownText = ReplaceImageLinks(_store.GetContent(path, _locale) ?? string.Empty, path);
+			if (LocaleEquals(page.Locale, _locale))
+				return 0;
+
+			return page.Locale.Length == 0 ? 1 : 2;
 		}
-		else
+
+		private RangeObservableCollection<HelpPageNode> GetScopeContainer(HelpPageInfo page)
 		{
-			MarkdownText = Locale.Get("help.select_document");
+			if (page.ScopeKey.Length == 0)
+				return RootNodes;
+
+			var existing = RootNodes.FirstOrDefault(node => node.NodePath.Length == 0
+				&& string.Equals(node.ScopeKey, page.ScopeKey, StringComparison.Ordinal));
+			if (existing is not null)
+				return existing.Children;
+
+			var scopeNode = new HelpPageNode(page.ScopeKey, string.Empty);
+			scopeNode.SetTitle(GetScopeTitle(page));
+			RootNodes.Add(scopeNode);
+
+			return scopeNode.Children;
 		}
-	}
 
-	private static string GetCurrentLocale()
-	{
-		return ApplicationStartupSettingsAccessor.Current.Language;
-	}
-
-	private static string ReplaceImageLinks(string markdown, string documentPath)
-	{
-		var assemblyName = typeof(HelpViewModel).Assembly.GetName().Name;
-		return ImageLinkRegex().Replace(markdown, match =>
+		/// <summary>
+		/// Walks the category chain of a page, creating the missing nodes in their sorted place.
+		/// </summary>
+		private static HelpPageNode EnsureNode(RangeObservableCollection<HelpPageNode> container,
+			string scopeKey, string pagePath, int order)
 		{
-			var resolvedPath = ResolveRelativePath(documentPath, match.Groups[2].Value);
-			return $"{match.Groups[1].Value}avares://{assemblyName}/Assets/help/{resolvedPath}";
-		});
-	}
+			var segments = pagePath.Split('/');
+			var current = container;
+			HelpPageNode? node = null;
+			var path = string.Empty;
 
-	[GeneratedRegex(@"(!\[[^\]]*\]\()(?!\w+://)([^)\s]+\.(?:png|jpe?g|gif|svg|webp))", RegexOptions.IgnoreCase)]
-	private static partial Regex ImageLinkRegex();
+			for (var i = 0; i < segments.Length; i++)
+			{
+				path = path.Length == 0 ? segments[i] : $"{path}/{segments[i]}";
+
+				node = current.FirstOrDefault(candidate => string.Equals(candidate.NodePath, path, StringComparison.Ordinal));
+				if (node is null)
+				{
+					node = new HelpPageNode(scopeKey, path);
+					node.SetTitle(Locale.GetConstKey(Capitalize(segments[i])));
+					current.Insert(GetInsertIndex(current, order, path), node);
+				}
+
+				current = node.Children;
+			}
+
+			return node!;
+		}
+
+		/// <summary>
+		/// Finds the position that keeps the nodes ordered by <see cref="HelpPageInfo.Order"/> and then by path.
+		/// </summary>
+		private static int GetInsertIndex(RangeObservableCollection<HelpPageNode> container, int order, string path)
+		{
+			for (var i = 0; i < container.Count; i++)
+			{
+				var candidate = container[i];
+				var candidateOrder = candidate.Page?.Order ?? 0;
+
+				if (candidateOrder > order
+					|| (candidateOrder == order && string.CompareOrdinal(candidate.NodePath, path) > 0))
+					return i;
+			}
+
+			return container.Count;
+		}
+
+		/// <summary>
+		/// Removes the node when it has nothing left to show, and prunes the categories it leaves empty, so a removed
+		/// pack does not stay behind as an empty branch.
+		/// </summary>
+		private static bool RemoveIfEmpty(RangeObservableCollection<HelpPageNode> nodes, HelpPageNode node)
+		{
+			for (var i = 0; i < nodes.Count; i++)
+			{
+				var candidate = nodes[i];
+
+				if (ReferenceEquals(candidate, node))
+				{
+					if (candidate.Page is not null || candidate.Children.Count > 0)
+						return false;
+
+					nodes.RemoveAt(i);
+					return true;
+				}
+
+				if (!RemoveIfEmpty(candidate.Children, node))
+					continue;
+
+				// The child is gone, so this node may have become empty too.
+				if (candidate.Page is null && candidate.Children.Count == 0)
+				{
+					nodes.RemoveAt(i);
+					return true;
+				}
+
+				return false;
+			}
+
+			return false;
+		}
+
+		private static void SetNodeTitle(HelpPageNode node)
+		{
+			// A scope node is titled after its pack, which only the scope itself knows.
+			if (node.NodePath.Length == 0)
+				return;
+
+			node.SetTitle(node.Page is { } page
+				? GetPageTitle(page)
+				: Locale.GetConstKey(Capitalize(node.NodePath.Split('/')[^1])));
+		}
+
+		/// <summary>
+		/// Gets the title the tree shows. The addon's own display name wins; a page that declares none is titled by
+		/// its first heading, because the heading is what the author wrote the page as.
+		/// </summary>
+		private static LocaleKeyBase GetPageTitle(HelpPageInfo page)
+		{
+			var declared = page.NameKey;
+			if (!string.Equals(declared.Value, page.Name, StringComparison.Ordinal))
+				return declared;
+
+			if (TryGetHeading(page.Body, out var heading))
+				return Locale.GetConstKey(heading);
+
+			return Locale.GetConstKey(Capitalize(page.Name.Split('/')[^1]));
+		}
+
+		private static LocaleKeyBase GetScopeTitle(HelpPageInfo page)
+		{
+			var name = page.ScopeName.Length > 0
+				? page.ScopeName
+				: page.ScopeKey.Replace('\\', '/').Split('/')[^1];
+
+			return Locale.GetConstKey(Capitalize(name));
+		}
+
+		private static string Capitalize(string name)
+			=> name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name[1..];
+
+		private void Subscribe(HelpPageInfo page)
+		{
+			if (_subscribed.Contains(page))
+				return;
+
+			page.PropertyChanged += OnPagePropertyChanged;
+			_subscribed.Add(page);
+		}
+
+		private void Unsubscribe(HelpPageInfo page)
+		{
+			if (!_subscribed.Remove(page))
+				return;
+
+			page.PropertyChanged -= OnPagePropertyChanged;
+		}
+
+		private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (sender is not HelpPageInfo page)
+				return;
+
+			var node = FindNode(RootNodes, $"{page.ScopeKey}|{page.PagePath}");
+			if (node is null || !ReferenceEquals(node.Page, page))
+				return;
+
+			SetNodeTitle(node);
+
+			if (node.Key == _selectedKey)
+				UpdateMarkdown();
+		}
+
+		private void OnLanguageChanged(object? sender, string language)
+		{
+			_locale = GetCurrentLocale();
+
+			// The language decides which variant of every page is shown, so the whole collection is folded again.
+			foreach (var page in Pages)
+				ApplyAdded(page);
+
+			if (_selectedKey is not null)
+				SelectedNode = FindNode(RootNodes, _selectedKey);
+
+			UpdateMarkdown();
+		}
+
+		private void UpdateMarkdown()
+		{
+			MarkdownText = SelectedNode?.Page is { } page
+				? ReplaceImageLinks(page.Body, page)
+				: Locale.Get("help.select_document");
+		}
+
+		private bool HandleLinkClicked(Uri uri)
+		{
+			if (uri.IsAbsoluteUri)
+				return false;
+
+			var relativePath = uri.OriginalString;
+			var fragmentIndex = relativePath.IndexOf('#');
+			if (fragmentIndex >= 0)
+				relativePath = relativePath[..fragmentIndex];
+
+			if (relativePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+				relativePath = relativePath[..^3];
+
+			var page = SelectedNode?.Page;
+			var folder = page?.Category ?? string.Empty;
+			var resolvedPath = ResolveRelativePath(folder, relativePath.Trim('/'));
+			var scopeKey = SelectedNode?.ScopeKey ?? string.Empty;
+
+			if (FindNode(RootNodes, $"{scopeKey}|{resolvedPath}") is { HasPage: true } node)
+			{
+				SelectedNode = node;
+				return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		/// Rewrites the relative image links of a page against the base URI the page came with, so the markdown
+		/// renderer never has to know whether the document is embedded or lives on disk.
+		/// </summary>
+		private static string ReplaceImageLinks(string markdown, HelpPageInfo page)
+		{
+			if (string.IsNullOrEmpty(page.ImageBaseUri))
+				return markdown;
+
+			var folder = page.Category;
+
+			return ImageLinkRegex().Replace(markdown, match =>
+			{
+				var resolvedPath = ResolveRelativePath(folder, match.Groups[2].Value);
+				return $"{match.Groups[1].Value}{page.ImageBaseUri}{resolvedPath}";
+			});
+		}
+
+		private static string ResolveRelativePath(string folder, string relativePath)
+		{
+			var combined = folder.Length == 0 ? relativePath : $"{folder}/{relativePath}";
+
+			var segments = new List<string>();
+			foreach (var segment in combined.Split('/'))
+			{
+				if (segment.Length == 0 || segment == ".")
+					continue;
+				if (segment == "..")
+				{
+					if (segments.Count > 0)
+						segments.RemoveAt(segments.Count - 1);
+					continue;
+				}
+				segments.Add(segment);
+			}
+
+			return string.Join('/', segments);
+		}
+
+		private static HelpPageNode? FindNode(IEnumerable<HelpPageNode> nodes, string key)
+		{
+			foreach (var node in nodes)
+			{
+				if (string.Equals(node.Key, key, StringComparison.Ordinal))
+					return node;
+				if (FindNode(node.Children, key) is { } found)
+					return found;
+			}
+
+			return null;
+		}
+
+		private static bool LocaleEquals(string left, string right)
+			=> string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+		private static bool TryGetHeading(string content, out string heading)
+		{
+			var match = HeadingRegex().Match(content);
+			heading = match.Success ? match.Groups[1].Value.Trim() : string.Empty;
+			return match.Success;
+		}
+
+		private static string GetCurrentLocale()
+			=> ApplicationStartupSettingsAccessor.Current.Language ?? string.Empty;
+
+		protected override void Dispose(bool disposing)
+		{
+			base.Dispose(disposing);
+
+			if (!disposing)
+				return;
+
+			if (Pages.CanRaiseCollectionChanged)
+				Pages.CollectionChanged -= OnPagesChanged;
+
+			LocalizationManager.StaticLanguageChanged -= OnLanguageChanged;
+
+			foreach (var page in _subscribed)
+				page.PropertyChanged -= OnPagePropertyChanged;
+			_subscribed.Clear();
+		}
+
+		[GeneratedRegex(@"^\s*#\s+(.+?)\s*$", RegexOptions.Multiline)]
+		private static partial Regex HeadingRegex();
+
+		[GeneratedRegex(@"(!\[[^\]]*\]\()(?!\w+://)([^)\s]+\.(?:png|jpe?g|gif|svg|webp))", RegexOptions.IgnoreCase)]
+		private static partial Regex ImageLinkRegex();
+	}
 }

@@ -4,7 +4,10 @@
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 			 mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
 			 xmlns:local="using:LLMDesktopAssistant.Help"
+			 xmlns:loc="clr-namespace:LLMDesktopAssistant.Localization"
 			 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
+			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+			 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
 			 xmlns:md="using:LiveMarkdown.Avalonia"
 			 x:Class="LLMDesktopAssistant.Help.HelpView"
 			 x:DataType="local:HelpViewModel">
@@ -18,21 +21,28 @@
 
 			<TreeView.ItemTemplate>
 				<TreeDataTemplate ItemsSource="{Binding Children}">
-					<TextBlock Text="{Binding Title}"/>
+					<StackPanel Orientation="Horizontal" Spacing="6">
+						<ico:VisualIcon Kind="{Binding Icon}"
+														IsVisible="{Binding HasIcon}"
+														Width="14" Height="14"
+														VerticalAlignment="Center"/>
+						<TextBlock Text="{loc:Loc {Binding TitleKey}}"
+											 VerticalAlignment="Center"/>
+					</StackPanel>
 				</TreeDataTemplate>
 			</TreeView.ItemTemplate>
 
 		</TreeView>
 
-		<ScrollViewer Grid.Column="1"
-									Margin="4"
-									Padding="12,4"
-									VerticalScrollBarVisibility="Auto">
+		<scroll:SmoothScrollViewer Grid.Column="1"
+															 Margin="4"
+															 VerticalScrollBarVisibility="Auto">
 
 			<ctrl:MarkdownControl MarkdownText="{Binding MarkdownText}"
-														OpenLink="{Binding LinkClicked}"/>
+														OpenLink="{Binding LinkClicked}"
+														Margin="12,6"/>
 			
-		</ScrollViewer>
+		</scroll:SmoothScrollViewer>
 
 	</Grid>
 

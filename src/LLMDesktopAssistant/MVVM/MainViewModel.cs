@@ -1,3 +1,4 @@
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.Agents.Tasks.MVVM;
 using LLMDesktopAssistant.Help;
@@ -141,7 +142,10 @@ namespace LLMDesktopAssistant.MVVM
 				Content = AgentTaskDispatcher
 			});
 
-			Help = new HelpViewModel(ServiceRegistry.Provider.GetRequiredService<HelpDocumentStore>());
+			Help = new HelpViewModel(ServiceRegistry.Provider
+				.GetRequiredService<IAddonSetCollector<HelpPageInfo>>()
+				.GetAddonsForChat()
+				.Addons);
 			BottomSidebarItems.Add(new MainViewModelSidebarItemViewModel
 			{
 				Icon = MaterialIconKind.Help,

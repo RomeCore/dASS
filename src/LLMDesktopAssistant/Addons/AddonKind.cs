@@ -10,9 +10,9 @@ namespace LLMDesktopAssistant.Addons
 
 		/// <summary>
 		/// All kinds of addons, including packs, skills, sub-agents, tools, memory blocks, prompt contexts, slash commands,
-		/// hooks, templates, and Lua scripts.
+		/// hooks, templates, Lua scripts and help pages.
 		/// </summary>
-		All = Pack | Skill | SubAgent | Tool | MemoryBlock | PromptContext | SlashCommand | Hook | Template | LuaScript,
+		All = Pack | Skill | SubAgent | Tool | MemoryBlock | PromptContext | SlashCommand | Hook | Template | LuaScript | Help,
 
 		/// <summary>
 		/// The addon pack itself, used in the invalidation methods to invalidate packs along with other addon types.
@@ -77,6 +77,12 @@ namespace LLMDesktopAssistant.Addons
 		/// <summary>
 		/// The Lua script that can be used to define own Lua namespaces and functions, and register hooks.
 		/// </summary>
-		LuaScript = 1 << 9
+		LuaScript = 1 << 9,
+
+		/// <summary>
+		/// The markdown help page an addon pack ships for its own tools, commands and skills, shown in the help viewer
+		/// and readable by agents: the folder tree under the pack's 'help' folder is the page tree.
+		/// </summary>
+		Help = 1 << 10
 	}
 }
