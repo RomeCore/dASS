@@ -54,8 +54,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			NOTES:
 			  - Do not present the result as an exact token count. When a chat completion reports real usage,
 			    that number is authoritative for the text that was actually sent.
-			  - Cheap enough to call per message: about 0.25 ms per 100 KB of English prose and about 1 ms per
-			    100 KB of Cyrillic, with no allocations.
+			  - Cost is linear in the length and allocates nothing: milliseconds per 100 KB, so calling it once
+				per message is fine.
+			  - A run of spaces or tabs costs one token up to about 64 spaces (8 tabs), and above that roughly
+				one token per 128 spaces - the rate the median modern vocabulary charges.
 			  - Useful for deciding how much room a context has left: count the prompt components (skills,
 			    tool schemas, instructions) and compare their sum with the model's context window.
 

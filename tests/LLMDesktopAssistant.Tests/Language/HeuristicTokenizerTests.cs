@@ -49,6 +49,27 @@ public class HeuristicTokenizerTests
 	}
 
 	[Fact]
+	public void Estimate_ChargesForALongRunOfSeparators()
+	{
+		// A vocabulary merges a short run into one token, so indentation and padding stay free however the
+		// editor aligns it; past 64 spaces it starts charging by length.
+		Assert.Equal(
+			HeuristicTokenizer.Estimate("a b"),
+			HeuristicTokenizer.Estimate("a" + new string(' ', 64) + "b"));
+		Assert.Equal(8, HeuristicTokenizer.Estimate("a" + new string(' ', 1024) + "b"));
+	}
+
+	[Fact]
+	public void Estimate_WeighsATabAsEightSpaces()
+	{
+		// Measured: a tab costs eight times as much per character as a space at the top of the range.
+		Assert.True(HeuristicTokenizer.Estimate(new string('\t', 1024)) > HeuristicTokenizer.Estimate(new string(' ', 1024)));
+		Assert.Equal(
+			HeuristicTokenizer.Estimate("a" + new string(' ', 64) + "b"),
+			HeuristicTokenizer.Estimate("a" + new string('\t', 8) + "b"));
+	}
+
+	[Fact]
 	public void Estimate_IgnoresAnEmojiModifier()
 	{
 		Assert.Equal(HeuristicTokenizer.Estimate("❤"), HeuristicTokenizer.Estimate("❤\uFE0F"));

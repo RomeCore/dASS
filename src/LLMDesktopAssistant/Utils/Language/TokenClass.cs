@@ -62,6 +62,10 @@ namespace LLMDesktopAssistant.Utils.Language
 		/// <summary>
 		/// A run of two or more spaces, tabs or non-breaking spaces - indentation or alignment.
 		/// </summary>
+		/// <remarks>
+		/// A run a tokenizer vocabulary merges costs one unit; a run long enough to outgrow the merge costs a
+		/// unit per additional 128 spaces, which is what stops a page of padding from reading as one token.
+		/// </remarks>
 		Indent,
 
 		/// <summary>
