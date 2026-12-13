@@ -13,6 +13,7 @@ audit.button.notifications: The notifications the agent saw
 audit.button.stamps: The superseded contexts of this message
 audit.column.items: Items
 audit.column.names: Names
+audit.column.percent: Share
 audit.column.section: Section
 audit.column.total: Total
 audit.column.wrapper: Wrapper

@@ -76,7 +76,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.PromptAudit
 		{
 			var colors = PieChartPalette.Generate(report.Rows.Count);
 			Text = report.Text;
-			Rows.Reset(report.Rows.Select((row, i) => new PromptAuditRowViewModel(row, colors[i])));
+			Rows.Reset(report.Rows.Select((row, i) => new PromptAuditRowViewModel(row, colors[i], report.Total)));
 			StatusText = Locale.GetKey(GetStatusKey(report.Status));
 			TotalText = Locale.GetFormattedKey("prompt.audit.total", Number(report.Total));
 
@@ -114,6 +114,6 @@ namespace LLMDesktopAssistant.LLM.MVVM.PromptAudit
 
 		private static string Share(int tokens, int total) => total <= 0
 			? "0%"
-			: $"{(int)Math.Round(tokens * 100d / total, MidpointRounding.AwayFromZero)}%";
+			: $"{(tokens * 100d / total).ToString("0.00", CultureInfo.CurrentCulture)}%";
 	}
 }

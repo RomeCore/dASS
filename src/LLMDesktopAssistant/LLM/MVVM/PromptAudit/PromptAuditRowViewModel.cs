@@ -18,7 +18,8 @@ namespace LLMDesktopAssistant.LLM.MVVM.PromptAudit
 		/// Initializes a new instance of the <see cref="PromptAuditRowViewModel"/> class.
 		/// </summary>
 		/// <param name="row">The audit row to show.</param>
-		public PromptAuditRowViewModel(PromptAuditRow row, Color color)
+		/// <param name="total">The report total the row's share is taken from.</param>
+		public PromptAuditRowViewModel(PromptAuditRow row, Color color, int total)
 		{
 			IsFailed = row.Failed;
 			IsTotalVisible = !row.Failed;
@@ -26,6 +27,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.PromptAudit
 			Name = row.Name;
 			Fill = new SolidColorBrush(color);
 			TotalText = Spell(row.Footprint.Total);
+			PercentText = Percent(row.Footprint.Total, total);
 			ItemsText = Spell(row.Footprint.Items);
 			NamesText = Spell(row.Footprint.Names);
 			ScaffoldingText = Spell(row.Footprint.Scaffolding);
@@ -45,6 +47,11 @@ namespace LLMDesktopAssistant.LLM.MVVM.PromptAudit
 		/// Gets the estimate of the whole section, marked as an estimate.
 		/// </summary>
 		public string TotalText { get; }
+
+		/// <summary>
+		/// Gets the share of the report total this section accounts for.
+		/// </summary>
+		public string PercentText { get; }
 
 		/// <summary>
 		/// Gets the estimate of the item renders of the section.
@@ -83,5 +90,9 @@ namespace LLMDesktopAssistant.LLM.MVVM.PromptAudit
 
 		private static string Spell(int tokens) =>
 			$"≈{tokens.ToString("N0", CultureInfo.CurrentCulture)}";
+
+		private static string Percent(int tokens, int total) => total > 0
+			? $"{(tokens * 100d / total).ToString("0.00", CultureInfo.CurrentCulture)}%"
+			: "0%";
 	}
 }

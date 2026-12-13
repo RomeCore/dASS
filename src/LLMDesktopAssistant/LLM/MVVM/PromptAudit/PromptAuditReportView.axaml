@@ -30,6 +30,7 @@
 
 		<Style Selector="TextBlock.auditName">
 			<Setter Property="VerticalAlignment" Value="Center"/>
+			<Setter Property="TextAlignment" Value="Right"/>
 			<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
 		</Style>
 
@@ -66,14 +67,14 @@
 											 HorizontalAlignment="Left"/>
 			
 			<Grid Grid.Column="1" Grid.Row="0"
-						ColumnDefinitions="*,72,64,64,64" ColumnSpacing="4">
+						ColumnDefinitions="*,60,72,64,64,64" ColumnSpacing="4">
 
-				<TextBlock Grid.Column="0" Text="{loc:Loc prompt.audit.column.section}" Classes="auditHeader"
-									 HorizontalAlignment="Left"/>
-				<TextBlock Grid.Column="1" Text="{loc:Loc prompt.audit.column.total}" Classes="auditHeader"/>
-				<TextBlock Grid.Column="2" Text="{loc:Loc prompt.audit.column.items}" Classes="auditHeader"/>
-				<TextBlock Grid.Column="3" Text="{loc:Loc prompt.audit.column.names}" Classes="auditHeader"/>
-				<TextBlock Grid.Column="4" Text="{loc:Loc prompt.audit.column.wrapper}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="0" Text="{loc:Loc prompt.audit.column.section}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="1" Text="{loc:Loc prompt.audit.column.percent}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="2" Text="{loc:Loc prompt.audit.column.total}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="3" Text="{loc:Loc prompt.audit.column.items}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="4" Text="{loc:Loc prompt.audit.column.names}" Classes="auditHeader"/>
+				<TextBlock Grid.Column="5" Text="{loc:Loc prompt.audit.column.wrapper}" Classes="auditHeader"/>
 
 			</Grid>
 
@@ -82,7 +83,7 @@
 				<ItemsControl.ItemTemplate>
 					<DataTemplate x:DataType="local:PromptAuditRowViewModel">
 
-						<Grid ColumnDefinitions="*,72,64,64,64" ColumnSpacing="4" Margin="0,1">
+						<Grid ColumnDefinitions="*,60,72,64,64,64" ColumnSpacing="4" Margin="0,1">
 
 							<TextBlock Grid.Column="0"
 												 Text="{loc:Loc {Binding Name}}"
@@ -90,27 +91,32 @@
 												 Classes="auditName"/>
 
 							<TextBlock Grid.Column="1"
-												 Text="{Binding TotalText}"
+												 Text="{Binding PercentText}"
 												 Classes="auditNumber"
 												 IsVisible="{Binding IsTotalVisible}"/>
 
 							<TextBlock Grid.Column="2"
+												 Text="{Binding TotalText}"
+												 Classes="auditNumber"
+												 IsVisible="{Binding IsTotalVisible}"/>
+
+							<TextBlock Grid.Column="3"
 												 Text="{Binding ItemsText}"
 												 Classes="auditNumber"
 												 IsVisible="{Binding IsSplitVisible}"/>
 
-							<TextBlock Grid.Column="3"
+							<TextBlock Grid.Column="4"
 												 Text="{Binding NamesText}"
 												 Classes="auditNumber"
 												 IsVisible="{Binding IsSplitVisible}"/>
 
-							<TextBlock Grid.Column="4"
+							<TextBlock Grid.Column="5"
 												 Text="{Binding ScaffoldingText}"
 												 Classes="auditNumber"
 												 IsVisible="{Binding IsSplitVisible}"/>
 
 							<TextBlock Grid.Column="1"
-												 Grid.ColumnSpan="4"
+												 Grid.ColumnSpan="5"
 												 Text="{loc:Loc {Binding FailedText}}"
 												 Classes="auditNote"
 												 HorizontalAlignment="Right"

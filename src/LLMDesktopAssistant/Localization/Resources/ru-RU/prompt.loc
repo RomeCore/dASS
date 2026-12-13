@@ -13,6 +13,7 @@ audit.button.notifications: Уведомления, которые видел а
 audit.button.stamps: Перекрытые контексты этого сообщения
 audit.column.items: Элементы
 audit.column.names: Имена
+audit.column.percent: Доля
 audit.column.section: Секция
 audit.column.total: Всего
 audit.column.wrapper: Обвязка
