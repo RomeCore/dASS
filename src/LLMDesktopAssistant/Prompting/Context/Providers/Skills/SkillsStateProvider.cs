@@ -1,7 +1,7 @@
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Services;
-using LLMDesktopAssistant.LLM.Services.Prompting;
+using LLMDesktopAssistant.Prompting.Context.AddonItems;
 using LLMDesktopAssistant.Prompting.Skills;
 
 namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
@@ -12,7 +12,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 	/// </summary>
 	[ChatService(typeof(IPromptSectionStateProvider<SkillsSectionState>))]
 	public class SkillsStateProvider(
-		IAddonSetCollector<SkillInfo> skillsetBuilder
+		IAddonSetCollector<SkillInfo> skillsetBuilder,
+		AddonPromptItemFactory itemFactory
 		) : IPromptSectionStateProvider<SkillsSectionState>
 	{
 		/// <inheritdoc/>
@@ -22,29 +23,15 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 			var items = new List<SkillItem>();
 			var hiddenNames = new List<string>();
 
-			// An adaptive addon has no discovery channel outside a hybrid prompt, so it stays silent there.
-			bool announceAdaptive = agent.Context.PromptMode == PromptContextMode.Hybrid;
-
 			foreach (var skill in skillsetBuilder.GetAddonsForAgent(agent))
 			{
-				switch (skill.Visibility ?? AddonVisibility.Visible)
+				switch (AddonPromptVisibility.For(skill.Visibility ?? AddonVisibility.Visible, agent.Context.PromptMode))
 				{
 					case AddonVisibility.Visible:
-						items.Add(new SkillItem
-						{
-							Name = skill.Name,
-							Description = skill.Description,
-							Path = skill.Path,
-							Body = skill.InjectionMode is SkillInjectionMode.Default ? null : skill.BodyGetter(skill),
-							IsActivated = skill.InjectionMode is SkillInjectionMode.FullActivated
-						});
+						items.Add(itemFactory.CreateSkill(skill, skill.InjectionMode));
 						break;
 
 					case AddonVisibility.NameAnnounced:
-						hiddenNames.Add(skill.Name);
-						break;
-
-					case AddonVisibility.Adaptive when announceAdaptive:
 						hiddenNames.Add(skill.Name);
 						break;
 				}

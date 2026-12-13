@@ -1,7 +1,7 @@
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Services;
-using LLMDesktopAssistant.LLM.Services.Prompting;
+using LLMDesktopAssistant.Prompting.Context.AddonItems;
 using LLMDesktopAssistant.Tools;
 
 namespace LLMDesktopAssistant.Prompting.Context.Providers.Tools
@@ -12,7 +12,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Tools
 	/// </summary>
 	[ChatService(typeof(IPromptSectionStateProvider<ToolsSectionState>))]
 	public class ToolsStateProvider(
-		IAddonSetCollector<ToolInfo> toolsetCollector) : IPromptSectionStateProvider<ToolsSectionState>
+		IAddonSetCollector<ToolInfo> toolsetCollector,
+		AddonPromptItemFactory itemFactory) : IPromptSectionStateProvider<ToolsSectionState>
 	{
 		/// <inheritdoc/>
 		public Task<ToolsSectionState?> CaptureStateAsync(ChatAgentDescriptor agent,
@@ -21,27 +22,15 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Tools
 			var items = new List<ToolItem>();
 			var hiddenNames = new List<string>();
 
-			// An adaptive addon has no discovery channel outside a hybrid prompt, so it stays silent there.
-			bool announceAdaptive = agent.Context.PromptMode == PromptContextMode.Hybrid;
-
 			foreach (var tool in toolsetCollector.GetAddonsForAgent(agent))
 			{
-				switch (tool.Visibility ?? AddonVisibility.Visible)
+				switch (AddonPromptVisibility.For(tool.Visibility ?? AddonVisibility.Visible, agent.Context.PromptMode))
 				{
 					case AddonVisibility.Visible:
-						items.Add(new ToolItem
-						{
-							Name = tool.Name,
-							Description = tool.Description,
-							ArgumentSchema = tool.ArgumentSchema.ToJsonString()
-						});
+						items.Add(itemFactory.CreateTool(tool));
 						break;
 
 					case AddonVisibility.NameAnnounced:
-						hiddenNames.Add(tool.Name);
-						break;
-
-					case AddonVisibility.Adaptive when announceAdaptive:
 						hiddenNames.Add(tool.Name);
 						break;
 				}

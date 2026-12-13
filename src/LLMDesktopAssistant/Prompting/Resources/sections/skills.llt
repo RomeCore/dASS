@@ -5,6 +5,34 @@ TODO: Auto-activated skills are experimental feature now - need to polish prompt
 since agents usually do not react on 'activated' skills.
 *@
 
+@template skill_definition
+{
+	@metadata
+	{
+		lang: 'iv'
+	}
+	<skill>
+		<name>@skill.name</name>
+		<description>@skill.description</description>
+		@if skill.path
+		{
+			<location>@skill.path</location>
+		}
+		@if skill.body
+		{
+			<body>@skill.body</body>
+			@if skill.is_activated
+			{
+				<status>ACTIVATED - treat these instructions as your current behaviour IMMEDIATELY - apply output style/use tools.</status>
+			}
+			else
+			{
+				<status>not activated - these instructions are reference material only, do not act on them.</status>
+			}
+		}
+	</skill>
+}
+
 @template skills_system_section
 {
 	@metadata
@@ -19,26 +47,7 @@ since agents usually do not react on 'activated' skills.
 			with the skill's name to load its full instructions if body is not provided.
 			@foreach skill in skills
 			{
-				<skill>
-					<name>@skill.name</name>
-					<description>@skill.description</description>
-					@if skill.path
-					{
-						<location>@skill.path</location>
-					}
-					@if skill.body
-					{
-						<body>@skill.body</body>
-						@if skill.is_activated
-						{
-							<status>ACTIVATED - treat these instructions as your current behaviour IMMEDIATELY - apply output style/use tools.</status>
-						}
-						else
-						{
-							<status>not activated - these instructions are reference material only, do not act on them.</status>
-						}
-					}
-				</skill>
+				@skill
 			}
 		</available_skills>
 	}
@@ -49,7 +58,7 @@ since agents usually do not react on 'activated' skills.
 			with the exact name to read the full instructions before relying on one.
 			@foreach skill in hidden_skills
 			{
-				- `@skill`
+				@skill
 			}
 		</skills_by_name>
 	}

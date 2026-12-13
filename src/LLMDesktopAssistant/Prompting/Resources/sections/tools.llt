@@ -1,20 +1,34 @@
+@*
+The canonical text form of one tool definition. It never reaches a model: a visible tool is sent as an
+entry of the JSON tools array, not as prompt text. It exists so that the cost of a tool has one
+measurable form - editing this template changes that number.
+*@
+@template tool_definition
+{
+    @metadata
+    {
+        lang: 'iv'
+    }
+    <function><name>@name</name><description>@description</description><parameters>@arguments</parameters></function>
+}
+
 @template tools_system_section
 {
-	@metadata
-	{
-		lang: 'iv'
-	}
-	@if hidden_tools
-	{
-		<tools_by_name>
-			These tools are callable by their exact name even though their descriptions and arguments are
-			not listed here: read one with `addon-info` before calling it.
-			@foreach tool in hidden_tools
-			{
-				- `@tool`
-			}
-		</tools_by_name>
-	}
+    @metadata
+    {
+        lang: 'iv'
+    }
+    @if hidden_tools
+    {
+        <tools_by_name>
+            These tools are callable by their exact name even though their descriptions and arguments are
+            not listed here: read one with `addon-info` before calling it.
+            @foreach tool in hidden_tools
+            {
+                @tool
+            }
+        </tools_by_name>
+    }
 }
 
 @template tools_system_section_delta

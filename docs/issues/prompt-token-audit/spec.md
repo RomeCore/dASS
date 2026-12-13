@@ -64,19 +64,32 @@ Two channels, measured separately and never summed silently:
 
 ## 6. Accounting identity
 
-The numbers reconcile by construction, because all three are produced by the same code:
+An addon is rendered alone, through its own `*_definition` template, and the section template
+receives finished strings. The section templates therefore no longer own the per-item grammar: the
+renderer renders every item and every announced name on its own, and hands the section a list.
 
 | Number | How it is produced |
 |---|---|
-| **section total** | the real renderer, on the real captured state |
-| **item** | the same renderer, on a state holding that one item only (`SkillsSectionState { Items = [item], HiddenNames = [] }`) |
-| **scaffolding** | section total minus the sum of its items |
+| **section total** | the real section renderer, on the real captured state |
+| **item** | the estimate of that item's own render through its `*_definition` template |
+| **name** | the estimate of `addon_by_name_line` for that addon |
+| **scaffolding** | section total minus the sum of its items minus the sum of its names |
 
-A tool has no text renderer: its item cost is the serialized `FunctionTool` built from `SerializableToolDefinition.ToFunctionTool()`, the same call the composer makes for the `tools` array.
+A tool has no section text: its cost is the estimate of `tool_definition`, our own canonical form
+(`<function><name/><description/><parameters/></function>`), which is never sent to a model. The
+number therefore measures that form, not the `tools` array of the request.
 
-This is the reason not to introduce a per-item formatter that counts `Name`/`Description`/`Body` on its own: such a formatter duplicates the template, drifts from it, and makes the card and the section disagree. The single-item render needs no change to `IPromptSectionStateRenderer` at all - only a one-item state builder per addon kind.
+An earlier revision derived an item's cost from a render of a one-item state and subtracted it from
+the total. That is wrong: a one-item render contains the section wrapper and the instruction
+paragraph, so the sum counts the shared scaffolding once per item and the residual goes negative for
+any section with more than one item. Rendering the item alone is what keeps the arithmetic honest.
 
-Consequence to accept: a section whose template is not purely concatenative would break the identity. All eight existing section templates are concatenative; a new one must be checked against this when it is added.
+The identity `sum(items) + sum(names) + scaffolding == total` therefore holds by construction, since
+`scaffolding` is the residual. What is worth testing is what the construction could still get wrong:
+`scaffolding >= 0`, the sum not exceeding the total, and the per-kind ladder being monotone. The
+remaining gap between a fragment's estimate and its slice of the section (per-call rounding, the
+Latin bucket being chosen per text, the indentation `@foreach` adds) lands in the residual and is the
+reason not to expect exactness.
 
 ## 7. The footprint ladder
 
@@ -86,8 +99,8 @@ Four rungs, in the order the card shows them. The icon denotes **what is in the 
 |---|---|---|---|
 | hidden | `EyeOff` | nothing | only when the addon resolves to `Hidden` |
 | name | `EyeOutline` | `<hidden_skills>` / `<hidden-tools>` entry | always |
-| name + description | `Eye` | the item's own line/definition without body | **not for tools** |
-| name + description + body | `EyePlus` | ... plus body | always |
+| name + description | `Eye` | the item's own line/definition without body | skills and sub-agents only |
+| name + description + body | `EyePlus` | ... plus body | skills only |
 
 Rules:
 
@@ -101,11 +114,14 @@ Body by kind:
 
 | Kind | Body |
 |---|---|
-| `SkillInfo` | `BodyGetter(skill)` |
-| `SubAgentInfo` | the `AGENT.md` body |
-| `ToolInfo` | the argument schema (kept as its own rung above the description) |
+| `SkillInfo` | `BodyGetter(skill)`, present only when `InjectionMode != Default` |
+| `SubAgentInfo` | none - the section renders the name and the description, and `AGENT.md` reaches the model only after the sub-agent is called |
+| `ToolInfo` | the argument schema, and it is never separated from the description (a tool is either the whole definition or a name) |
 | `LuaScriptInfo` | `Manuals`; the Lua code in `Body` never reaches the prompt |
 | `TemplateInfo` | the template text |
+
+A skill whose injection mode is `Default` has no body by construction, so its last two rungs are
+equal. That is the answer, not a special case to hide.
 
 ## 8. Four-level addon visibility
 
@@ -145,11 +161,13 @@ One row per rung, under the existing card elements. The numbers are a function o
 
 - the addon comes from `IAddonSetCollector.GetAvailableAddons()`, so its `Hidden`/`InjectionMode` are declared, not effective;
 - the effective value is resolved exactly as `AddonCardEnabledHiddenChange` already does it: `Change?.Visibility ?? Addon.Visibility ?? SetConfig?.VisibilityByDefault`, which is the same chain `AddonSetCollectorBase` applies on the clone;
-- `AddonsCategoryEnabled == false` clears the whole set (`AddonSetCollectorBase.Reconcile`), so every rung of every card must render `0`. The category flag is not in `AddonCardContext` today and has to be passed in.
+- `AddonsCategoryEnabled == false` needs nothing from the card: the list already reads as disabled, so the card renders its ordinary numbers.
 
 Rules:
 
-- The chat-level pages are catalogues: `ChatToolSettings` and `ChatSkillSettings` are empty categories, the set lives on the agent, and `CanEdit` is `SetConfig is not null`. There is no per-chat visibility to resolve, so those cards show **declared** numbers and say so; the agent pages show **current**.
+- The chat-level pages are catalogues: `ChatToolSettings` and `ChatSkillSettings` are empty categories, the set lives on the agent, and `CanEdit` is `SetConfig is not null`. They have no agent, hence no prompt mode and no current rung: those cards show the ladder's numbers and highlight nothing, and an `Adaptive` addon binds to no rung at all. The agent pages show **current**, resolved through `AddonPromptVisibility`.
+- A group card sums the current rung of its visible children, and only on an agent page. In a chat catalogue it shows no number: a partial sum reads as a complete one.
+- A disabled addon is absent from the prompt whatever its visibility says: its current rung is `hidden` and it costs nothing, so a group sum skips it. The other rungs keep their numbers - they answer "what would this cost if it were enabled at this rung".
 - The card recomputes on a change of `Change` and on a change of `PromptMode`; the list itself is cached until `Update()`, so a stale number after flipping a switch is a bug.
 - `Adaptive` shows the resolved rung as active, plus the chip.
 
@@ -214,18 +232,18 @@ No new service is required for the numbers: they are pure functions of objects t
 ## 11. Plan
 
 1. **Visibility enum** - done: `AddonVisibility`, resolution in `AddonSetCollectorBase`, frontmatter `visibility`, `VisibilityByDefault`, per-mode announcement in the three state providers, the card and group selectors, and the set-default selector on the skill, sub-agent and tool pages.
-2. **Footprint core** - one-item state builders for skill, sub-agent and tool; the ladder computation; identity tests.
-3. **Cards** - the four rows, colours and icons, recompute triggers, the declared/current distinction, the category flag.
+2. **Footprint core** - `*_definition` and `addon_by_name_line` templates, the sections taking finished strings, per-kind item factories, `AddonPromptVisibility`, the rung computation, `AddonFootprintSection`, and the tests of §12.
+3. **Cards** - the strip of rung columns, colours and icons, recompute triggers, the current rung on agent pages and none in a catalogue, the group sum.
 4. **Preview** - the shared control in both pages, per-mode truth, the section table.
 5. **Message extensions** - five classes, the anchor dialog, the three simple dialogs, the stub.
 6. **Verification** - identity per section, frontmatter mapping, both theme variants, narrow window, a Hybrid chat with a stale anchor.
 
 ## 12. Verification
 
-- The identity `Σ items + scaffolding == total` holds for every section kind, by test.
+- `Σ items + Σ names + scaffolding == total` holds by construction; by test, `scaffolding >= 0` and the sum does not exceed the total, for every section kind.
 - A card's `current` equals the item's rendered contribution for the same agent, by test.
 - `hidden: true` resolves to `Adaptive` and behaves as `Hidden = true` does today in both modes.
-- `AddonsCategoryEnabled = false` renders `0` on every rung.
+- A disabled addon highlights the `EyeOff` cell and contributes 0 to a group sum.
 - Manual: both theme variants for the inactive/active colour roles; the narrow side panel; `EyePlus` availability in the referenced `Material.Icons` version (fallback `EyePlusOutline`).
 
 ## 13. Open risks

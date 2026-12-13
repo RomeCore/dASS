@@ -1,0 +1,16 @@
+@*
+Fragments of a single addon, rendered on their own rather than as a part of a section.
+
+The name line is shared by the <*_by_name> lists of every addon section: a section that announces an
+addon by name emits these finished lines, and the prompt token audit estimates one line instead of
+subtracting the wrapper of the list it would appear in.
+*@
+
+@template addon_by_name_line
+{
+	@metadata
+	{
+		lang: 'iv'
+	}
+	- `@name`
+}

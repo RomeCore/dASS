@@ -1,34 +1,43 @@
+@template sub_agent_definition
+{
+    @metadata
+    {
+        lang: 'iv'
+    }
+    <sub_agent>
+        <name>@sub_agent.name</name>
+        <description>@sub_agent.description</description>
+    </sub_agent>
+}
+
 @template sub_agents_system_section
 {
-	@metadata
-	{
-		lang: 'iv'
-	}
-	@if sub_agents
-	{
-		<sub_agents>
-			The following sub-agents are available to assist with specific tasks.
-			If a task matches a sub-agent's description, call the `agent-callsub` tool
-			@foreach sub_agent in sub_agents
-			{
-				<sub_agent>
-					<name>@sub_agent.name</name>
-					<description>@sub_agent.description</description>
-				</sub_agent>
-			}
-		</sub_agents>
-	}
-	@if hidden_sub_agents
-	{
-		<sub_agents_by_name>
-			These sub-agents are available, but only their names are given here: pass the exact name to
-			`agent-callsub` to run one.
-			@foreach sub_agent in hidden_sub_agents
-			{
-				- `@sub_agent`
-			}
-		</sub_agents_by_name>
-	}
+    @metadata
+    {
+        lang: 'iv'
+    }
+    @if sub_agents
+    {
+        <sub_agents>
+            The following sub-agents are available to assist with specific tasks.
+            If a task matches a sub-agent's description, call the `agent-callsub` tool
+            @foreach sub_agent in sub_agents
+            {
+                @sub_agent
+            }
+        </sub_agents>
+    }
+    @if hidden_sub_agents
+    {
+        <sub_agents_by_name>
+            These sub-agents are available, but only their names are given here: pass the exact name to
+            `agent-callsub` to run one.
+            @foreach sub_agent in hidden_sub_agents
+            {
+                @sub_agent
+            }
+        </sub_agents_by_name>
+    }
 }
 
 @template sub_agents_system_section_delta
