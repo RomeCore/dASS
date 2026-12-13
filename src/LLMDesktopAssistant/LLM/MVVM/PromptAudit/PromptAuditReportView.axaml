@@ -56,15 +56,16 @@
 						 MinHeight="60"
 						 MaxHeight="360"
 						 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-
-		<Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+		
+		<Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+					Margin="0,0,8,0">
 			
 			<charts:PieChart Grid.Column="0" Grid.Row="1"
 											 Items="{Binding PieItems}"
 											 ShowLegend="False"
 											 IsVisible="{Binding HasPie}"
-											 VerticalAlignment="Center"
-											 HorizontalAlignment="Left"/>
+											 HorizontalAlignment="Right"
+											 VerticalAlignment="Center"/>
 			
 			<Grid Grid.Column="1" Grid.Row="0"
 						ColumnDefinitions="*,60,72,64,64,64" ColumnSpacing="4">
