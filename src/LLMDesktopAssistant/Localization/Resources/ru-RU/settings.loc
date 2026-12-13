@@ -4,7 +4,6 @@
 %namespace: settings
 
 agent.add: Добавить агента
-
 agent.context: Контекст
 agent.copy_to_local: Скопировать в чат
 agent.exposure_mode: Режим видимости

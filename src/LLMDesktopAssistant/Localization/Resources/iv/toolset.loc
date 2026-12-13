@@ -9,8 +9,8 @@ rename: Rename toolset
 shared: Shared toolset:
 use_custom: Use custom toolset
 use_custom.hint: Edits apply only to this agent. When disabled, a shared toolset configuration is used.
-tools_enabled_by_default: Enable unchanged tools by default
-tools_enabled_by_default.hint: When checked, tools without an explicit per-agent override are enabled by default. Uncheck to disable all unchanged tools.
-tools_hidden_by_default: Hide unchanged tools by default
-tools_hidden_by_default.hint: When checked, tools without an explicit per-agent override are hidden by default.
+settings.enabled_by_default: Enable unchanged tools by default
+settings.enabled_by_default.hint: When checked, tools without an explicit per-agent override are enabled by default. Uncheck to disable all unchanged tools.
+settings.default_visibility: Default visibility
+settings.default_visibility.hint: Tools without overridden visibility will use this setting value.
 default_approval_level: Default approval level

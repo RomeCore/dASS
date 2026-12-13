@@ -38,7 +38,7 @@ source.template: Template
 source.unknown: Unknown
 source.userprofile: User Profile
 source.workingdirectory: Working Directory
-skills_enabled_by_default: Enable unchanged skills by default
-skills_enabled_by_default.hint: When checked, skills without an explicit per-agent override are enabled by default. Uncheck to disable all unchanged skills.
-skills_hidden_by_default: Hide unchanged skills by default
-skills_hidden_by_default.hint: When checked, skills without an explicit per-agent override are hidden by default.
+settings.enabled_by_default: Enable unchanged skills by default
+settings.enabled_by_default.hint: When checked, skills without an explicit per-agent override are enabled by default. Uncheck to disable all unchanged skills.
+settings.default_visibility: Default visibility
+settings.default_visibility.hint: Skills without overridden visibility will use this setting value.

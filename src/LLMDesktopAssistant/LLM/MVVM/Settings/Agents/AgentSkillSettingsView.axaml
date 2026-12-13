@@ -22,17 +22,17 @@
 
 		<Grid ColumnDefinitions="*,Auto">
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc settings.agent.skills.settings}"
-					   FontSize="{DynamicResource FontSizeL}"
-					   FontWeight="Bold"
-					   VerticalAlignment="Center"/>
+								 Text="{loc:Loc settings.agent.skills.settings}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"
+								 VerticalAlignment="Center"/>
 
 			<ComboBox Grid.Column="1"
-					  ItemsSource="{x:Static settings:InheritanceLevelItem.AllAgent}"
-					  SelectedItem="{Binding SelectedSkillChangesInheritance}"
-					  VerticalAlignment="Center"
-					  Margin="0,0,8,0"
-					  MinWidth="120">
+								ItemsSource="{x:Static settings:InheritanceLevelItem.AllAgent}"
+								SelectedItem="{Binding SelectedSkillChangesInheritance}"
+								VerticalAlignment="Center"
+								Margin="0,0,8,0"
+								MinWidth="120">
 
 				<ComboBox.ItemTemplate>
 					<DataTemplate x:DataType="settings:InheritanceLevelItem">
@@ -44,23 +44,23 @@
 		</Grid>
 
 		<TextBlock Text="{loc:Loc settings.agent.skills.settings.hint}"
-				   Opacity="0.6"
-				   TextWrapping="Wrap"/>
+							 Opacity="0.6"
+							 TextWrapping="Wrap"/>
 
 		<CheckBox IsChecked="{Binding EffectiveSkillset.EnabledByDefault, Mode=TwoWay}"
-				  Content="{loc:Loc skill.skills_enabled_by_default}"/>
+							Content="{loc:Loc skill.settings.enabled_by_default}"/>
 
-		<TextBlock Text="{loc:Loc skill.skills_enabled_by_default.hint}"
-				   Opacity="0.5"
-				   FontSize="11"
-				   Margin="24,0,0,4"
-				   TextWrapping="Wrap"/>
+		<TextBlock Text="{loc:Loc skill.settings.enabled_by_default.hint}"
+							 Opacity="0.5"
+							 FontSize="11"
+							 Margin="24,0,0,4"
+							 TextWrapping="Wrap"/>
 
 		<Grid ColumnDefinitions="Auto,*"
-			  Margin="0,4,0,0">
+					Margin="0,4,0,0">
 
 			<TextBlock Grid.Column="0"
-					   Text="{loc:Loc skill.skills_hidden_by_default}"
+					   Text="{loc:Loc skill.settings.default_visibility}"
 					   VerticalAlignment="Center"
 					   Margin="0,0,8,0"/>
 
@@ -86,7 +86,7 @@
 
 		</Grid>
 
-		<TextBlock Text="{loc:Loc skill.skills_hidden_by_default.hint}"
+		<TextBlock Text="{loc:Loc skill.settings.default_visibility.hint}"
 				   Opacity="0.5"
 				   FontSize="11"
 				   Margin="24,0,0,4"
