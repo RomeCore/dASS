@@ -1,3 +1,5 @@
+using LLMDesktopAssistant.Agents;
+
 namespace LLMDesktopAssistant.Addons.MVVM
 {
 	public class AddonCardContext<TAddon, TChange> : NotifyPropertyChanged
@@ -13,6 +15,15 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// Gets the services provided by the card requester.
 		/// </summary>
 		public required IServiceProvider Services { get; init; }
+
+		/// <summary>
+		/// Gets the agent the card is edited for, or <see langword="null"/> on a chat-level page.
+		/// </summary>
+		/// <remarks>
+		/// A chat-level page is a read-only catalogue: it has no agent, hence no prompt mode and no way to resolve
+		/// an adaptive addon, which is why its cards show a ladder without a current rung.
+		/// </remarks>
+		public ChatAgentDescriptor? Agent { get; init; }
 
 		/// <summary>
 		/// Gets the change set the card edits, or <see langword="null"/> for a read-only card.

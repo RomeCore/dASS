@@ -6,6 +6,8 @@ using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Controls.Dialogs;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Prompting;
+using LLMDesktopAssistant.Prompting.Footprints;
 using LLMDesktopAssistant.Services.Instances;
 using Material.Icons;
 
@@ -97,6 +99,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 			AddGroupHeaderChanges(context, elements);
 			AddGroupChips(context, elements);
+			AddGroupBlocks(context, elements);
 
 			var card = new AddonCardViewModel(elements)
 			{
@@ -129,6 +132,33 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		protected virtual void AddGroupChips(AddonGroupCardContext<TAddon, TChange> context, List<IAddonCardElement> elements)
 		{
 			elements.Add(new AddonCardGroupCountChip(context.Children) { Order = ChipOrder });
+		}
+
+		/// <summary>
+		/// Adds the blocks of the group card. By default the summed footprint of the children, and only when the
+		/// children have footprints to sum: an addon kind that is never announced in the prompt gets no number.
+		/// </summary>
+		/// <remarks>
+		/// A chat-level page has no prompt mode, hence no current rung, so a group there shows no number at all -
+		/// a partial sum would read as a complete one.
+		/// </remarks>
+		protected virtual void AddGroupBlocks(AddonGroupCardContext<TAddon, TChange> context, List<IAddonCardElement> elements)
+		{
+			if (context.Agent is null)
+				return;
+
+			var hasFootprints = context.Children
+				.SelectMany(child => child.Elements)
+				.Any(element => element is AddonFootprintBlock<TAddon, TChange>);
+
+			if (!hasFootprints)
+				return;
+
+			elements.Add(new AddonGroupFootprintBlock<TAddon, TChange>(context.Children)
+			{
+				Order = BlockOrder,
+				Title = Locale.GetKey("card.footprint.title")
+			});
 		}
 
 		/// <summary>
@@ -302,6 +332,44 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// </summary>
 		protected virtual void AddBlocks(AddonCardContext<TAddon, TChange> context, List<IAddonCardElement> elements)
 		{
+		}
+
+		/// <summary>
+		/// Adds the footprint strip of the card: the cost of the addon at each rung of its ladder.
+		/// </summary>
+		/// <param name="context">The card context.</param>
+		/// <param name="elements">The element list to add the block to. The visibility element has to be there already.</param>
+		/// <param name="ladder">Produces the ladder of the addon, recomputed on every refresh.</param>
+		/// <param name="visibleRung">The rung a visible addon of the kind pays for, read live: a skill's depends on its injection mode.</param>
+		/// <param name="order">The order of the block.</param>
+		/// <remarks>
+		/// The current rung is resolved through the visibility element of the card, so the strip and the selector next to
+		/// it cannot disagree. A disabled addon resolves to nothing at all - it is absent from the prompt whatever its
+		/// visibility says, and the enabled toggle is right there - and a chat-level page has no prompt mode to resolve
+		/// an adaptive addon with, so it highlights no rung either.
+		/// </remarks>
+		protected void AddFootprintBlock(AddonCardContext<TAddon, TChange> context, List<IAddonCardElement> elements,
+			Func<ImmutableList<AddonFootprintEntry>> ladder, Func<AddonPromptRung> visibleRung, int order = BlockOrder)
+		{
+			var state = elements.OfType<IAddonCardEnabledHiddenChange>().FirstOrDefault();
+
+			var footprint = new AddonFootprintViewModel(ladder, entries =>
+			{
+				if (context.Agent is not { } agent || state is null)
+					return null;
+
+				if (!state.IsEnabled)
+					return AddonPromptRung.Hidden;
+
+				return AddonFootprintService.CurrentRung(
+					AddonPromptVisibility.For(state.EffectiveVisibility, agent.Context.PromptMode), visibleRung());
+			});
+
+			elements.Add(new AddonFootprintBlock<TAddon, TChange>(context, footprint, state)
+			{
+				Order = order,
+				Title = Locale.GetKey("card.footprint.title")
+			});
 		}
 
 		/// <summary>

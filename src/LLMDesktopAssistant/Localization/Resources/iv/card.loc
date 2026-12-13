@@ -35,6 +35,18 @@ delete.title: Delete addon file?
 delete.confirm: The file {0} will be permanently deleted. This action cannot be undone.
 
 // =====================================================
+// === Footprint                                     ===
+// =====================================================
+// The footprint strip is an estimate: the number comes from the heuristic tokenizer, never from a measured
+// usage figure, so every hint says what the number is and that it is an estimate.
+footprint.title: System prompt tokens, estimated
+footprint.rung.hidden: This addon is not in the system prompt: 0 tokens
+footprint.rung.name: If only the name is announced: about {0} tokens of the system prompt
+footprint.rung.description: If the name and the description are announced: about {0} tokens of the system prompt
+footprint.rung.body: If the body is injected as well: about {0} tokens of the system prompt
+footprint.group: The addons of this group together take about {0} tokens of the system prompt (an estimate)
+
+// =====================================================
 // === Groups                                        ===
 // =====================================================
 grouping.flat: Flat list

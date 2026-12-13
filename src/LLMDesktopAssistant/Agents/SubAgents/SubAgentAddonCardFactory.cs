@@ -5,6 +5,7 @@ using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Addons.Sources;
 using LLMDesktopAssistant.Agents.Memory;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Prompting.Footprints;
 using LLMDesktopAssistant.Prompting.Skills;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Services.Instances;
@@ -74,6 +75,10 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 		protected override void AddBlocks(AddonCardContext<SubAgentInfo, SubAgentChange> context, List<IAddonCardElement> elements)
 		{
 			var addon = context.Addon;
+			var footprint = context.Services.GetRequiredService<AddonFootprintService>();
+
+			AddFootprintBlock(context, elements, () => footprint.ForSubAgent(addon),
+				() => AddonPromptRung.Description, order: BlockOrder - 10);
 
 			AddParametersBlock(context, elements);
 

@@ -470,7 +470,8 @@ namespace LLMDesktopAssistant.Addons.MVVM
 					Key = builder.Key,
 					Addons = [.. builder.Addons],
 					Children = [.. builder.Children],
-					Services = _services
+					Services = _services,
+					Agent = _agent
 				});
 
 				_groupCards.Add(groupCard);

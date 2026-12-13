@@ -1,6 +1,7 @@
 using LLMDesktopAssistant.Addons.MVVM;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Prompting.Footprints;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Services.Instances;
 using LLMDesktopAssistant.Tools;
@@ -72,6 +73,14 @@ namespace LLMDesktopAssistant.Prompting.Skills
 		protected override void AddBlocks(AddonCardContext<SkillInfo, SkillChange> context, List<IAddonCardElement> elements)
 		{
 			var addon = context.Addon;
+			var footprint = context.Services.GetRequiredService<AddonFootprintService>();
+
+			AddFootprintBlock(context, elements,
+				() => footprint.ForSkill(addon, context.Change?.InjectionMode ?? addon.InjectionMode),
+				() => (context.Change?.InjectionMode ?? addon.InjectionMode) is SkillInjectionMode.Default
+					? AddonPromptRung.Description
+					: AddonPromptRung.Body,
+				order: BlockOrder - 10);
 
 			AddParametersBlock(context, elements);
 

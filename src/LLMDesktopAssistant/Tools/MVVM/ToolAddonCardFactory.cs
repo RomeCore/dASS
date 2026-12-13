@@ -6,6 +6,7 @@ using LLMDesktopAssistant.Addons.MVVM;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.LLM.MVVM.Settings;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Prompting.Footprints;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Services.Instances;
 using LLMDesktopAssistant.Tools.MVVM.Elements;
@@ -62,6 +63,11 @@ namespace LLMDesktopAssistant.Tools.MVVM
 		/// <inheritdoc/>
 		protected override void AddBlocks(AddonCardContext<ToolInfo, ToolChange> context, List<IAddonCardElement> elements)
 		{
+			var footprint = context.Services.GetRequiredService<AddonFootprintService>();
+
+			AddFootprintBlock(context, elements, () => footprint.ForTool(context.Addon),
+				() => AddonPromptRung.Body, order: BlockOrder - 10);
+
 			AddParametersBlock(context, elements);
 
 			elements.Add(new AddonCardToolPolicyMaskBlock(context) { Order = BlockOrder + 10 });

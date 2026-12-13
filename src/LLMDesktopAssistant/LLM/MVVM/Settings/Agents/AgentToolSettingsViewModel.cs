@@ -311,6 +311,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 			{
 				Addon = addon,
 				Services = services,
+				Agent = agent,
 				SetConfig = EffectiveToolsetConfiguration,
 				TagClickCommand = list.TagClickCommand,
 				OnDeleted = list.Update

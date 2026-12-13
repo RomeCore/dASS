@@ -88,6 +88,7 @@ public class AgentSkillSettingsViewModel : ViewModelBase
 		{
 			Addon = addon,
 			Services = services,
+			Agent = agent,
 			SetConfig = EffectiveSkillset,
 			TagClickCommand = list.TagClickCommand,
 			OnDeleted = list.Update

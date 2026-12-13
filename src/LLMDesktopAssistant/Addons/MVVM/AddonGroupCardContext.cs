@@ -1,3 +1,4 @@
+using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.Addons.MVVM.Grouping;
 
 namespace LLMDesktopAssistant.Addons.MVVM
@@ -32,5 +33,10 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// element that reports on the state of the children needs them as much as a single card does.
 		/// </summary>
 		public IServiceProvider? Services { get; init; }
+
+		/// <summary>
+		/// Gets the agent the group is edited for, or <see langword="null"/> on a chat-level page.
+		/// </summary>
+		public ChatAgentDescriptor? Agent { get; init; }
 	}
 }

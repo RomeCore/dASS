@@ -89,6 +89,7 @@ public class AgentSubAgentSettingsViewModel : ViewModelBase
 		{
 			Addon = addon,
 			Services = services,
+			Agent = agent,
 			SetConfig = EffectiveSubAgentset,
 			TagClickCommand = list.TagClickCommand,
 			OnDeleted = list.Update
