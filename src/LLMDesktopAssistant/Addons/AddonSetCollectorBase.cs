@@ -203,7 +203,7 @@ namespace LLMDesktopAssistant.Addons
 		/// <summary>
 		/// Determines whether the change of the specified default property affects the addon. The base implementation
 		/// is exact for <see cref="AddonSetConfigurationBase{TChange}.EnabledByDefault"/> and
-		/// <see cref="AddonSetConfigurationBase{TChange}.HiddenByDefault"/> and conservative (<see langword="true"/>)
+		/// <see cref="AddonSetConfigurationBase{TChange}.VisibilityByDefault"/> and conservative (<see langword="true"/>)
 		/// for the defaults a concrete configuration adds.
 		/// </summary>
 		/// <param name="addon">The addon that may be affected.</param>
@@ -215,8 +215,8 @@ namespace LLMDesktopAssistant.Addons
 			{
 				nameof(AddonSetConfigurationBase<TChange>.EnabledByDefault) =>
 					!addon.IsFixed && change?.Enabled is null && addon.Enabled is null,
-				nameof(AddonSetConfigurationBase<TChange>.HiddenByDefault) =>
-					!addon.IsFixed && change?.Hidden is null && addon.Hidden is null,
+				nameof(AddonSetConfigurationBase<TChange>.VisibilityByDefault) =>
+					!addon.IsFixed && change?.Visibility is null && addon.Visibility is null,
 				_ => true
 			};
 		}
@@ -645,7 +645,9 @@ namespace LLMDesktopAssistant.Addons
 					owner.ApplyChange(clone, change, agent);
 				owner.ApplyDefaults(clone, Config!, agent);
 				clone.Enabled = true;
-				clone.Hidden = !addon.IsFixed && (change?.Hidden ?? addon.Hidden ?? Config!.HiddenByDefault);
+				clone.Visibility = !addon.IsFixed
+									? change?.Visibility ?? addon.Visibility ?? Config!.VisibilityByDefault
+									: AddonVisibility.Visible;
 				clone.Change = change;
 				clone.Freeze();
 				return clone;

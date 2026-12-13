@@ -483,8 +483,10 @@ namespace LLMDesktopAssistant.Addons.Parsers
 			if (frontmatter.TryRequest("enabled", ref diagnostic, out bool enabled))
 				addon.Enabled = enabled;
 
-			if (frontmatter.TryRequest("hidden", ref diagnostic, out bool hidden))
-				addon.Hidden = hidden;
+			if (frontmatter.TryRequest("visibility", ref diagnostic, out AddonVisibility visibility))
+				addon.Visibility = visibility;
+			else if (frontmatter.TryRequest("hidden", ref diagnostic, out bool hidden))
+				addon.Visibility = hidden ? AddonVisibility.Adaptive : AddonVisibility.Visible;
 
 			if (SupportsParamsSchema &&
 				frontmatter.TryRequest("params-schema", ref diagnostic, out ConstNodeValue parameterSchemaNode))

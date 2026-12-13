@@ -4,8 +4,8 @@ using LLMDesktopAssistant.Localization;
 namespace LLMDesktopAssistant.Addons.MVVM.Elements
 {
 	/// <summary>
-	/// The aggregate enabled/hidden change of a group card: two three-state toggles that show and edit
-	/// the joined state of the visible children of the group.
+	/// The aggregate enabled and visibility change of a group card: a three-state toggle for enablement and a
+	/// selector that shows the joined visibility of the visible children of the group.
 	/// </summary>
 	/// <remarks>
 	/// The element pairs itself with the state elements of the children by
@@ -30,15 +30,14 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 				.Select(pair => (pair.Child, pair.State!))];
 
 			Content = new AddonCardStateTogglesViewModel(this,
-				new AddonCardStateToggleViewModel(AddonCardStateToggleKind.Enabled,
+				new AddonCardStateToggleViewModel(
 					Locale.GetKey("card.group.enabled"), isThreeState: true,
 					get: () => EnabledState,
 					set: value => EnabledState = value,
 					canEdit: () => CanToggle),
-				new AddonCardStateToggleViewModel(AddonCardStateToggleKind.Shown,
-					Locale.GetKey("card.group.hidden"), isThreeState: true,
-					get: () => ShownState,
-					set: value => ShownState = value,
+				new AddonCardVisibilitySwitchViewModel(this, AddonCardVisibilityOption.Standard,
+					get: () => VisibilityState,
+					set: value => VisibilityState = value,
 					canEdit: () => CanToggle));
 
 			foreach (var (child, state) in _states)
@@ -79,20 +78,57 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		}
 
 		/// <summary>
-		/// Gets or sets the aggregate shown state (the inverse of the aggregate hidden state):
-		/// <see langword="true"/> when every editable visible child is shown, <see langword="false"/>
-		/// when all of them are hidden, and <see langword="null"/> when the states are mixed.
+		/// Gets the visibility the editable visible children of the group share, or <see langword="null"/> while
+		/// they disagree or nothing is editable. Setting it writes the value into every child that differs.
 		/// </summary>
-		public bool? ShownState
+		public AddonVisibility? VisibilityState
 		{
-			get => Aggregate(state => state.IsHidden) is bool hidden ? !hidden : null;
+			get
+			{
+				AddonVisibility? result = null;
+				var has = false;
+
+				foreach (var (child, state) in _states)
+				{
+					if (!child.IsVisible || !state.CanEdit)
+						continue;
+
+					if (!has)
+					{
+						result = state.EffectiveVisibility;
+						has = true;
+					}
+					else if (result != state.EffectiveVisibility)
+					{
+						return null;
+					}
+				}
+
+				return result;
+			}
 			set
 			{
-				if (_syncing || !CanToggle)
+				if (_syncing || value is null || !CanToggle)
 					return;
 
-				// The click cycles the group: an all-shown group gets hidden, everything else gets shown.
-				Apply(state => state.IsHidden, (state, target) => state.IsHidden = target, Aggregate(state => state.IsHidden) == false);
+				_syncing = true;
+
+				try
+				{
+					foreach (var (child, state) in _states)
+					{
+						if (!child.IsVisible || !state.CanEdit || state.EffectiveVisibility == value.Value)
+							continue;
+
+						state.EffectiveVisibility = value.Value;
+					}
+				}
+				finally
+				{
+					_syncing = false;
+				}
+
+				RaiseStateChanged();
 			}
 		}
 
@@ -177,7 +213,7 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		{
 			RaisePropertyChanged(nameof(CanToggle));
 			RaisePropertyChanged(nameof(EnabledState));
-			RaisePropertyChanged(nameof(ShownState));
+			RaisePropertyChanged(nameof(VisibilityState));
 			SyncIsChanged();
 		}
 
@@ -189,7 +225,7 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 
 		private void State_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName is nameof(IAddonCardEnabledHiddenChange.IsEnabled) or nameof(IAddonCardEnabledHiddenChange.IsHidden))
+			if (e.PropertyName is nameof(IAddonCardEnabledHiddenChange.IsEnabled) or nameof(IAddonCardEnabledHiddenChange.EffectiveVisibility))
 				RaiseStateChanged();
 			else if (e.PropertyName is nameof(IAddonCardChange.IsChanged))
 				SyncIsChanged();

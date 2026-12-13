@@ -14,7 +14,7 @@ namespace LLMDesktopAssistant.Addons
 	/// in place, so a caller that subscribed to it keeps seeing the changes. The addons of the chat and agent sets are
 	/// frozen clones, so their identity intentionally differs from the available set, and mutating them throws.
 	/// Enablement (<see cref="AddonChangedBase{Self,TChange}.Enabled"/>,
-	/// <see cref="AddonChangedBase{Self,TChange}.Hidden"/>,
+	/// <see cref="AddonChangedBase{Self,TChange}.Visibility"/>,
 	/// <see cref="AddonChangedBase{Self,TChange}.IsFixed"/>) is a concern of addons derived from
 	/// <see cref="AddonChangedBase{Self,TChange}"/> only; a plain <see cref="AddonBase{Self}"/> addon is always part of
 	/// a set that its availability predicates allow.

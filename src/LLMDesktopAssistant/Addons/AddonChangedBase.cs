@@ -17,9 +17,8 @@ namespace LLMDesktopAssistant.Addons
 
 		/// <summary>
 		/// Gets a value indicating whether the addon is fixed (always enabled and visible).
-		/// If set, <see cref="Enabled"/> will be always set to <see langword="true"/> and
-		/// <see cref="Hidden"/> will be always set to <see langword="false"/> in
-		/// the <see cref="IAddonSetCollector{T}"/>.
+		/// If set, <see cref="Enabled"/> is always <see langword="true"/> and <see cref="Visibility"/> is
+		/// always <see cref="AddonVisibility.Visible"/> in the <see cref="IAddonSetCollector{T}"/>.
 		/// </summary>
 		public bool IsFixed
 		{
@@ -37,11 +36,10 @@ namespace LLMDesktopAssistant.Addons
 		} = null;
 
 		/// <summary>
-		/// Gets a value indicating whether the addon is hidden (not visible in
-		/// system prompt for agents, but still available for agents to search and use).
-		/// Defaults to <see langword="null"/>.
+		/// Gets or sets how much of the addon the system prompt announces. <see langword="null"/> leaves the
+		/// decision to the set configuration.
 		/// </summary>
-		public bool? Hidden
+		public AddonVisibility? Visibility
 		{
 			get;
 			set => SetProperty(ref field, value);

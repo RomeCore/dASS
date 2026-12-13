@@ -8,6 +8,7 @@
 			 xmlns:settings="using:LLMDesktopAssistant.LLM.Settings"
 			 xmlns:loc="using:LLMDesktopAssistant.Localization"
 			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+			 xmlns:card="using:LLMDesktopAssistant.Addons.MVVM.Elements"
 			 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.Agents.AgentSkillSettingsView"
 			 x:DataType="local:AgentSkillSettingsViewModel">
 
@@ -55,8 +56,35 @@
 				   Margin="24,0,0,4"
 				   TextWrapping="Wrap"/>
 
-		<CheckBox IsChecked="{Binding EffectiveSkillset.HiddenByDefault, Mode=TwoWay}"
-				  Content="{loc:Loc skill.skills_hidden_by_default}"/>
+		<Grid ColumnDefinitions="Auto,*"
+			  Margin="0,4,0,0">
+
+			<TextBlock Grid.Column="0"
+					   Text="{loc:Loc skill.skills_hidden_by_default}"
+					   VerticalAlignment="Center"
+					   Margin="0,0,8,0"/>
+
+			<ComboBox Grid.Column="1"
+					  ItemsSource="{Binding VisibilityOptions}"
+					  SelectedItem="{Binding DefaultVisibility, Mode=TwoWay}"
+					  MinWidth="200"
+					  HorizontalAlignment="Left">
+
+				<ComboBox.ItemTemplate>
+					<DataTemplate x:DataType="card:AddonCardVisibilityOption">
+						<StackPanel Orientation="Horizontal" Spacing="6">
+							<ico:VisualIcon Kind="{Binding Icon}"
+													Width="16" Height="16"
+													VerticalAlignment="Center"/>
+							<TextBlock Text="{loc:Loc {Binding Title}}"
+										   VerticalAlignment="Center"/>
+						</StackPanel>
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+
+			</ComboBox>
+
+		</Grid>
 
 		<TextBlock Text="{loc:Loc skill.skills_hidden_by_default.hint}"
 				   Opacity="0.5"

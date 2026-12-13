@@ -7,8 +7,7 @@ using LLMDesktopAssistant.Tools;
 namespace LLMDesktopAssistant.Prompting.Context.Providers.Tools
 {
 	/// <summary>
-	/// Captures the tools section state: the visible tools of the agent and the names of its hidden tools.
-	/// The hidden names are captured in the hybrid mode only.
+	/// Captures the tools section state: the visible tools of the agent and the names of its announced tools.
 	/// The cache is invalidated by the prompt composer, not by this provider.
 	/// </summary>
 	[ChatService(typeof(IPromptSectionStateProvider<ToolsSectionState>))]
@@ -22,25 +21,29 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Tools
 			var items = new List<ToolItem>();
 			var hiddenNames = new List<string>();
 
-			// The hidden tools are listed in the prompt in the hybrid mode only:
-			// outside of it deltas are not computed at all, so the hidden list has no purpose there.
-			bool captureHiddenTools = agent.Context.PromptMode == PromptContextMode.Hybrid;
+			// An adaptive addon has no discovery channel outside a hybrid prompt, so it stays silent there.
+			bool announceAdaptive = agent.Context.PromptMode == PromptContextMode.Hybrid;
 
 			foreach (var tool in toolsetCollector.GetAddonsForAgent(agent))
 			{
-				if (tool.Hidden ?? false)
+				switch (tool.Visibility ?? AddonVisibility.Visible)
 				{
-					if (captureHiddenTools)
+					case AddonVisibility.Visible:
+						items.Add(new ToolItem
+						{
+							Name = tool.Name,
+							Description = tool.Description,
+							ArgumentSchema = tool.ArgumentSchema.ToJsonString()
+						});
+						break;
+
+					case AddonVisibility.NameAnnounced:
 						hiddenNames.Add(tool.Name);
-				}
-				else
-				{
-					items.Add(new ToolItem
-					{
-						Name = tool.Name,
-						Description = tool.Description,
-						ArgumentSchema = tool.ArgumentSchema.ToJsonString()
-					});
+						break;
+
+					case AddonVisibility.Adaptive when announceAdaptive:
+						hiddenNames.Add(tool.Name);
+						break;
 				}
 			}
 

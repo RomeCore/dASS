@@ -50,16 +50,6 @@
 			}
 		</memory_blocks>
 	}
-	@if hidden_memory_blocks
-	{
-		<hidden_memory_blocks>
-			The following memory blocks are not listed in the memory block list:
-			@foreach memory_block in hidden_memory_blocks
-			{
-				- `@memory_block`
-			}
-		</hidden_memory_blocks>
-	}
 }
 
 @template memory_blocks_system_section_delta
@@ -74,7 +64,7 @@
 		{
 			@if block.has_definition
 			{
-				Memory block `@block.name` become available:
+				Memory block `@block.name` is now available:
 				<memory-block>
 					<name>@block.definition_name</name>
 					<description>@block.definition_description</description>
@@ -84,7 +74,7 @@
 			}
 			@if block.without_definition
 			{
-				Memory block `@block.name` become available.
+				Memory block `@block.name` is now available.
 			}
 			@if block.description_changed
 			{
@@ -104,7 +94,7 @@
 	{
 		@foreach block in removed
 		{
-			Memory block `@block.name` become not available now.
+			Memory block `@block.name` is no longer available.
 		}
 	}
 	@if updated

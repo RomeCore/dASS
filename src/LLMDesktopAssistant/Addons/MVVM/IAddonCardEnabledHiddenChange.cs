@@ -1,7 +1,7 @@
 namespace LLMDesktopAssistant.Addons.MVVM
 {
 	/// <summary>
-	/// A card change element that edits the enabled/hidden overrides of a single addon.
+	/// A card change element that edits the enabled and visibility overrides of a single addon.
 	/// Group cards pair the elements of their children by this interface to aggregate and edit the
 	/// states of the whole group.
 	/// </summary>
@@ -19,8 +19,8 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		bool IsEnabled { get; set; }
 
 		/// <summary>
-		/// Gets or sets the effective hidden state.
+		/// Gets or sets the effective visibility of the addon.
 		/// </summary>
-		bool IsHidden { get; set; }
+		AddonVisibility EffectiveVisibility { get; set; }
 	}
 }

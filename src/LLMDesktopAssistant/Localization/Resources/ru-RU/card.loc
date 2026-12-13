@@ -20,7 +20,11 @@ metadata.license: Лицензия
 metadata.version: Версия
 tag.filter: Фильтровать по этому тегу
 state.enabled: Включить или выключить
-state.hidden: Показать или скрыть
+state.visibility.hint: Насколько аддон объявляется в промпте
+state.visibility.visible: Показывается полностью
+state.visibility.name_announced: Объявляется по имени
+state.visibility.adaptive: Зависит от режима промпта
+state.visibility.hidden: Не объявляется
 source.unknown: Неизвестно
 source.template: Шаблон
 source.pack: Пакет аддонов
@@ -42,7 +46,6 @@ group.mixed: Смешанно
 group.uncategorized: Без категории
 group.builtin: Встроенные
 group.enabled: Переключить состояние включённости видимых элементов
-group.hidden: Переключить скрытость видимых элементов
 group.expand: Развернуть или свернуть группу
 
 // =====================================================

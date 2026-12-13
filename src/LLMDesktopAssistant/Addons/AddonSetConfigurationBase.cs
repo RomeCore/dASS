@@ -12,11 +12,15 @@ namespace LLMDesktopAssistant.Addons
 			set => SetProperty(ref field, value);
 		} = true;
 
-		public bool HiddenByDefault
+		/// <summary>
+		/// Gets or sets the visibility every addon of the set resolves to when neither the addon nor its
+		/// change entry declares one.
+		/// </summary>
+		public AddonVisibility VisibilityByDefault
 		{
 			get;
 			set => SetProperty(ref field, value);
-		} = false;
+		} = AddonVisibility.Visible;
 
 		public ObservableDictionary<string, TChange> Changes
 		{

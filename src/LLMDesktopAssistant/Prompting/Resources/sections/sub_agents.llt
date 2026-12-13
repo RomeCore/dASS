@@ -20,13 +20,14 @@
 	}
 	@if hidden_sub_agents
 	{
-		<hidden_sub_agents>
-			The following sub-agents are not listed in the sub-agent list:
+		<sub_agents_by_name>
+			These sub-agents are available, but only their names are given here: pass the exact name to
+			`agent-callsub` to run one.
 			@foreach sub_agent in hidden_sub_agents
 			{
 				- `@sub_agent`
 			}
-		</hidden_sub_agents>
+		</sub_agents_by_name>
 	}
 }
 
@@ -42,11 +43,11 @@
 		{
 			@if sub_agent.hidden
 			{
-				Sub-agent `@sub_agent.name` become available (hidden from the sub-agent list).
+				Sub-agent `@sub_agent.name` is now available by name only: pass it to `agent-callsub` to run it.
 			}
 			@if sub_agent.has_definition
 			{
-				Sub-agent `@sub_agent.name` become available:
+				Sub-agent `@sub_agent.name` is now available:
 				<sub_agent>
 					<name>@sub_agent.definition_name</name>
 					<description>@sub_agent.definition_description</description>
@@ -54,7 +55,7 @@
 			}
 			@if sub_agent.without_definition
 			{
-				Sub-agent `@sub_agent.name` become available.
+				Sub-agent `@sub_agent.name` is now available.
 			}
 			@if sub_agent.description_changed
 			{
@@ -66,7 +67,7 @@
 	{
 		@foreach sub_agent in removed
 		{
-			Sub-agent `@sub_agent.name` become not available now.
+			Sub-agent `@sub_agent.name` is no longer available.
 		}
 	}
 	@if became_visible
@@ -75,7 +76,7 @@
 		{
 			@if sub_agent.has_definition
 			{
-				Sub-agent `@sub_agent.name` become visible:
+				Sub-agent `@sub_agent.name` is now visible:
 				<sub_agent>
 					<name>@sub_agent.definition_name</name>
 					<description>@sub_agent.definition_description</description>
@@ -83,7 +84,7 @@
 			}
 			@if sub_agent.without_definition
 			{
-				Sub-agent `@sub_agent.name` become visible.
+				Sub-agent `@sub_agent.name` is now visible.
 			}
 			@if sub_agent.description_changed
 			{

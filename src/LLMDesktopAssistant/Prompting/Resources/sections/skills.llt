@@ -44,13 +44,14 @@ since agents usually do not react on 'activated' skills.
 	}
 	@if hidden_skills
 	{
-		<hidden_skills>
-			The following skills are not listed in the skill list:
+		<skills_by_name>
+			These skills are available, but only their names are given here: call `skill-load`
+			with the exact name to read the full instructions before relying on one.
 			@foreach skill in hidden_skills
 			{
 				- `@skill`
 			}
-		</hidden_skills>
+		</skills_by_name>
 	}
 }
 
@@ -66,11 +67,11 @@ since agents usually do not react on 'activated' skills.
 		{
 			@if skill.hidden
 			{
-				Skill `@skill.name` become available (hidden from the skill list).
+				Skill `@skill.name` is now available by name only: call `skill-load` with that exact name to read it.
 			}
 			@if skill.has_definition
 			{
-				Skill `@skill.name` become available:
+				Skill `@skill.name` is now available:
 				<skill>
 					<name>@skill.definition_name</name>
 					<description>@skill.definition_description</description>
@@ -94,7 +95,7 @@ since agents usually do not react on 'activated' skills.
 			}
 			@if skill.without_definition
 			{
-				Skill `@skill.name` become available.
+				Skill `@skill.name` is now available.
 			}
 			@if skill.description_changed
 			{
@@ -125,7 +126,7 @@ since agents usually do not react on 'activated' skills.
 	{
 		@foreach skill in removed
 		{
-			Skill `@skill.name` become not available now.
+			Skill `@skill.name` is no longer available.
 		}
 	}
 	@if became_visible
@@ -134,7 +135,7 @@ since agents usually do not react on 'activated' skills.
 		{
 			@if skill.has_definition
 			{
-				Skill `@skill.name` become visible:
+				Skill `@skill.name` is now visible:
 				<skill>
 					<name>@skill.definition_name</name>
 					<description>@skill.definition_description</description>
@@ -158,7 +159,7 @@ since agents usually do not react on 'activated' skills.
 			}
 			else
 			{
-				Skill `@skill.name` become visible.
+				Skill `@skill.name` is now visible.
 			}
 			@if skill.description_changed
 			{

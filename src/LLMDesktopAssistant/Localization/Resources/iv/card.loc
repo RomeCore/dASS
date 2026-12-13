@@ -20,7 +20,11 @@ metadata.license: License
 metadata.version: Version
 tag.filter: Filter by this tag
 state.enabled: Toggle the enabled state
-state.hidden: Toggle the shown state
+state.visibility.hint: How much of the addon the prompt announces
+state.visibility.visible: Listed in full
+state.visibility.name_announced: Announced by name
+state.visibility.adaptive: Depending on the prompt mode
+state.visibility.hidden: Not announced
 source.unknown: Unknown
 source.template: Template
 source.pack: Addon pack
@@ -42,7 +46,6 @@ group.mixed: Mixed
 group.uncategorized: Uncategorized
 group.builtin: Built-in
 group.enabled: Toggle the enabled state of the visible items
-group.hidden: Toggle the hidden state of the visible items
 group.expand: Expand or collapse the group
 
 // =====================================================

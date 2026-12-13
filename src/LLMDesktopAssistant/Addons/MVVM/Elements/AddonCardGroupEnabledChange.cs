@@ -32,7 +32,7 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 				.Where(pair => pair.State is not null)
 				.Select(pair => (pair.Child, pair.State!))];
 
-			Content = _toggle = new AddonCardStateToggleViewModel(AddonCardStateToggleKind.Enabled,
+			Content = _toggle = new AddonCardStateToggleViewModel(
 				Locale.GetKey("card.group.enabled"), isThreeState: true,
 				get: () => EnabledState,
 				set: value => EnabledState = value,

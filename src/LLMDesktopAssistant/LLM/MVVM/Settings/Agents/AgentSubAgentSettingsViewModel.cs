@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.MVVM;
+using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.Agents.Settings;
 using LLMDesktopAssistant.Agents.SubAgents;
@@ -36,6 +37,25 @@ public class AgentSubAgentSettingsViewModel : ViewModelBase
 	/// Gets the sub-agentset resolved by the current inheritance level. The cards edit the changes of this set.
 	/// </summary>
 	public SubAgentsetConfiguration EffectiveSubAgentset => SubAgentSettings.GetEffectiveSubAgentset(_chatSettings);
+
+	/// <summary>
+	/// Gets the visibility states the default selector offers.
+	/// </summary>
+	public ImmutableList<AddonCardVisibilityOption> VisibilityOptions => AddonCardVisibilityOption.Standard;
+
+	/// <summary>
+	/// Gets or sets the visibility a sub-agent of the set resolves to when neither the sub-agent nor its
+	/// change declares one.
+	/// </summary>
+	public AddonCardVisibilityOption? DefaultVisibility
+	{
+		get => AddonCardVisibilityOption.Standard.First(option => option.Value == EffectiveSubAgentset.VisibilityByDefault);
+		set
+		{
+			if (value is not null && EffectiveSubAgentset.VisibilityByDefault != value.Value)
+				EffectiveSubAgentset.VisibilityByDefault = value.Value;
+		}
+	}
 
 	/// <summary>
 	/// Gets or sets the inheritance level of the sub-agentset.

@@ -12,6 +12,7 @@
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
 						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
 						 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
+						 xmlns:card="using:LLMDesktopAssistant.Addons.MVVM.Elements"
 						 xmlns:flui="using:FluentAvalonia.UI"
 						 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.Agents.AgentToolSettingsView"
 						 x:DataType="local:AgentToolSettingsViewModel">
@@ -263,8 +264,35 @@
 							 Margin="24,0,0,4"
 							 TextWrapping="Wrap"/>
 		
-		<CheckBox IsChecked="{Binding EffectiveToolsetConfiguration.HiddenByDefault, Mode=TwoWay}"
-							Content="{loc:Loc toolset.tools_hidden_by_default}"/>
+		<Grid ColumnDefinitions="Auto,*"
+					Margin="0,4,0,0">
+
+			<TextBlock Grid.Column="0"
+								 Text="{loc:Loc toolset.tools_hidden_by_default}"
+								 VerticalAlignment="Center"
+								 Margin="0,0,8,0"/>
+
+			<ComboBox Grid.Column="1"
+								ItemsSource="{Binding VisibilityOptions}"
+								SelectedItem="{Binding DefaultVisibility, Mode=TwoWay}"
+								MinWidth="200"
+								HorizontalAlignment="Left">
+
+				<ComboBox.ItemTemplate>
+					<DataTemplate x:DataType="card:AddonCardVisibilityOption">
+						<StackPanel Orientation="Horizontal" Spacing="6">
+							<ico:VisualIcon Kind="{Binding Icon}"
+													Width="16" Height="16"
+													VerticalAlignment="Center"/>
+							<TextBlock Text="{loc:Loc {Binding Title}}"
+										   VerticalAlignment="Center"/>
+						</StackPanel>
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+
+			</ComboBox>
+
+		</Grid>
 
 		<TextBlock Text="{loc:Loc toolset.tools_hidden_by_default.hint}"
 							 Opacity="0.5"

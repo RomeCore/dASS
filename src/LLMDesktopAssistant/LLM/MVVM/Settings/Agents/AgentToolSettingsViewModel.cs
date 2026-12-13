@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.MVVM;
+using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Addons.MVVM.Grouping;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.Agents.Settings;
@@ -48,6 +49,25 @@ namespace LLMDesktopAssistant.LLM.MVVM.Settings.Agents
 		/// Gets the effective toolset configuration (custom or referenced shared).
 		/// </summary>
 		public ToolsetConfiguration EffectiveToolsetConfiguration => EffectiveToolset.GetEffectiveConfiguration();
+
+		/// <summary>
+		/// Gets the visibility states the default selector offers.
+		/// </summary>
+		public ImmutableList<AddonCardVisibilityOption> VisibilityOptions => AddonCardVisibilityOption.Standard;
+
+		/// <summary>
+		/// Gets or sets the visibility a tool of the set resolves to when neither the tool nor its change
+		/// declares one.
+		/// </summary>
+		public AddonCardVisibilityOption? DefaultVisibility
+		{
+			get => AddonCardVisibilityOption.Standard.First(option => option.Value == EffectiveToolsetConfiguration.VisibilityByDefault);
+			set
+			{
+				if (value is not null && EffectiveToolsetConfiguration.VisibilityByDefault != value.Value)
+					EffectiveToolsetConfiguration.VisibilityByDefault = value.Value;
+			}
+		}
 
 		/// <summary>
 		/// Gets the list of default approval level options for unchanged tools.

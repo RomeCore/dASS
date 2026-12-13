@@ -24,7 +24,7 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		{
 			_context = context;
 
-			Content = _toggle = new AddonCardStateToggleViewModel(AddonCardStateToggleKind.Enabled,
+			Content = _toggle = new AddonCardStateToggleViewModel(
 				Locale.GetKey("card.state.enabled"), isThreeState: false,
 				get: () => IsEnabled,
 				set: value => { if (value is bool enabled) IsEnabled = enabled; },

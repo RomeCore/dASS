@@ -4,8 +4,9 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 {
 	/// <summary>
 	/// A card change element that edits the <see cref="AddonChangeBase.Enabled"/> and
-	/// <see cref="AddonChangeBase.Hidden"/> overrides of an addon with two switches:
-	/// the first toggles the addon on and off, the second switches it between shown and hidden.
+	/// <see cref="AddonChangeBase.Visibility"/> overrides of an addon with two switches:
+	/// the first toggles the addon on and off, the second switches it between
+	/// <see cref="AddonVisibility.Visible"/> and <see cref="AddonVisibility.Adaptive"/>.
 	/// </summary>
 	/// <typeparam name="TAddon">The type of the addon the element is bound to.</typeparam>
 	/// <typeparam name="TChange">The type of the change object created by the element.</typeparam>
@@ -24,15 +25,14 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			_context = context;
 
 			Content = new AddonCardStateTogglesViewModel(this,
-				new AddonCardStateToggleViewModel(AddonCardStateToggleKind.Enabled,
+				new AddonCardStateToggleViewModel(
 					Locale.GetKey("card.state.enabled"), isThreeState: false,
 					get: () => IsEnabled,
 					set: value => { if (value is bool enabled) IsEnabled = enabled; },
 					canEdit: () => CanEdit),
-				new AddonCardStateToggleViewModel(AddonCardStateToggleKind.Shown,
-					Locale.GetKey("card.state.hidden"), isThreeState: false,
-					get: () => !IsHidden,
-					set: value => { if (value is bool shown) IsHidden = !shown; },
+				new AddonCardVisibilitySwitchViewModel(this, AddonCardVisibilityOption.Standard,
+					get: () => EffectiveVisibility,
+					set: value => EffectiveVisibility = value,
 					canEdit: () => CanEdit));
 
 			if (CanEdit)
@@ -65,7 +65,7 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			if (e.PropertyName is nameof(AddonCardContext<,>.Change))
 			{
 				RaisePropertyChanged(nameof(IsEnabled));
-				RaisePropertyChanged(nameof(IsHidden));
+				RaisePropertyChanged(nameof(EffectiveVisibility));
 				SyncIsChanged();
 			}
 		}
@@ -75,8 +75,8 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			if (e.PropertyName is nameof(AddonSetConfigurationBase<>.EnabledByDefault))
 				RaisePropertyChanged(nameof(IsEnabled));
 
-			if (e.PropertyName is nameof(AddonSetConfigurationBase<>.HiddenByDefault))
-				RaisePropertyChanged(nameof(IsHidden));
+			if (e.PropertyName is nameof(AddonSetConfigurationBase<>.VisibilityByDefault))
+				RaisePropertyChanged(nameof(EffectiveVisibility));
 		}
 
 		/// <summary>
@@ -105,27 +105,29 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		}
 
 		/// <summary>
-		/// Gets or sets the effective hidden state. Fixed addons are never hidden.
+		/// Gets the visibility the addon resolves to: the override, else the declared value, else the default
+		/// of the set. Fixed addons are always fully visible.
 		/// </summary>
-		public bool IsHidden
+		public AddonVisibility EffectiveVisibility
 		{
-			get => _context.Addon.IsFixed ? false :
-				_context.Change?.Hidden ?? _context.Addon.Hidden ?? _context.SetConfig?.HiddenByDefault ?? false;
+			get => _context.Addon.IsFixed ? AddonVisibility.Visible :
+				_context.Change?.Visibility ?? _context.Addon.Visibility
+					?? _context.SetConfig?.VisibilityByDefault ?? AddonVisibility.Visible;
 			set
 			{
-				if (!CanEdit || IsHidden == value)
+				if (!CanEdit || EffectiveVisibility == value)
 					return;
 
 				var change = _context.EnsureChange();
-				change.Hidden = value;
-				RaisePropertyChanged(nameof(IsHidden));
+				change.Visibility = value;
+				RaisePropertyChanged(nameof(EffectiveVisibility));
 				SyncIsChanged();
 			}
 		}
 
 		protected void SyncIsChanged()
 		{
-			IsChanged = _context.Change?.Enabled is not null || _context.Change?.Hidden is not null;
+			IsChanged = _context.Change?.Enabled is not null || _context.Change?.Visibility is not null;
 		}
 
 		/// <inheritdoc/>
@@ -136,9 +138,9 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			if (_context.Change != null)
 			{
 				_context.Change.Enabled = null;
-				_context.Change.Hidden = null;
+				_context.Change.Visibility = null;
 				RaisePropertyChanged(nameof(IsEnabled));
-				RaisePropertyChanged(nameof(IsHidden));
+				RaisePropertyChanged(nameof(EffectiveVisibility));
 			}
 
 			SyncIsChanged();

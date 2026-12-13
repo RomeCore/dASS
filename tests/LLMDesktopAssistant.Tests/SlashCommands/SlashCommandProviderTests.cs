@@ -71,7 +71,7 @@ namespace LLMDesktopAssistant.Tests.SlashCommands
 			Assert.Equal(SlashCommandOrderTiers.Derived, command.OverrideOrder);
 			Assert.Equal(SlashCommandSource.Skill, command.SourceKind);
 			Assert.Null(command.Enabled);
-			Assert.Null(command.Hidden);
+			Assert.Null(command.Visibility);
 			Assert.Equal(ModelFacingMode.Raw, command.ModelFacingMode);
 			Assert.True(command.Generate);
 			Assert.IsType<SkillCommandExecutor>(command.Executor);

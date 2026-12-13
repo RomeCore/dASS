@@ -6,19 +6,6 @@ using Material.Icons;
 namespace LLMDesktopAssistant.Addons.MVVM.Elements
 {
 	/// <summary>
-	/// The kind of a state toggle: a switch that edits the enabled state, or one that switches
-	/// the addon between the shown and the hidden state.
-	/// </summary>
-	public enum AddonCardStateToggleKind
-	{
-		/// <summary>The toggle edits the enabled state of the addon.</summary>
-		Enabled,
-
-		/// <summary>The toggle switches the addon between the shown and the hidden state.</summary>
-		Shown
-	}
-
-	/// <summary>
 	/// The view model of a single state toggle of an addon card. The value lives in the element
 	/// (the aggregate of a group card decides what a click means), the view model only adapts
 	/// it for the bindings: the state, the icon, the brush and the editability.
@@ -30,7 +17,6 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		private static readonly IBrush _negativeBrush = Brushes.OrangeRed;
 		private static readonly IBrush _mixedBrush = Brushes.Gray;
 
-		private readonly AddonCardStateToggleKind _kind;
 		private readonly Func<bool?> _get;
 		private readonly Action<bool?> _set;
 		private readonly Func<bool> _canEdit;
@@ -38,16 +24,14 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		/// <summary>
 		/// Initializes a new instance of the <see cref="AddonCardStateToggleViewModel"/> class.
 		/// </summary>
-		/// <param name="kind">What the toggle edits: the enabled or the shown state.</param>
 		/// <param name="toolTip">The localized hint shown when the toggle is hovered.</param>
 		/// <param name="isThreeState">Whether the toggle can show the mixed state.</param>
 		/// <param name="get">Reads the effective state of the toggle.</param>
 		/// <param name="set">Writes the state requested by the user. The owner is free to normalize the value.</param>
 		/// <param name="canEdit">Whether the toggle is editable.</param>
-		public AddonCardStateToggleViewModel(AddonCardStateToggleKind kind, LocaleKeyBase toolTip, bool isThreeState,
+		public AddonCardStateToggleViewModel(LocaleKeyBase toolTip, bool isThreeState,
 			Func<bool?> get, Action<bool?> set, Func<bool> canEdit)
 		{
-			_kind = kind;
 			ToolTip = toolTip;
 			IsThreeState = isThreeState;
 			_get = get;
@@ -92,19 +76,12 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		/// <summary>
 		/// Gets the icon that represents the current state.
 		/// </summary>
-		public VisualIconKind Icon => _kind == AddonCardStateToggleKind.Enabled
-			? IsOn switch
-			{
-				true => MaterialIconKind.Check,
-				false => MaterialIconKind.Close,
-				_ => MaterialIconKind.MinusCircle
-			}
-			: IsOn switch
-			{
-				true => MaterialIconKind.Eye,
-				false => MaterialIconKind.EyeOff,
-				_ => MaterialIconKind.MinusCircle
-			};
+		public VisualIconKind Icon => IsOn switch
+		{
+			true => MaterialIconKind.Check,
+			false => MaterialIconKind.Close,
+			_ => MaterialIconKind.MinusCircle
+		};
 
 		/// <summary>
 		/// Gets the brush that colors the icon for the current state.
@@ -129,8 +106,8 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 	}
 
 	/// <summary>
-	/// The view model of the pair of state toggles shown in the header of a card: the enabled toggle
-	/// and the shown/hidden toggle. It mirrors every change of the owner element into both toggles.
+	/// The view model of the two controls in the header of a card: the enabled toggle and the selector that
+	/// edits how much the prompt announces. It mirrors every change of the owner element into both.
 	/// </summary>
 	[ViewModelFor(typeof(AddonCardStateTogglesView))]
 	public sealed class AddonCardStateTogglesViewModel : NotifyPropertyChanged
@@ -140,15 +117,15 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		/// <summary>
 		/// Initializes a new instance of the <see cref="AddonCardStateTogglesViewModel"/> class.
 		/// </summary>
-		/// <param name="source">The element that owns the toggles.</param>
+		/// <param name="source">The element that owns the controls.</param>
 		/// <param name="enabled">The toggle that edits the enabled state.</param>
-		/// <param name="shown">The toggle that switches the addon between shown and hidden.</param>
+		/// <param name="visibility">The selector that edits the visibility of the addon.</param>
 		public AddonCardStateTogglesViewModel(INotifyPropertyChanged source,
-			AddonCardStateToggleViewModel enabled, AddonCardStateToggleViewModel shown)
+			AddonCardStateToggleViewModel enabled, AddonCardVisibilitySwitchViewModel visibility)
 		{
 			_source = source;
 			Enabled = enabled;
-			Shown = shown;
+			Visibility = visibility;
 
 			_source.PropertyChanged += Source_PropertyChanged;
 		}
@@ -159,9 +136,9 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 		public AddonCardStateToggleViewModel Enabled { get; }
 
 		/// <summary>
-		/// Gets the toggle that switches the addon between shown and hidden.
+		/// Gets the selector that edits how much of the addon the prompt announces.
 		/// </summary>
-		public AddonCardStateToggleViewModel Shown { get; }
+		public AddonCardVisibilitySwitchViewModel Visibility { get; }
 
 		/// <inheritdoc/>
 		protected override void Dispose(bool disposing)
@@ -172,14 +149,14 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			{
 				_source.PropertyChanged -= Source_PropertyChanged;
 				Enabled.Dispose();
-				Shown.Dispose();
+				Visibility.Dispose();
 			}
 		}
 
 		private void Source_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
 			Enabled.Refresh();
-			Shown.Refresh();
+			Visibility.Refresh();
 		}
 	}
 }

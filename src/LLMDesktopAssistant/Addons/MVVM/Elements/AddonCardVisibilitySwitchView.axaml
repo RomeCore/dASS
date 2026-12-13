@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="32" d:DesignHeight="24"
+						 xmlns:vm="using:LLMDesktopAssistant.Addons.MVVM.Elements"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 x:Class="LLMDesktopAssistant.Addons.MVVM.Elements.AddonCardVisibilitySwitchView"
+						 x:DataType="vm:AddonCardVisibilitySwitchViewModel">
+
+	<!--
+		The selector is read as an action: a ComboBox.icon shows the glyph of the chosen state and
+		carries the words only while the list is open. The mixed glyph sits over the collapsed selector,
+		because a ComboBox with no selection renders nothing.
+	-->
+	<Panel VerticalAlignment="Center">
+
+		<ComboBox Classes="icon mini"
+							ItemsSource="{Binding Options}"
+							SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+							IsEnabled="{Binding CanEdit}"
+							ToolTip.Tip="{loc:Loc card.state.visibility.hint}"
+							ToolTip.VerticalOffset="-2"
+							ToolTip.Placement="Top">
+
+			<ComboBox.ItemTemplate>
+				<DataTemplate x:DataType="vm:AddonCardVisibilityOption">
+					<ico:VisualIcon Kind="{Binding Icon}"
+													VerticalAlignment="Center"/>
+				</DataTemplate>
+			</ComboBox.ItemTemplate>
+
+			<ComboBox.Styles>
+				<Style Selector="ComboBoxItem">
+					<Setter Property="ContentTemplate">
+						<Setter.Value>
+							<DataTemplate x:DataType="vm:AddonCardVisibilityOption">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<ico:VisualIcon Kind="{Binding Icon}"
+																	Width="16" Height="16"
+																	VerticalAlignment="Center"/>
+									<TextBlock Text="{loc:Loc {Binding Title}}"
+														 VerticalAlignment="Center"/>
+								</StackPanel>
+							</DataTemplate>
+						</Setter.Value>
+					</Setter>
+				</Style>
+			</ComboBox.Styles>
+
+		</ComboBox>
+
+		<ico:VisualIcon Kind="{Binding MixedIcon}"
+										Width="16" Height="16"
+										HorizontalAlignment="Center"
+										VerticalAlignment="Center"
+										IsHitTestVisible="False"
+										Foreground="{DynamicResource TextTertiary}"
+										IsVisible="{Binding IsMixed}"/>
+
+	</Panel>
+
+</UserControl>

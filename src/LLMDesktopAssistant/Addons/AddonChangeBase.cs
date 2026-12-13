@@ -10,7 +10,10 @@ namespace LLMDesktopAssistant.Addons
 			set => SetProperty(ref field, value);
 		}
 
-		public bool? Hidden
+		/// <summary>
+		/// Gets or sets the visibility override of the addon in the set it belongs to.
+		/// </summary>
+		public AddonVisibility? Visibility
 		{
 			get;
 			set => SetProperty(ref field, value);

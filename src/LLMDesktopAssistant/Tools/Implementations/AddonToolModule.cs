@@ -22,7 +22,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 	/// <para>
 	/// Hidden addons are included: they are intentionally excluded from the agent prompt and toolset
 	/// (see <c>ChatExecutionService</c> and <c>ChatPromptBuilder</c>), exactly as
-	/// <c>AddonChangedBase.Hidden</c> documents it, so the addon tools are the only way to discover them.
+	/// <c>AddonChangedBase.Visibility</c> documents it, so the addon tools are the only way to discover them.
 	/// Disabled addons are not returned by the collectors and therefore are not searchable.
 	/// </para>
 	/// <para>

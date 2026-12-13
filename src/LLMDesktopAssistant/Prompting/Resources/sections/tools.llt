@@ -6,13 +6,14 @@
 	}
 	@if hidden_tools
 	{
-		<hidden-tools>
-			The following tools are not listed in the tool list:
+		<tools_by_name>
+			These tools are callable by their exact name even though their descriptions and arguments are
+			not listed here: read one with `addon-info` before calling it.
 			@foreach tool in hidden_tools
 			{
 				- `@tool`
 			}
-		</hidden-tools>
+		</tools_by_name>
 	}
 }
 
@@ -28,11 +29,11 @@
 		{
 			@if tool.hidden
 			{
-				Tool `@tool.name` become available (hidden from the tool list).
+				Tool `@tool.name` is now available by name only: call it by that exact name, and read its arguments with `addon-info` first.
 			}
 			@if tool.has_definition
 			{
-				Tool `@tool.name` become available:
+				Tool `@tool.name` is now available:
 				<tool-definition>
 					<name>@tool.definition_name</name>
 					<description>@tool.definition_description</description>
@@ -41,7 +42,7 @@
 			}
 			@if tool.without_definition
 			{
-				Tool `@tool.name` become available.
+				Tool `@tool.name` is now available.
 			}
 			@if tool.description_changed
 			{
@@ -57,7 +58,7 @@
 	{
 		@foreach tool in removed
 		{
-			Tool `@tool.name` become not available now.
+			Tool `@tool.name` is no longer available.
 		}
 	}
 	@if became_visible
@@ -66,7 +67,7 @@
 		{
 			@if tool.has_definition
 			{
-				Tool `@tool.name` become visible:
+				Tool `@tool.name` is now visible:
 				<tool-definition>
 					<name>@tool.definition_name</name>
 					<description>@tool.definition_description</description>
@@ -75,7 +76,7 @@
 			}
 			@if tool.without_definition
 			{
-				Tool `@tool.name` become visible.
+				Tool `@tool.name` is now visible.
 			}
 			@if tool.description_changed
 			{

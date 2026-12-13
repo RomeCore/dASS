@@ -12,7 +12,7 @@
 		<ContentControl Content="{Binding Enabled}"
 										VerticalAlignment="Center"/>
 
-		<ContentControl Content="{Binding Shown}"
+		<ContentControl Content="{Binding Visibility}"
 										VerticalAlignment="Center"/>
 
 	</StackPanel>

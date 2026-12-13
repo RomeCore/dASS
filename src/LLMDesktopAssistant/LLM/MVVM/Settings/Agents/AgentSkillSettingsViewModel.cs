@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.MVVM;
+using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.Agents.Settings;
 using LLMDesktopAssistant.LLM.Settings;
@@ -35,6 +36,25 @@ public class AgentSkillSettingsViewModel : ViewModelBase
 	/// Gets the skillset resolved by the current inheritance level. The cards edit the changes of this set.
 	/// </summary>
 	public SkillsetConfiguration EffectiveSkillset => SkillSettings.GetEffectiveSkillset(_chatSettings);
+
+	/// <summary>
+	/// Gets the visibility states the default selector offers.
+	/// </summary>
+	public ImmutableList<AddonCardVisibilityOption> VisibilityOptions => AddonCardVisibilityOption.Standard;
+
+	/// <summary>
+	/// Gets or sets the visibility a skill of the set resolves to when neither the skill nor its change
+	/// declares one.
+	/// </summary>
+	public AddonCardVisibilityOption? DefaultVisibility
+	{
+		get => AddonCardVisibilityOption.Standard.First(option => option.Value == EffectiveSkillset.VisibilityByDefault);
+		set
+		{
+			if (value is not null && EffectiveSkillset.VisibilityByDefault != value.Value)
+				EffectiveSkillset.VisibilityByDefault = value.Value;
+		}
+	}
 
 	/// <summary>
 	/// Gets or sets the inheritance level of the skillset.
