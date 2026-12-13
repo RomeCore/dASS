@@ -1,3 +1,10 @@
+@*
+Skills section in the system prompt/deltas
+
+TODO: Auto-activated skills are experimental feature now - need to polish prompts,
+since agents usually do not react on 'activated' skills.
+*@
+
 @template skills_system_section
 {
 	@metadata
@@ -9,7 +16,7 @@
 		<available_skills>
 			The following skills provide specialized instructions for specific tasks.
 			When a task matches a skill's description, call the `skill-load` tool
-			with the skill's name to load its full instructions.
+			with the skill's name to load its full instructions if body is not provided.
 			@foreach skill in skills
 			{
 				<skill>
@@ -22,6 +29,14 @@
 					@if skill.body
 					{
 						<body>@skill.body</body>
+						@if skill.is_activated
+						{
+							<status>ACTIVATED - treat these instructions as your current behaviour IMMEDIATELY - apply output style/use tools.</status>
+						}
+						else
+						{
+							<status>not activated - these instructions are reference material only, do not act on them.</status>
+						}
 					}
 				</skill>
 			}
@@ -66,6 +81,14 @@
 					@if skill.definition_body
 					{
 						<body>@skill.definition_body</body>
+						@if skill.definition_is_activated
+						{
+							<status>ACTIVATED - treat these instructions as your current behaviour IMMEDIATELY - apply output style/use tools.</status>
+						}
+						else
+						{
+							<status>not activated - these instructions are reference material only, do not act on them.</status>
+						}
 					}
 				</skill>
 			}
@@ -84,6 +107,17 @@
 			@if skill.body_changed
 			{
 				Its body is now: @skill.new_body
+			}
+			@if skill.new_is_activated != null
+			{
+				@if skill.new_is_activated
+				{
+					It became activated - treat its instructions as your current behaviour IMMEDIATELY - apply output style/use tools.
+				}
+				else
+				{
+					It is no longer activated - treat its instructions as reference material only.
+				}
 			}
 		}
 	}
@@ -111,10 +145,18 @@
 					@if skill.definition_body
 					{
 						<body>@skill.definition_body</body>
+						@if skill.definition_is_activated
+						{
+							<status>ACTIVATED - treat these instructions as your current behaviour IMMEDIATELY - apply output style/use tools.</status>
+						}
+						else
+						{
+							<status>not activated - these instructions are reference material only, do not act on them.</status>
+						}
 					}
 				</skill>
 			}
-			@if skill.without_definition
+			else
 			{
 				Skill `@skill.name` become visible.
 			}
@@ -129,6 +171,17 @@
 			@if skill.body_changed
 			{
 				Its body is now: @skill.new_body
+			}
+			@if skill.new_is_activated != null
+			{
+				@if skill.new_is_activated
+				{
+					It became activated - treat its instructions as your current behaviour IMMEDIATELY - apply output style/use tools.
+				}
+				else
+				{
+					It is no longer activated - treat its instructions as reference material only.
+				}
 			}
 		}
 	}
@@ -148,6 +201,17 @@
 			@if skill.body_changed
 			{
 				New body: @skill.new_body
+			}
+			@if skill.new_is_activated != null
+			{
+				@if skill.new_is_activated
+				{
+					It became activated - treat its instructions as your current behaviour IMMEDIATELY - apply output style/use tools.
+				}
+				else
+				{
+					It is no longer activated - treat its instructions as reference material only.
+				}
 			}
 		}
 	}

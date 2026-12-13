@@ -38,7 +38,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 						Name = skill.Name,
 						Description = skill.Description,
 						Path = skill.Path,
-						Body = skill.InjectionMode is SkillInjectionMode.Full ? skill.BodyGetter(skill) : null
+						Body = skill.InjectionMode is SkillInjectionMode.Default ? null : skill.BodyGetter(skill),
+						IsActivated = skill.InjectionMode is SkillInjectionMode.FullActivated
 					});
 				}
 			}

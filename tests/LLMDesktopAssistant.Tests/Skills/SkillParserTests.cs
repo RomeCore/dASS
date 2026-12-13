@@ -31,6 +31,21 @@ public class SkillParserTests
 	}
 
 	[Fact]
+	public void InjectionMode_FullActivated_IsParsed()
+	{
+		var skill = Parse("""
+			---
+			name: test-skill
+			description: A skill the model should treat as active.
+			injection-mode: full-activated
+			---
+			Body.
+			""");
+
+		Assert.Equal(SkillInjectionMode.FullActivated, skill.InjectionMode);
+	}
+
+	[Fact]
 	public void FullFrontmatter_ParsesAllFields()
 	{
 		var skill = Parse("""

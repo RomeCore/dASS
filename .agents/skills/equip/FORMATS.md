@@ -32,7 +32,7 @@ Skills and sub-agents take `.md` or `.mdx`. A **full format** folder is the one 
 - Skills and sub-agents: `---` ... `---`, optional - without it the file falls back to plain markdown.
 - Scriptable tools: **required**, and the delimiters belong to the engine. There is no markdown fallback, because the body is code.
 - **`name` matches the file name** in short format, and **the folder name** in full format. A mismatch is the most common way a new addon silently fails to load.
-- Skill keys: `user-invocable` (default `true` - whether a `/skill:<name>` command is derived), `disable-model-invocation` (default `false` - whether the model may invoke it), `argument-hint` (the command's arguments), `injection-mode` (`default` or `full`), and `allowed-tools` / `available-tools` / `disallowed-tools` (display metadata today, not enforcement). What each key does, and how `argument-hint` parses, is in the `skill-authoring` skill.
+- Skill keys: `user-invocable` (default `true` - whether a `/skill:<name>` command is derived), `disable-model-invocation` (default `false` - whether the model may invoke it), `argument-hint` (the command's arguments), `injection-mode` (`default`, `full` or `full-activated`), and `allowed-tools` / `available-tools` / `disallowed-tools` (display metadata today, not enforcement). What each key does, and how `argument-hint` parses, is in the `skill-authoring` skill.
 - Shared by every addon kind: `description` - a missing one raises a diagnostic - plus `order`, `aliases`, `enabled` and `hidden`. `title` and `category` are localizable display strings: they name the addon in the UI and drive no behaviour.
 
 ## Scriptable tools, from here

@@ -6,7 +6,7 @@
 %namespace: card
 
 // =====================================================
-// === Shared                                       ===
+// === Shared                                        ===
 // =====================================================
 details: Details
 category: Category
@@ -31,7 +31,7 @@ delete.title: Delete addon file?
 delete.confirm: The file {0} will be permanently deleted. This action cannot be undone.
 
 // =====================================================
-// === Groups                                       ===
+// === Groups                                        ===
 // =====================================================
 grouping.flat: Flat list
 grouping.category: By category
@@ -46,17 +46,18 @@ group.hidden: Toggle the hidden state of the visible items
 group.expand: Expand or collapse the group
 
 // =====================================================
-// === Skills                                       ===
+// === Skills                                        ===
 // =====================================================
 skills.injection_mode.default: Name and description
 skills.injection_mode.full: Full body
+skills.injection_mode.fullactivated: Full body, activated (experimental)
 skills.tools.badge: {0} tools
 skills.tools.allowed: Used without approval
 skills.tools.available: Available while the skill is active
 skills.tools.disallowed: Disallowed while the skill is active
 
 // =====================================================
-// === Sub-agents                                   ===
+// === Sub-agents                                    ===
 // =====================================================
 sub_agents.tools.badge: {0} tools
 sub_agents.skills.badge: {0} skills
@@ -75,7 +76,7 @@ sub_agents.links.memory_block: Memory block {0} does not exist
 sub_agents.links.unknown: Unknown link: {0}
 
 // =====================================================
-// === Scripts                                      ===
+// === Scripts                                       ===
 // =====================================================
 scripts.native: Native
 scripts.namespace: Namespace
@@ -104,7 +105,7 @@ scripts.group.failed: Not loaded: {0}
 scripts.group.blocked: Blocked: {0}
 
 // =====================================================
-// === Commands                                     ===
+// === Commands                                      ===
 // =====================================================
 commands.source: Command source
 commands.source.unknown: Unknown
@@ -115,7 +116,7 @@ commands.source.subagent: Sub-agent
 commands.source.tool: Tool
 
 // =====================================================
-// === Hooks                                        ===
+// === Hooks                                         ===
 // =====================================================
 hooks.type: Hook type (glob pattern)
 hooks.target: Hook target filter (glob pattern)
@@ -126,7 +127,7 @@ hooks.flow.parallel: Parallel
 hooks.flow.sequential: Sequential
 
 // =====================================================
-// === Tools                                        ===
+// === Tools                                         ===
 // =====================================================
 tools.policy_mask: Policy mask
 tools.specifiers: Specifiers

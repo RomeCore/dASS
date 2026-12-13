@@ -5,7 +5,7 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 {
 	/// <summary>
 	/// Delta provider of the skills section: the common addon delta engine plus the skill
-	/// field-level comparison (description, path and body).
+	/// field-level comparison (description, path, body and activation).
 	/// </summary>
 	[ChatService(typeof(IPromptSectionDeltaProvider<SkillsSectionState, SkillsSectionDelta>))]
 	public class SkillsDeltaProvider(
@@ -18,7 +18,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 			bool descriptionChanged = known.Description != current.Description;
 			bool pathChanged = known.Path != current.Path;
 			bool bodyChanged = known.Body != current.Body;
-			if (!descriptionChanged && !pathChanged && !bodyChanged)
+			bool isActivatedChanged = known.IsActivated != current.IsActivated;
+			if (!descriptionChanged && !pathChanged && !bodyChanged && !isActivatedChanged)
 				return null;
 
 			return new SkillChange
@@ -28,7 +29,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 				PathChanged = pathChanged,
 				NewPath = pathChanged ? current.Path : null,
 				BodyChanged = bodyChanged,
-				NewBody = bodyChanged ? current.Body : null
+				NewBody = bodyChanged ? current.Body : null,
+				NewIsActivated = isActivatedChanged ? current.IsActivated : null
 			};
 		}
 	}

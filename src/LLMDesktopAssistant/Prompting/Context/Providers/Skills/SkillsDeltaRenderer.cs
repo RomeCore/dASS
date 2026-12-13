@@ -26,12 +26,14 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 			definition_description = addition.Definition?.Description,
 			definition_path = addition.Definition?.Path,
 			definition_body = addition.Definition?.Body,
+			definition_is_activated = addition.Definition?.IsActivated,
 			description_changed = addition.Changes?.DescriptionChanged ?? false,
 			new_description = addition.Changes?.NewDescription,
 			path_changed = addition.Changes?.PathChanged ?? false,
 			new_path = addition.Changes?.NewPath,
 			body_changed = addition.Changes?.BodyChanged ?? false,
-			new_body = addition.Changes?.NewBody
+			new_body = addition.Changes?.NewBody,
+			new_is_activated = addition.Changes?.NewIsActivated
 		};
 
 		/// <inheritdoc/>
@@ -45,17 +47,18 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 		{
 			name = becameVisible.Name,
 			has_definition = becameVisible.Definition is not null,
-			without_definition = becameVisible.Definition is null,
 			definition_name = becameVisible.Definition?.Name,
 			definition_description = becameVisible.Definition?.Description,
 			definition_path = becameVisible.Definition?.Path,
 			definition_body = becameVisible.Definition?.Body,
+			definition_is_activated = becameVisible.Definition?.IsActivated,
 			description_changed = becameVisible.Changes?.DescriptionChanged ?? false,
 			new_description = becameVisible.Changes?.NewDescription,
 			path_changed = becameVisible.Changes?.PathChanged ?? false,
 			new_path = becameVisible.Changes?.NewPath,
 			body_changed = becameVisible.Changes?.BodyChanged ?? false,
-			new_body = becameVisible.Changes?.NewBody
+			new_body = becameVisible.Changes?.NewBody,
+			new_is_activated = becameVisible.Changes?.NewIsActivated
 		};
 
 		/// <inheritdoc/>
@@ -67,7 +70,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 			path_changed = update.Changes?.PathChanged ?? false,
 			new_path = update.Changes?.NewPath,
 			body_changed = update.Changes?.BodyChanged ?? false,
-			new_body = update.Changes?.NewBody
+			new_body = update.Changes?.NewBody,
+			new_is_activated = update.Changes?.NewIsActivated
 		};
 	}
 }

@@ -21,7 +21,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 						name = s.Name,
 						description = s.Description,
 						path = s.Path,
-						body = s.Body
+						body = s.Body,
+						is_activated = s.IsActivated
 					}).ToArray()
 					: null,
 				hidden_skills = state.HiddenNames.Count > 0 ? state.HiddenNames.ToArray() : null

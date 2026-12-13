@@ -18,10 +18,17 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.Skills
 		/// </summary>
 		public string? NewPath { get; set; }
 
+		/// <summary>
+		/// The new activation state (when it changed), <see langword="null"/> when it did not.
+		/// </summary>
+		public bool? NewIsActivated { get; set; }
+
 		protected override void ApplyExtra(SkillItem item)
 		{
 			if (PathChanged)
 				item.Path = NewPath;
+			if (NewIsActivated.HasValue)
+				item.IsActivated = NewIsActivated.Value;
 		}
 	}
 }

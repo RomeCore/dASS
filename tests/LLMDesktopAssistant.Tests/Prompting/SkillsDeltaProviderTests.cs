@@ -7,7 +7,7 @@ namespace LLMDesktopAssistant.Tests.Prompting;
 
 /// <summary>
 /// Tests for the skills section delta (built on the common addon delta engine):
-/// description, path and body changes.
+/// description, path, body and activation changes.
 /// </summary>
 [Collection("Prompting")]
 public class SkillsDeltaProviderTests
@@ -37,12 +37,14 @@ public class SkillsDeltaProviderTests
 	private static SkillItem Skill(string name,
 		string description = "description",
 		string? path = "path",
-		string? body = null) => new()
+		string? body = null,
+		bool isActivated = false) => new()
 	{
 		Name = name,
 		Description = description,
 		Path = path,
-		Body = body
+		Body = body,
+		IsActivated = isActivated
 	};
 
 	private static SkillsSectionState State(params SkillItem[] skills)
@@ -84,6 +86,21 @@ public class SkillsDeltaProviderTests
 		var updated = Assert.Single(delta!.UpdatedItems);
 		Assert.True(updated.Changes!.BodyChanged);
 		Assert.Equal("new body", updated.Changes.NewBody);
+	}
+
+	[Fact]
+	public async Task ChangedActivation_IsReported()
+	{
+		var provider = CreateProvider(State(Skill("code-review", body: "body", isActivated: true)));
+
+		var delta = await provider.CalculateDeltaAsync(State(Skill("code-review", body: "body")), [], CreateContext());
+
+		Assert.NotNull(delta);
+		var updated = Assert.Single(delta!.UpdatedItems);
+		Assert.True(updated.Changes!.NewIsActivated);
+		Assert.False(updated.Changes.BodyChanged);
+		Assert.False(updated.Changes.DescriptionChanged);
+		Assert.False(updated.Changes.PathChanged);
 	}
 
 	[Fact]

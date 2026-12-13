@@ -97,7 +97,7 @@ Frontmatter is **optional**: with none, the name falls back to the first `# head
 | `user-invocable` | `true` | whether a `/skill:<name>` command is derived at all |
 | `disable-model-invocation` | `false` | forbids the model from invoking the skill; it also leaves the chat's available set |
 | `argument-hint` | none | declares the command's arguments - see **Arguments** |
-| `injection-mode` | `default` | `default` injects name + description into the prompt; `full` also injects the body |
+| `injection-mode` | `default` | `default` injects name + description into the prompt; `full` injects the body as reference material; `full-activated` injects the body and marks the skill active, so the model treats it as its current behaviour |
 | `allowed-tools` / `available-tools` / `disallowed-tools` | empty | tool lists shown in the UI. **Display metadata today, not enforcement** |
 
 Shared with every addon kind: `order`, `aliases`, `enabled`, `hidden`, and the display strings `title` and `category` (localizable, no behaviour). `name` is validated by `SkillName`: 1-64 chars, digits / lowercase latin / hyphens only, no leading, trailing or doubled hyphens.
@@ -136,6 +136,7 @@ An unknown variable is left **verbatim** - a typo must not silently eat text. A 
 - An `argument-hint` that starts with a bracket but does not parse: it falls back to a free-form slot **and** raises `InvalidArgumentHint` - the arguments you meant are silently gone.
 - A **required rest** positional (`<name...>`): rejected by the parser, so the whole hint falls back.
 - Reading `disable-model-invocation` as "skill-load only": it also removes the skill from the model's available set entirely.
+- Treating `full` as "the skill is on": the body is injected, but the prompt marks it as reference material. Behaviour changes need `full-activated`.
 - A `.md`/`.mdx` file outside a `skills/` folder: nothing loads it, however correct the frontmatter is.
 
 ## Neighbours

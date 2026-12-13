@@ -47,10 +47,14 @@ namespace LLMDesktopAssistant.Prompting.Skills
 						addon.InjectionMode = SkillInjectionMode.Full;
 						break;
 
+					case "full-activated":
+						addon.InjectionMode = SkillInjectionMode.FullActivated;
+						break;
+
 					default:
 						diagnostic = diagnostic.Combine(new AddonDiagnostic
 						{
-							Messages = [$"Unknown injection mode '{injectionMode}'. Expected 'default' or 'full'."]
+							Messages = [$"Unknown injection mode '{injectionMode}'. Expected 'default', 'full', or 'full-activated'."]
 						});
 						break;
 				}
