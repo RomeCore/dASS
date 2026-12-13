@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="140"
+						 xmlns:charts="using:LLMDesktopAssistant.Controls.Charts"
+						 x:Class="LLMDesktopAssistant.Controls.Charts.PieChart"
+						 x:Name="Root">
+
+	<Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="12">
+
+		<charts:PieChartSurface x:Name="Surface"
+														Width="120" Height="120"
+														VerticalAlignment="Top"
+														Slices="{Binding Slices, ElementName=Root}"/>
+
+		<ItemsControl x:Name="Legend"
+									Grid.Column="1"
+									ItemsSource="{Binding Slices, ElementName=Root}"
+									IsVisible="{Binding ShowLegend, ElementName=Root}"
+									VerticalAlignment="Top">
+
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="charts:PieChartItem">
+
+					<StackPanel Orientation="Horizontal"
+											Spacing="6"
+											Margin="0,1"
+											ToolTip.Tip="{Binding ToolTip}">
+
+						<Border Width="10" Height="10"
+										CornerRadius="2"
+										Background="{Binding Fill}"
+										VerticalAlignment="Center"/>
+
+						<ContentControl Content="{Binding Label}"
+														VerticalAlignment="Center"
+														FontSize="12"/>
+
+						<ContentControl Content="{Binding Value}"
+														VerticalAlignment="Center"
+														FontSize="12"
+														Foreground="{DynamicResource TextSecondary}"/>
+
+					</StackPanel>
+
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+
+		</ItemsControl>
+
+	</Grid>
+
+</UserControl>
