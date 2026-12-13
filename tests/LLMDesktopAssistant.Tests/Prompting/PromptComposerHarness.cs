@@ -72,7 +72,7 @@ internal sealed class PromptComposerHarness
 		new FakeQuoteRenderer(),
 		new AgentEffectiveMessagesProvider(Chat, _chatSettings, _visibility),
 		_hooks,
-		new PromptAnchoredSectionProcessor(Chat, _chatSettings, Chat.Services),
+		new PromptAnchoredSectionProcessor(Chat, new PromptAnchorLocator(Chat, _chatSettings), Chat.Services),
 		new FakeNotificationProcessor(),
 		new FakeSupersedeProcessor(),
 		new FakePromptContextCollector(_providers),

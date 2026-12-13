@@ -1,5 +1,6 @@
 using LLMDesktopAssistant.Agents;
 using LLMDesktopAssistant.LLM.Services.Prompting;
+using LLMDesktopAssistant.Prompting.Footprints;
 
 namespace LLMDesktopAssistant.Prompting.Context
 {
@@ -7,7 +8,7 @@ namespace LLMDesktopAssistant.Prompting.Context
 	/// Base class for prompt sections: delegates all work to the four typed services:
 	/// state provider, state renderer, delta provider and delta renderer.
 	/// </summary>
-	public abstract class PromptAnchoredSectionBase<TState, TDelta> : IPromptAnchoredSectionProvider
+	public abstract class PromptAnchoredSectionBase<TState, TDelta> : IPromptAnchoredSectionProvider, IPromptSectionAccountant
 		where TState : PromptSectionStateBase
 		where TDelta : PromptSectionDeltaBase
 	{
@@ -15,6 +16,7 @@ namespace LLMDesktopAssistant.Prompting.Context
 		private readonly IPromptSectionStateRenderer<TState> _stateRenderer;
 		private readonly IPromptSectionDeltaProvider<TState, TDelta> _deltaProvider;
 		private readonly IPromptSectionDeltaRenderer<TDelta> _deltaRenderer;
+		private readonly IPromptSectionFootprintProvider<TState>? _footprintProvider;
 
 		protected PromptAnchoredSectionBase(IServiceProvider services)
 		{
@@ -22,6 +24,7 @@ namespace LLMDesktopAssistant.Prompting.Context
 			_stateRenderer = services.GetRequiredService<IPromptSectionStateRenderer<TState>>();
 			_deltaProvider = services.GetRequiredService<IPromptSectionDeltaProvider<TState, TDelta>>();
 			_deltaRenderer = services.GetRequiredService<IPromptSectionDeltaRenderer<TDelta>>();
+			_footprintProvider = services.GetService<IPromptSectionFootprintProvider<TState>>();
 		}
 
 		public abstract string Discriminator { get; }
@@ -36,6 +39,15 @@ namespace LLMDesktopAssistant.Prompting.Context
 
 		/// <inheritdoc/>
 		public string RenderDelta(PromptSectionDeltaBase delta) => _deltaRenderer.Render((TDelta)delta);
+
+		/// <inheritdoc/>
+		public PromptSectionFootprint Account(PromptSectionStateBase state)
+		{
+			if (_footprintProvider is not null)
+				return _footprintProvider.Account((TState)state);
+
+			return PromptSectionFootprint.OfText(_stateRenderer.Render((TState)state).Text);
+		}
 
 		/// <inheritdoc/>
 		public async Task<PromptSectionDeltaBase?> CalculateDeltaAsync(PromptSectionStateBase? anchorState,

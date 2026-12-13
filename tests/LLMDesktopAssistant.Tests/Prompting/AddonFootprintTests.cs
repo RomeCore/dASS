@@ -210,7 +210,7 @@ public class AddonFootprintTests
 
 		var text = renderer.Render(state).Text;
 		var items = _fragments.RenderSkills(state.Items);
-		var section = AddonFootprintSection.Compute(text, items, []);
+		var section = PromptSectionFootprint.Compute(text, items, []);
 
 		// The section owns its wrapper once, and the items arrive already rendered.
 		Assert.Equal(1, Occurrences(text, "<available_skills>"));

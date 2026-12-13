@@ -10,7 +10,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 	[ChatService(typeof(IPromptAnchoredSectionProcessor))]
 	public class PromptAnchoredSectionProcessor(
 		Chat chat,
-		IChatSettingsService chatSettings,
+		PromptAnchorLocator anchorLocator,
 		IServiceProvider services
 	) : IPromptAnchoredSectionProcessor
 	{
@@ -33,40 +33,11 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 				chat.Messages[^1].Message is not AssistantMessage { IsCompleted: false } pendingAssistantMessage)
 				throw new InvalidOperationException("Expected a pending assistant message, but none was found.");
 
-			// The boundary is the newest enabled checkpoint, located in the raw history: an anchor must survive
-			// its own message being hidden from agents, so the visibility-filtered effective set cannot be used.
-			var disabledCheckpoints = agent.Context.GetEffectiveDisabledFlags(chatSettings.Settings);
-			int boundaryIndex = -1;
-			for (int i = chat.Messages.Count - 1; i >= 0; i--)
-			{
-				if (chat.Messages[i].Message.AdditionalData.TryGet<ContextCheckpoint>(out var checkpoint)
-					&& checkpoint.IsCompletedAndEnabled
-					&& (checkpoint.Kind & ~disabledCheckpoints) != ContextCheckpointKind.None)
-				{
-					boundaryIndex = i;
-					break;
-				}
-			}
-
-			PromptStateAnchorMessageData? anchor = null;
-			int messageWithAnchor = -1;
-
-			// Live anchor: the newest anchor of this agent positioned after the boundary. Walking the raw history
-			// (not the effective set) keeps an anchor carried by a hidden message reachable.
-			// A single message may hold anchors of multiple agents - scan all of them.
-			for (int i = chat.Messages.Count - 1; i > boundaryIndex; i--)
-			{
-				var branchedMessage = chat.Messages[i];
-				foreach (var candidate in branchedMessage.Message.AdditionalData.GetAll<PromptStateAnchorMessageData>())
-				{
-					if (candidate.AgentId != agent.Id)
-						continue;
-
-					anchor = candidate;
-					messageWithAnchor = i;
-					break;
-				}
-			}
+			// The scan is a pure query shared with the surfaces that only show an anchor: it never writes, so a
+			// preview cannot pin one by accident.
+			var location = anchorLocator.Locate(agent);
+			var anchor = location.Anchor;
+			var messageWithAnchor = location.AnchorMessageIndex;
 
 			if (anchor is not null)
 			{
@@ -137,7 +108,7 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 			}
 
 			// Rebaseline: create a new anchor on the first raw message after the boundary.
-			int targetIndex = boundaryIndex + 1;
+			int targetIndex = location.RebaselineIndex;
 			if (targetIndex >= chat.Messages.Count)
 				return null;
 

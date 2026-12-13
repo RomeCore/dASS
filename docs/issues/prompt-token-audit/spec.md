@@ -2,7 +2,7 @@
 
 > Assembled from the design session on the token audit of the system prompt. Every decision below was put to the maintainer and answered; the alternatives that lost are recorded where the losing branch explains the winner.
 >
-> Status: nothing is implemented. The slices are in section 11.
+> Status: phases 1-3 implemented, 4 and 5 in progress. The slices are in section 11; the decisions of each work session are in its `plan-*.md`.
 
 ## 1. Goal
 
@@ -50,10 +50,11 @@ Out of scope, deliberately:
 
 ## 4. What counts as "the prompt"
 
-Two channels, measured separately and never summed silently:
+The system prompt is the text **plus** the tools: both are what the model reads, so both are counted, and the total of the audit is their sum. Inside that, the channels stay distinguishable:
 
-- **the header text**: what `PromptSectionExtensions.RenderHeader` produces for the anchored sections plus the summary checkpoint block the composer adds. This is the `SystemMessage`.
-- **the tool definitions**: `SystemPromptSnapshot.Tools`, serialized into the `tools` array. Tools appear in the header text only as names when they are hidden (`<hidden-tools>`), so the tool cost is not part of the text and must not be attributed to the `Tools` section's text.
+- **the header text**: what `PromptSectionExtensions.RenderHeader` produces for the anchored sections. This is the `SystemMessage`.
+- **the summary checkpoint block**: the composer sends it as a *separate* user message right after the system message, never folded into it. It is prompt state all the same, so the audit gives it a row of its own and adds it to the total.
+- **the tool definitions**: `SystemPromptSnapshot.Tools`, serialized into the `tools` array. They are not in the header text, but they are part of the system prompt all the same: the `Tools` section counts them as its items and reports them in its own total, so the table adds up and no number sits outside the whole.
 - **per-message prompt state**: anchor (once, at its message), deltas, stamps and notifications (each on the message that carries them). Measured, never added to the header.
 
 ## 5. Accuracy contract
@@ -178,22 +179,29 @@ One shared control, embedded in **both** `AgentPromptSettings` and `AgentContext
 Contents, in one place:
 
 1. the prompt text;
-2. a table with one line per section: `total`, of which `items` and `scaffolding`;
-3. the tool definitions as their own line, not folded into the `Tools` section text.
+2. a pie of the sections, with the legend repeating the names and the shares;
+3. a table with one line per section: `total`, of which `items` and `names`, the rest being `scaffolding`;
+4. a row for the summary checkpoint block, when one is in force.
+
+**The total is one number: the sum of the rows**, and the rows carry everything the request sends - the text of every section, the summary block and the tool definitions (which the tools section counts as its items). The system prompt is the text plus the tools, so nothing is reported apart from the whole.
+
+Section names come from the prompt-context addon itself (`PromptContextInfo.NameKey`), never from a table of discriminators: a scriptable section has no entry in such a table, and the addon already carries its localized key.
 
 Truth contract by mode:
 
 | Mode | Shown |
 |---|---|
 | `Dynamic` | the live render |
-| `Static` | `agent.Context.Snapshot`, with the existing refresh action next to it |
+| `Static` | `agent.Context.Snapshot`, with the existing refresh action next to it; the table has a single row, because a frozen snapshot keeps no section states. With no snapshot yet the block says it will be created on the first request |
 | `Hybrid` | the **effective anchor** - the same scan `PromptAnchoredSectionProcessor` makes: newest anchor of this agent in the raw history after the last enabled checkpoint, `MaxVisibleRounds` ignored |
 | `Hybrid`, checkpoint newer than the anchor | no effective anchor: the live render plus "the anchor will be recreated on the next message" |
+| `Hybrid` | the stored text stays the text (it is what was sent) and its estimate is the total; the table re-renders the stored section states, so it describes today's sections |
 
 Additional obligations:
 
-- The preview renders through `PromptContextBudget`, so a scriptable context that hangs or fails is a warning and an absent section, never a broken page; the render must not block the UI thread.
-- The header render the preview performs is the same path the composer uses, so the preview cannot show a prompt the composer would not build.
+- **The scan is read-only.** The preview locates the anchor through a pure query, never by calling the processor: a settings page must not create deltas on a pending message or pin a new anchor.
+- **The render stays sync; the capture is guarded.** `RenderState` is a pure function of the stored state - that is what makes an anchor reproducible. The timeout wraps `CaptureStateAsync` (per section, with the same ceiling as a scriptable context), and a section that does not answer becomes a warning row, never a broken page. The work runs off the UI thread and a newer request cancels the older one.
+- The header the preview builds is merged by the same rule the composer uses (`PromptSectionExtensions.MergeHeader`), so the preview cannot show a prompt the composer would not build.
 
 ### 9.3 Message extensions
 
@@ -209,9 +217,10 @@ Five `MessageExtension` classes (`UIExtensions/MessageExtensions/`), which is th
 
 Dialogs:
 
-- **Anchor** - the exact figure. The total comes from the stored `anchor.Snapshot`; the per-section breakdown re-renders the stored `anchor.Sections` with the sections of `anchor.AgentId`. When the re-rendered sum disagrees with the stored snapshot, the dialog says so ("the templates changed after this anchor was created") - that is the only case where the numbers are allowed to diverge, and it is caused by the renderer being current while the text is historical.
-- **Deltas, stamps, notifications** - the stored `Snapshot` text plus its estimate. No breakdown: they are per-turn text, and there is nothing to break down.
-- **Debug** - a stub **dialog with honest text**, not a disabled button: a grey button with no explanation reads as a defect in a running application.
+- **Anchor** - the exact figure. The total comes from the stored `anchor.Snapshot`; the per-section breakdown re-renders the stored `anchor.Sections` with the sections of `anchor.AgentId`. The two are never compared: an anchor is historical by definition, so after any edit of an addon or a template the re-render differs from the frozen text as the normal state, and a warning about it would fire on every anchor older than the last edit. The status line says which is which and nothing is announced.
+- **Deltas and notifications** - the stored `Snapshot` text plus its estimate. No breakdown: they are per-turn text, and there is nothing to break down.
+- **Stamps** - the message carries no shared snapshot: each `PromptSupersedeStampBase` has its own `Snapshot`, so the dialog lists the stamps with one text and one estimate each.
+- **Debug** - a stub **dialog with honest content**, not a disabled button: a grey button with no explanation reads as a defect in a running application. It lists the additional-data types the message carries and says the full viewer is not written yet.
 
 Delta cost is deliberately absent from the preview: it is a per-turn quantity that depends on what changed since the last turn, so it cannot be honestly previewed. The preview says one line about it and points at the messages.
 
@@ -220,22 +229,26 @@ Delta cost is deliberately absent from the preview: it is a per-turn quantity th
 | Need | Seam |
 |---|---|
 | section total | `IPromptSectionStateRenderer<TState>.Render(state)` on the real state |
-| item total | the same renderer on a one-item state; a small per-kind builder |
-| tool total | `SerializableToolDefinition.ToFunctionTool()` plus serialization |
+| section name | `PromptContextInfo.NameKey` - the addon names itself |
+| item and name totals | the section's own fragments: `AddonFragments` renders each item and each name line, and the renderer hands the section the same strings (§6) |
+| section accounting | `IPromptSectionAccountant.Account(state)`; a section without a footprint provider reports its total only |
+| effective anchor, read-only | `PromptAnchorLocator.Locate(agent)` - a pure query, shared with the processor that writes |
+| header merge | `PromptSectionExtensions.MergeHeader` - the same rule the composer runs |
+| per-mode report | `PromptAuditService`, chat-scoped: live, static snapshot or stored anchor |
 | effective visibility in a card | the chain of `AddonCardEnabledHiddenChange`, plus the category flag |
 | preview host | a shared view model used by both settings pages |
 | per-message inspection | `MessageExtension` |
 | dialog | `DialogManager.ShowDialogAsync` with a view model |
 
-No new service is required for the numbers: they are pure functions of objects the caller already holds. A chat-scoped service may appear later for the anchor breakdown (it needs the section providers), and only if the dialog cannot resolve them from `chat.Services` directly.
+The audit service exists because two surfaces ask the same question (the preview and the anchor dialog) and the answer depends on the prompt mode, the effective messages and the anchor scan - none of which a view model should own.
 
 ## 11. Plan
 
 1. **Visibility enum** - done: `AddonVisibility`, resolution in `AddonSetCollectorBase`, frontmatter `visibility`, `VisibilityByDefault`, per-mode announcement in the three state providers, the card and group selectors, and the set-default selector on the skill, sub-agent and tool pages.
-2. **Footprint core** - `*_definition` and `addon_by_name_line` templates, the sections taking finished strings, per-kind item factories, `AddonPromptVisibility`, the rung computation, `AddonFootprintSection`, and the tests of §12.
+2. **Footprint core** - `*_definition` and `addon_by_name_line` templates, the sections taking finished strings, per-kind item factories, `AddonPromptVisibility`, the rung computation, `PromptSectionFootprint`, and the tests of §12.
 3. **Cards** - the strip of rung columns, colours and icons, recompute triggers, the current rung on agent pages and none in a catalogue, the group sum.
-4. **Preview** - the shared control in both pages, per-mode truth, the section table.
-5. **Message extensions** - five classes, the anchor dialog, the three simple dialogs, the stub.
+4. **Preview** - the read-only anchor locator, the async capture guard, `PromptSectionExtensions.MergeHeader`, `IPromptSectionAccountant` per addon section, `PromptAuditService`, and the shared control in both pages with per-mode truth and the section table.
+5. **Message extensions** - five classes, the anchor dialog reusing `PromptAuditService`, the three simple dialogs, the stub.
 6. **Verification** - identity per section, frontmatter mapping, both theme variants, narrow window, a Hybrid chat with a stale anchor.
 
 ## 12. Verification
@@ -244,12 +257,19 @@ No new service is required for the numbers: they are pure functions of objects t
 - A card's `current` equals the item's rendered contribution for the same agent, by test.
 - `hidden: true` resolves to `Adaptive` and behaves as `Hidden = true` does today in both modes.
 - A disabled addon highlights the `EyeOff` cell and contributes 0 to a group sum.
+- The locator returns the anchor the processor would reuse and writes nothing - asserted on the additional data of every message before and after.
+- A section's `Account` total equals the estimate of its own render, and the tools section counts its definitions as items, so the row still reconciles.
+- The report's total equals the sum of its rows, and the pie has one slice per non-empty row.
+- The preview's text equals the header the composer would send in `Dynamic`, and the stored `anchor.Snapshot.Text` in `Hybrid`. The anchor's rows come from re-rendering the stored states, and its total is the sum of those rows.
+- The summary row exists exactly when the effective context carries an enabled summary checkpoint.
 - Manual: both theme variants for the inactive/active colour roles; the narrow side panel; `EyePlus` availability in the referenced `Material.Icons` version (fallback `EyePlusOutline`).
 
 ## 13. Open risks
 
-- **Renderer drift in the anchor dialog.** The stored sections are rendered by current code. The mismatch warning is the mitigation; it must not be silent.
-- **Scriptable contexts in the preview.** A live render executes Lua and out-of-process contexts. The budget guard covers hangs, but the preview is a settings page and must stay responsive.
+- **The anchor's rows are a re-render.** They describe today's sections, not the frozen bytes. That is accepted and announced in the status line rather than flagged: comparing the two arithmetically cannot work (per-fragment estimates never add up to the whole) and comparing bytes would fire on every anchor older than the last addon edit.
+- **A scriptable anchored section is coming.** Nothing executes a script in the header today (scriptable contexts are live-tail and supersede, and both land on messages), so the preview needs no script sandbox. The seam that keeps it that way is the invariant "`RenderState` is a pure function of the stored state": a script, once sections become scriptable, must run at capture and leave its text in the state, or the anchor stops being reproducible.
+- **`Static` has no per-section breakdown.** The frozen snapshot is `SystemPromptSnapshot` (text and tools) and keeps no section states, so its table is a single row. Giving it a breakdown means persisting polymorphic section states in agent settings - the same shape the anchor already persists in message additional data - and is deliberately deferred.
+- **A long capture leaves the preview behind the composer.** The composer does not guard `CaptureStateAsync` today; adding the guard there changes what a hanging section does to a prompt (it would vanish silently), so it arrives together with scriptable anchored sections and their notification.
 - **Template linearity.** The identity depends on the section templates staying concatenative.
 - **`EyePlus` availability** in the pinned `Material.Icons` version.
 - **`NameAnnounced` in every mode** adds tokens to the prompts of existing setups the moment an addon declares it; this is intended, and the audit is what makes it visible before the fact.

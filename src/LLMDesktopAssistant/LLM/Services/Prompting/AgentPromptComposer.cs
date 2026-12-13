@@ -28,7 +28,6 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 		IServiceProvider services
 		) : IAgentPromptComposer
 	{
-		private const string summaryTag = "summary";
 		private const string notificationTag = "notification";
 		private const string systemReminderTag = "system-reminder";
 
@@ -85,11 +84,8 @@ namespace LLMDesktopAssistant.LLM.Services.Prompting
 
 			result.Add(new SystemMessage(header.Text));
 			if (summaryCheckpoint != null)
-				result.Add(new RCLargeLanguageModels.Messages.UserMessage(Senders.User, $"""
-					<{summaryTag}>
-					{summaryCheckpoint.Checkpoint.Context}
-					</{summaryTag}>
-					"""));
+				result.Add(new RCLargeLanguageModels.Messages.UserMessage(Senders.User,
+					PromptSummaryBlock.Format(summaryCheckpoint.Checkpoint.Context ?? string.Empty)));
 
 			// SCM stamps: walk up beyond effective message history (but including one effective message)
 			// to find the most recent stamp of each type.

@@ -52,14 +52,12 @@ namespace LLMDesktopAssistant.Prompting.Context
 		}
 
 		/// <summary>
-		/// Renders the merged system prompt header from the captured states:
-		/// non-empty text fragments are joined with a single newline, tools are concatenated and sorted by name.
+		/// Renders the merged system prompt header from the captured states.
 		/// </summary>
 		public static SystemPromptSnapshot RenderHeader(this IEnumerable<IPromptAnchoredSectionProvider> sections,
 			IReadOnlyList<PromptSectionStateBase> states)
 		{
-			var sb = new StringBuilder();
-			var tools = new List<SerializableToolDefinition>();
+			List<SystemPromptSnapshot> fragments = [];
 
 			foreach (var section in sections)
 			{
@@ -71,7 +69,29 @@ namespace LLMDesktopAssistant.Prompting.Context
 					continue;
 				}
 
-				var snapshot = section.RenderState(state);
+				fragments.Add(section.RenderState(state));
+			}
+
+			return MergeHeader(fragments);
+		}
+
+		/// <summary>
+		/// Merges the rendered sections into the header the model receives: non-empty text fragments are joined with a
+		/// single newline, tools are concatenated and sorted by name.
+		/// </summary>
+		/// <param name="fragments">The renders of the sections, in the order they appear in the prompt.</param>
+		/// <returns>The merged header.</returns>
+		/// <remarks>
+		/// This is the only owner of the merge rule: the composer and the token audit both go through it, so a preview
+		/// cannot show a prompt the composer would build differently.
+		/// </remarks>
+		public static SystemPromptSnapshot MergeHeader(IEnumerable<SystemPromptSnapshot> fragments)
+		{
+			var sb = new StringBuilder();
+			var tools = new List<SerializableToolDefinition>();
+
+			foreach (var snapshot in fragments)
+			{
 				if (!string.IsNullOrWhiteSpace(snapshot.Text))
 					sb.Append(snapshot.Text).Append('\n');
 				if (snapshot.Tools.Count > 0)
