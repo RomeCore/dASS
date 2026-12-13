@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Windows.Input;
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents.Tasks.MVVM;
+using LLMDesktopAssistant.Help;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.MVVM.Messages;
 using Material.Icons;
@@ -44,6 +46,31 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// Gets the tab strip of the header and the payload of the open tab.
 		/// </summary>
 		public ChatTabHostViewModel ChatTabs { get; }
+
+		/// <summary>
+		/// Gets the help viewer of this chat: the built-in pages plus, in time, the pages of the chat's own packs.
+		/// </summary>
+		public HelpViewModel Help { get; }
+
+		/// <summary>
+		/// Gets or sets a value indicating whether the help pages cover the conversation.
+		/// </summary>
+		/// <remarks>
+		/// The help pages are a page of the chat of their own, so an open tab and the help surface never share the
+		/// conversation: opening one closes the other.
+		/// </remarks>
+		public bool IsHelpShown
+		{
+			get;
+			set
+			{
+				if (!SetProperty(ref field, value) || !value)
+					return;
+
+				if (ChatTabs.SelectedTab is { } tab)
+					tab.IsSelected = false;
+			}
+		}
 
 		/// <summary>
 		/// Gets or sets the command that shows or hides the chat list this chat belongs to.
@@ -133,6 +160,13 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			ChatSidePanel = new ChatSidePanelViewModel(chat.AdditionalData);
 			ChatOverlay = new ChatOverlayHostViewModel(chat, chat.AdditionalData);
 			ChatTabs = new ChatTabHostViewModel(chat, chat.AdditionalData);
+			ChatTabs.PropertyChanged += OnChatTabsPropertyChanged;
+
+			Help = new HelpViewModel(chat.Services
+				.GetRequiredService<IAddonSetCollector<HelpPageInfo>>()
+				.GetAddonsForChat()
+				.Addons);
+
 			chat.PropertyChanged += OnChatPropertyChanged;
 			ChatBottomPanel = new ChatBottomPanelViewModel(this);
 			ChatStatus = new ChatStatusViewModel(chat);
@@ -144,6 +178,18 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			};
 			AgentTaskList.PropertyChanged += OnAgentTaskListPropertyChanged;
 			AgentTaskList.BindToSource(chat.AgentTasks);
+		}
+
+		/// <summary>
+		/// A tab the user opened takes the conversation back from the help surface.
+		/// </summary>
+		private void OnChatTabsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is not (null or nameof(ChatTabHostViewModel.SelectedContent)))
+				return;
+
+			if (ChatTabs.SelectedContent is not null)
+				IsHelpShown = false;
 		}
 
 		private void OnAgentTaskListPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -194,6 +240,8 @@ namespace LLMDesktopAssistant.LLM.MVVM
 					AgentTaskList.PropertyChanged -= OnAgentTaskListPropertyChanged;
 
 				Chat.PropertyChanged -= OnChatPropertyChanged;
+				ChatTabs.PropertyChanged -= OnChatTabsPropertyChanged;
+				Help.Dispose();
 				MessageSequence.Dispose();
 				ChatSidePanel.Dispose();
 				ChatOverlay.Dispose();

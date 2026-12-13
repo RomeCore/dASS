@@ -9,6 +9,7 @@
 						 xmlns:loc="clr-namespace:LLMDesktopAssistant.Localization"
 						 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:help="using:LLMDesktopAssistant.Help"
 						 x:Class="LLMDesktopAssistant.LLM.MVVM.ChatView"
 						 x:DataType="local:ChatViewModel">
 
@@ -214,6 +215,13 @@
 
 					</Panel>
 
+					<!-- Help pages: a page of the chat, toggled from the header next to the indicators. -->
+					<ToggleButton Classes="icon"
+											IsChecked="{Binding IsHelpShown, Mode=TwoWay}"
+											ToolTip.Tip="{loc:Loc tab.title.help}">
+						<ico:VisualIcon Kind="Help"/>
+					</ToggleButton>
+
 				</StackPanel>
 
 			</Grid>
@@ -408,6 +416,20 @@
 																 Step="65">
 				<ContentControl Content="{Binding ChatTabs.SelectedContent}"/>
 			</scroll:SmoothScrollViewer>
+
+		</Border>
+
+		<!--
+			The help pages: a page of the chat, drawn over the conversation like a tab payload, so reading the docs
+			does not cost the composer its place.
+		-->
+		<Border Grid.Row="2"
+						ZIndex="11"
+						Background="{DynamicResource WindowBackground}"
+						IsVisible="{Binding IsHelpShown}">
+
+			<help:HelpView DataContext="{Binding Help}"
+							 Margin="16"/>
 
 		</Border>
 
