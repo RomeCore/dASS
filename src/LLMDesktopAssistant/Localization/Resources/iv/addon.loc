@@ -101,6 +101,8 @@ diagnostic.generalparsingerror: Parse Error
 diagnostic.generalparsingerror.hint: An unexpected error occurred while parsing the addon file.
 diagnostic.invalidargumenthint: Invalid Argument Hint
 diagnostic.invalidargumenthint.hint: The 'argument-hint' starts with an argument that could not be parsed.
+diagnostic.invalidiconformat: Invalid Icon Format
+diagnostic.invalidiconformat.hint: The 'icon' field is not a known icon name.
 diagnostic.invalidkind: Invalid Kind
 diagnostic.invalidkind.hint: The 'kind' field has an unsupported value.
 diagnostic.invalidparameterschema: Invalid Parameter Schema

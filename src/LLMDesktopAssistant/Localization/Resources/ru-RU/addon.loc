@@ -101,6 +101,8 @@ diagnostic.generalparsingerror: Ошибка парсинга
 diagnostic.generalparsingerror.hint: Произошла непредвиденная ошибка при разборе файла аддона.
 diagnostic.invalidargumenthint: Неверная подсказка аргументов
 diagnostic.invalidargumenthint.hint: Поле 'argument-hint' начинается с аргумента, который не удалось разобрать.
+diagnostic.invalidiconformat: Неверный формат иконки
+diagnostic.invalidiconformat.hint: Поле 'icon' не является известным именем иконки.
 diagnostic.invalidkind: Неверный вид аддона
 diagnostic.invalidkind.hint: Поле 'kind' имеет неподдерживаемое значение.
 diagnostic.invalidparameterschema: Неверная схема параметров
