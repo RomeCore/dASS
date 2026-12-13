@@ -8,6 +8,9 @@ namespace LLMDesktopAssistant.Data
 	/// </summary>
 	public class ChatDatabase : IDisposable
 	{
+		// The memory database is owned by this instance, so two scratch databases are never the same database.
+		private readonly MemoryStream? _memory;
+
 		public ILiteDatabase Database { get; }
 		public ILiteCollection<ChatModel> Chats { get; }
 		public ILiteCollection<MessageNodeModel> MessageNodes { get; }
@@ -18,12 +21,25 @@ namespace LLMDesktopAssistant.Data
 		/// <summary>
 		/// Initializes a new instance of the <see cref="ChatDatabase"/> class.
 		/// </summary>
-		/// <param name="path">The path to the database file. Or the "Memory=true;" if you want to use in-memory database.</param>
+		/// <param name="path">The path to the database file, or <see langword="null"/> for a private in-memory database.</param>
+		/// <remarks>
+		/// A memory database is opened over its own stream, not over <c>Filename=:memory:</c>: LiteDB caches memory
+		/// databases by connection string for the whole process, so two scratch databases under that name would be one
+		/// database - two scratch chats would write into each other.
+		/// </remarks>
 		public ChatDatabase(string? path)
 		{
-			if (path is not null && Path.GetDirectoryName(path) is string dir)
-				Directory.CreateDirectory(dir);
-			Database = new LiteDatabase(path ?? "Filename=:memory:");
+			if (path is null)
+			{
+				_memory = new MemoryStream();
+				Database = new LiteDatabase(_memory);
+			}
+			else
+			{
+				if (Path.GetDirectoryName(path) is string dir)
+					Directory.CreateDirectory(dir);
+				Database = new LiteDatabase(path);
+			}
 
 			Chats = Database.GetCollection<ChatModel>();
 			MessageNodes = Database.GetCollection<MessageNodeModel>();
@@ -47,6 +63,7 @@ namespace LLMDesktopAssistant.Data
 		public void Dispose()
 		{
 			Database?.Dispose();
+			_memory?.Dispose();
 		}
 	}
 }
