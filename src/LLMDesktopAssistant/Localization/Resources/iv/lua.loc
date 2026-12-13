@@ -104,3 +104,5 @@ api.process: Processes
 api.process.description: Starts processes and interactive terminals, reads their output, writes their input and kills them.
 api.script: Script languages
 api.script.description: Runs code in out-of-process script languages such as Python, PowerShell, bash and batch, returning the JSON they print.
+api.tokenizer: Token counting
+api.tokenizer.description: Estimates how many tokens a model spends on a text, from its character classes alone, without a vocabulary, a network call or model weights.
