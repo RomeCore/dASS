@@ -33,6 +33,8 @@ namespace LLMDesktopAssistant.Addons
 
 		FileAccessError = 1UL << 11,
 
+		InvalidIconFormat = 1UL << 12,
+
 		// ==============================
 		// === Addon-specific errors  ===
 		// ==============================
@@ -40,16 +42,16 @@ namespace LLMDesktopAssistant.Addons
 		/// <summary>
 		/// The addon's <c>argument-hint</c> starts with an argument but could not be parsed.
 		/// </summary>
-		InvalidArgumentHint = 1UL << 12,
+		InvalidArgumentHint = 1UL << 32,
 
 		/// <summary>
 		/// The addon's <c>kind</c> has invalid value.
 		/// </summary>
-		InvalidKind = 1UL << 13,
+		InvalidKind = 1UL << 33,
 
 		/// <summary>
 		/// The addon's <c>params-schema</c> could not be parsed.
 		/// </summary>
-		InvalidParameterSchema = 1UL << 14,
+		InvalidParameterSchema = 1UL << 34,
 	}
 }

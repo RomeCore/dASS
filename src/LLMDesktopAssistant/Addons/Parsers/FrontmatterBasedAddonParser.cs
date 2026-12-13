@@ -308,6 +308,17 @@ namespace LLMDesktopAssistant.Addons.Parsers
 				if (frontmatterDocument.TryRequest("aliases", ref diagnostic, out ImmutableList<string> aliases))
 					result.Aliases = aliases;
 
+				if (frontmatterDocument.TryRequest("icon", ref diagnostic, out string iconStr))
+				{
+					if (VisualIconKind.TryParse(iconStr, out var icon))
+						result.Icon = icon;
+					else
+						diagnostic = diagnostic.Combine(new AddonDiagnostic
+						{
+							Codes = AddonDiagnosticCode.InvalidIconFormat
+						});
+				}
+
 				var fmDescription = frontmatterDocument.Get<string>("description");
 				if (!string.IsNullOrWhiteSpace(fmDescription))
 				{
