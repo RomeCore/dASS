@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			 mc:Ignorable="d" d:DesignWidth="680" d:DesignHeight="560"
+			 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.PromptAudit"
+			 xmlns:loc="using:LLMDesktopAssistant.Localization"
+			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+			 xmlns:beh="using:LLMDesktopAssistant.Controls.Behaviours"
+			 x:Class="LLMDesktopAssistant.LLM.MVVM.PromptAudit.PromptTextBlocksDialogView"
+			 x:DataType="local:PromptTextBlocksDialogViewModel"
+			 beh:DialogLayoutBehaviour.DialogMargin="80">
+
+	<UserControl.Styles>
+
+		<Style Selector="TextBlock.blockName">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+
+		<Style Selector="TextBlock.blockTokens">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+		</Style>
+
+	</UserControl.Styles>
+
+	<DockPanel>
+
+		<Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="10,8,10,8">
+
+			<TextBlock Text="{loc:Loc {Binding Title}}"
+					   FontSize="{DynamicResource FontSizeL}"
+					   FontWeight="Bold"
+					   VerticalAlignment="Center"/>
+
+			<Button Grid.Column="1"
+					Command="{Binding CloseCommand}"
+					Classes="icon"
+					ToolTip.Tip="{loc:Loc common.close}">
+				<ico:VisualIcon Kind="Close"/>
+			</Button>
+
+		</Grid>
+
+		<Button DockPanel.Dock="Bottom"
+				Command="{Binding CloseCommand}"
+				HorizontalAlignment="Right"
+				Margin="0,12,0,0"
+				Padding="20,8">
+			<TextBlock Text="{loc:Loc common.close}"/>
+		</Button>
+
+		<ScrollViewer VerticalScrollBarVisibility="Auto">
+			<ItemsControl ItemsSource="{Binding Blocks}" Margin="10,0,10,0">
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="local:PromptTextBlockViewModel">
+
+						<StackPanel Spacing="4" Margin="0,0,0,12">
+
+							<Grid ColumnDefinitions="*,Auto">
+
+								<TextBlock Grid.Column="0" Text="{Binding Name}" Classes="blockName"/>
+								<TextBlock Grid.Column="1" Text="{Binding TokensText}" Classes="blockTokens"/>
+
+							</Grid>
+
+							<TextBox Text="{Binding Text}"
+									 IsReadOnly="True"
+									 AcceptsReturn="True"
+									 TextWrapping="Wrap"
+									 FontFamily="Cascadia Code,Consolas,monospace"
+									 FontSize="12"
+									 MinHeight="60"
+									 MaxHeight="240"
+									 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+
+						</StackPanel>
+
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+		</ScrollViewer>
+
+	</DockPanel>
+
+</UserControl>
