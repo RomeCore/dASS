@@ -196,6 +196,7 @@ namespace LLMDesktopAssistant.Utils.Files
 			public GrepResult ToResult() => new()
 			{
 				Files = _files,
+				ScannedFiles = _scanned,
 				MatchCount = _matches,
 				ContextLineCount = _contextLines,
 				SkippedBinaryFiles = _skippedBinary,

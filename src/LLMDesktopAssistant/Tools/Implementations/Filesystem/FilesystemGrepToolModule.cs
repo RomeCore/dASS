@@ -117,7 +117,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			[MainArgument] [PathArgument(File = true, Directory = true)] string path,
 			[Description("The .NET regex pattern to search for, or a literal string when 'fixedStrings' is true.")]
 			string pattern,
-			[Description("A glob selecting the files inside 'path', relative to it. Default '**/*' searches every file recursively; '*.cs' stays in one directory; '**/*.cs' searches every .cs file recursively.")]
+			[Description("A GLOB selecting the files inside 'path', relative to it. Use pattern like '**/*.{ext}' for RECURSIVE search and '*.{ext}' for NON-recursive.")]
 			string include = defaultInclude,
 			[Description("Path globs, relative to 'path', whose files are skipped, e.g. '**/Generated/**'.")]
 			string[]? exclude = null,
@@ -199,9 +199,22 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				}
 
 				if (result.Files.Count == 0)
-					ctx.Call.SetResult("No matches found.");
+				{
+					ctx.Call.SetResult(result.ScannedFiles == 1
+						? "No matches found in 1 file."
+						: $"No matches found across {result.ScannedFiles} files.");
+				}
 
 				AppendLimits(ctx, result);
+
+				if (result.Files.Count > 0)
+					ctx.Call.AppendResultLine(
+						$"(scanned {result.ScannedFiles} files, {result.Files.Count} matching files, {result.MatchCount} matches)");
+
+				if (!string.IsNullOrEmpty(include) && include != defaultInclude && !include.Contains("**"))
+					ctx.Call.AppendResultLine(
+						$"Note: include '{include}' has no '**', so it only matches the top directory. Use '**/{include}' to search recursively.");
+
 				ctx.Call.SetStructuredResult(BuildStructuredResult(result));
 
 				var found = result.MatchCount > 0;
@@ -389,6 +402,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			return new JsonObject
 			{
 				["files"] = files,
+				["scannedFiles"] = result.ScannedFiles,
 				["matches"] = result.MatchCount,
 				["contextLines"] = result.ContextLineCount,
 				["truncated"] = result.Truncated,

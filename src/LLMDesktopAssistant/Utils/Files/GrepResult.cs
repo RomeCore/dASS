@@ -11,6 +11,11 @@ namespace LLMDesktopAssistant.Utils.Files
 		public IReadOnlyList<GrepFileMatch> Files { get; init; } = [];
 
 		/// <summary>
+		/// The number of files opened by the search, including the skipped ones.
+		/// </summary>
+		public int ScannedFiles { get; init; }
+
+		/// <summary>
 		/// The number of regex matches over every reported file.
 		/// </summary>
 		public int MatchCount { get; init; }

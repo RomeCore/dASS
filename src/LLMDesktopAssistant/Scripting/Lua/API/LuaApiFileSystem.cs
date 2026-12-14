@@ -308,6 +308,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			            match: string - the matched text (matches only)
 			    2. stats: table - counters over the whole search:
 			        files: number - files in the result
+			        scanned_files: number - files opened, including the skipped ones
 			        matches: number - regex matches over every reported file
 			        context_lines: number - context lines in the result
 			        truncated: boolean - a limit cut the result
@@ -984,6 +985,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var stats = new LuaTable();
 			stats["files"] = new LuaNumber(result.Files.Count);
+			stats["scanned_files"] = new LuaNumber(result.ScannedFiles);
 			stats["matches"] = new LuaNumber(result.MatchCount);
 			stats["context_lines"] = new LuaNumber(result.ContextLineCount);
 			stats["truncated"] = LuaBoolean.FromBoolean(result.Truncated);
