@@ -40,6 +40,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			FUNCTIONS:
 
+			--- fs.workdir()
+			  Returns the current working directory as a string.
+
 			--- fs.read(path)
 			  Reads a text file and returns its full content as a string.
 			  Parameters:
@@ -361,6 +364,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
+			ns["workdir"] = new LuaCallbackFunction(Workdir);
 			ns["read"] = new LuaCallbackFunction(Read);
 			ns["read_lines"] = new LuaCallbackFunction(ReadLines);
 			ns["read_binary"] = new LuaCallbackFunction(ReadBinary);
@@ -390,6 +394,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["glob"] = new LuaCallbackFunction(Glob);
 			ns["grep"] = new LuaCallbackFunction(Grep);
 			return null;
+		}
+
+		private LuaTuple Workdir(LuaCallingContext ctx, LuaValue[] args)
+		{
+			return new LuaTuple(new LuaString(_fileAccess.GetWorkingDirectory()));
 		}
 
 		private LuaTuple Read(LuaCallingContext ctx, LuaValue[] args)
