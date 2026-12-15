@@ -30,7 +30,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryFactResult> StoreAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string fact,
 			int sourceChatId = 0,
 			int sourceMessageId = 0,
@@ -44,7 +44,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryFactResult> SupersedeAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			int factId,
 			string replacementText,
 			int sourceChatId = 0,
@@ -77,7 +77,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		}
 
 		/// <inheritdoc/>
-		public async Task SoftDeleteAsync(MemoryBlock block, int factId, CancellationToken cancellationToken = default)
+		public async Task SoftDeleteAsync(MemoryBlockInfo block, int factId, CancellationToken cancellationToken = default)
 		{
 			await _provider.ExecuteAsync(block, (db, _) =>
 			{
@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		}
 
 		/// <inheritdoc/>
-		public async Task HardDeleteAsync(MemoryBlock block, int factId, CancellationToken cancellationToken = default)
+		public async Task HardDeleteAsync(MemoryBlockInfo block, int factId, CancellationToken cancellationToken = default)
 		{
 			await _provider.ExecuteAsync(block, (db, _) =>
 			{
@@ -114,14 +114,14 @@ namespace LLMDesktopAssistant.Agents.Memory
 		}
 
 		/// <inheritdoc/>
-		public async Task<int> ClearAsync(MemoryBlock block, CancellationToken cancellationToken = default)
+		public async Task<int> ClearAsync(MemoryBlockInfo block, CancellationToken cancellationToken = default)
 		{
 			var (facts, _) = await _provider.ClearAsync(block, clearFacts: true, clearLogs: false, cancellationToken);
 			return facts;
 		}
 
 		/// <inheritdoc/>
-		public async Task RestoreAsync(MemoryBlock block, int factId, CancellationToken cancellationToken = default)
+		public async Task RestoreAsync(MemoryBlockInfo block, int factId, CancellationToken cancellationToken = default)
 		{
 			await _provider.ExecuteAsync(block, async (db, ct) =>
 			{
@@ -228,7 +228,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryFactResult[]> SearchAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string query,
 			double minImportance = 0.0,
 			int maxCount = 5,

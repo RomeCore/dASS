@@ -1,7 +1,7 @@
 ---
 order: 30
 description: "Skills are SKILL.md addons: reusable procedures the assistant sees by name and description and loads when needed, and that the user can invoke with /skill:<name>."
-tags: [skill, skills, SKILL.md, procedure, instructions, skill-load, addon]
+tags: [skill, skills, SKILL.md, procedure, instructions, addon-use, skill-load, addon]
 ---
 # Skills
 
@@ -40,8 +40,8 @@ To find out where packs and their `skills/` folders are located, see [Addon pack
 
 There are three ways a skill can be used:
 
-1. **The assistant sees it in its instructions.** A visible skill is listed in the skills section of the agent's instructions by its name and description. When a task matches the description, the assistant calls the `skill-load` tool and receives the full instructions.
-2. **The assistant finds it through addon search.** The assistant can call `addon-search` to find a skill by name, description or tags, read more with `addon-info`, and then load it with `skill-load`.
+1. **The assistant sees it in its instructions.** A visible skill is listed in the skills section of the agent's instructions by its name and description. When a task matches the description, the assistant calls the `addon-use` tool and receives the full instructions.
+2. **The assistant finds it through addon search.** The assistant can call `addon-search` to find a skill by name, description or tags, read more with `addon-info`, and then load it with `addon-use`.
 3. **You invoke it with a command.** Type `/skill:<name> [arguments]` at the start of a message. dASS inserts the skill body into that message, so the assistant gets the full procedure immediately. A small label on the message shows that the skill was used. Arguments you type after the command become available to the skill as variables (for example `$ARGUMENTS`); the complete list is on the [Authoring skills](../authoring/skills.md) page.
 
 ### Visibility and enabling
@@ -88,7 +88,7 @@ The most common messages are:
 | Invalid Name Format | The skill name contains characters that are not allowed. Use lowercase Latin letters, digits and single hyphens; remove leading, trailing and doubled hyphens. |
 | Invalid Argument Hint | The argument hint is written incorrectly. Fix the brackets and escaping, or write plain text instead. |
 
-If the skill card has no problem, but `skill-load` says the skill was not found, check that the skill is turned on for the current agent and that the model is not forbidden from invoking it in the skill's settings.
+If the skill card has no problem, but `addon-use` says the skill was not found, check that the skill is turned on for the current agent and that the model is not forbidden from invoking it in the skill's settings.
 
 ## If you are an agent
 

@@ -9,3 +9,7 @@ attachment_mode.writeonly: Write only
 recording.task: Memory recording
 retrieval.task: Memory retrieval
 status.retrieval: Retrieving memory
+settings.enabled_by_default: Enabled by default
+settings.enabled_by_default.hint: When checked, memory blocks without an explicit per-agent override are enabled by default. Uncheck to disable all unchanged memory blocks.
+settings.default_visibility: Default visibility
+settings.default_visibility.hint: Memory blocks without overridden visibility will use this setting value.

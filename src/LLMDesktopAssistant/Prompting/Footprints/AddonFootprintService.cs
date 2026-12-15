@@ -1,4 +1,6 @@
 using LLMDesktopAssistant.Addons;
+using LLMDesktopAssistant.Agents.Memory;
+using LLMDesktopAssistant.Agents.Settings;
 using LLMDesktopAssistant.Agents.SubAgents;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.Prompting.Context.AddonItems;
@@ -67,6 +69,24 @@ namespace LLMDesktopAssistant.Prompting.Footprints
 					HeuristicTokenizer.Estimate(fragments.RenderNameLine(addon.Name))),
 				new AddonFootprintEntry(AddonPromptRung.Description,
 					HeuristicTokenizer.Estimate(fragments.RenderSubAgent(itemFactory.CreateSubAgent(addon))))
+			];
+		}
+
+		/// <summary>
+		/// Estimates the ladder of one memory block.
+		/// </summary>
+		/// <param name="addon">The memory block.</param>
+		/// <param name="mode">The access mode the prompt applies to the block.</param>
+		/// <returns>Three rungs: a memory block is announced with its definition, and its usage contract is loaded when it runs.</returns>
+		public ImmutableList<AddonFootprintEntry> ForMemoryBlock(MemoryBlockInfo addon, MemoryBlockAttachmentMode mode)
+		{
+			return
+			[
+				new AddonFootprintEntry(AddonPromptRung.Hidden, 0),
+				new AddonFootprintEntry(AddonPromptRung.Name,
+					HeuristicTokenizer.Estimate(fragments.RenderNameLine(addon.Name))),
+				new AddonFootprintEntry(AddonPromptRung.Description,
+					HeuristicTokenizer.Estimate(fragments.RenderMemoryBlock(itemFactory.CreateMemoryBlock(addon, mode))))
 			];
 		}
 

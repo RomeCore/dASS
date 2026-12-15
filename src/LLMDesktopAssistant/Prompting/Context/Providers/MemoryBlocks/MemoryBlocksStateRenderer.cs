@@ -1,4 +1,5 @@
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Prompting.Context.AddonItems;
 
 namespace LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks
 {
@@ -7,7 +8,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks
 	/// </summary>
 	[ChatService(typeof(IPromptSectionStateRenderer<MemoryBlocksSectionState>))]
 	public class MemoryBlocksStateRenderer(
-		ITemplateLibraryAccessor templates
+		ITemplateLibraryAccessor templates,
+		AddonFragments fragments
 	) : IPromptSectionStateRenderer<MemoryBlocksSectionState>
 	{
 		/// <inheritdoc/>
@@ -16,17 +18,11 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks
 			return templates.GetTextTemplate("memory_blocks_system_section").Render(new
 			{
 				memory_blocks = state.Items.Count > 0
-					? state.Items.Select(b => new
-					{
-						name = b.Name,
-						description = b.Description,
-						can_read = b.CanRead,
-						can_write = b.CanWrite,
-						facts_enabled = b.FactsEnabled,
-						logs_enabled = b.LogsEnabled
-					}).ToArray()
+					? fragments.RenderMemoryBlocks(state.Items)
 					: null,
-				hidden_memory_blocks = state.HiddenNames.Count > 0 ? state.HiddenNames.ToArray() : null
+				hidden_memory_blocks = state.HiddenNames.Count > 0
+					? fragments.RenderNameLines(state.HiddenNames)
+					: null
 			});
 		}
 	}

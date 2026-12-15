@@ -7,6 +7,7 @@
 						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
 						 xmlns:ctrl="clr-namespace:LLMDesktopAssistant.Controls"
+						 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
 						 x:Class="LLMDesktopAssistant.LLM.Settings.ChatMemorySettingsView"
 						 x:DataType="local:ChatMemorySettingsViewModel">
 
@@ -116,6 +117,29 @@
 									 Increment="1"
 									 FormatString="N0"
 									 HorizontalAlignment="Stretch"/>
+		
+		<Separator Classes="flush"/>
+
+		<Grid ColumnDefinitions="*,Auto">
+			<TextBlock Grid.Column="0"
+								 Text="{loc:Loc settings.memory.available}"
+								 FontSize="{DynamicResource FontSizeL}"
+								 FontWeight="Bold"
+								 VerticalAlignment="Center"/>
+
+			<Button Grid.Column="1"
+							Command="{Binding List.RefreshCommand}"
+							Classes="icon"
+							ToolTip.Tip="{loc:Loc settings.memory.refresh}">
+				<ico:VisualIcon Kind="Refresh"/>
+			</Button>
+		</Grid>
+
+		<TextBlock Text="{loc:Loc settings.memory.available.hint}"
+							 Opacity="0.6"
+							 TextWrapping="Wrap"/>
+
+		<cards:AddonListView DataContext="{Binding List}"/>
 
 	</StackPanel>
 

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text;
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents.Memory;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services;
@@ -25,8 +26,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 		/// <param name="agentManager">The agent management service used to resolve agent memory attachments.</param>
 		/// <param name="memoryFactStore">The store used to store and manage semantic memory facts.</param>
 		public MemoryFactToolModule(Chat chat, IChatSettingsService chatSettings, IAgentManagementService agentManager,
-			IMemoryFactStore memoryFactStore)
-			: base(chat, chatSettings, agentManager)
+			IAddonSetCollector<MemoryBlockInfo> memoryBlockCollector, IMemoryFactStore memoryFactStore)
+			: base(chat, chatSettings, agentManager, memoryBlockCollector)
 		{
 			_memoryFactStore = memoryFactStore;
 

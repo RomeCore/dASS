@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text;
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents.Memory;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services;
@@ -29,8 +30,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 		/// <param name="agentManager">The agent management service used to resolve agent memory attachments.</param>
 		/// <param name="memoryLogStore">The store used to access episodic memory logs.</param>
 		public MemoryLogToolModule(Chat chat, IChatSettingsService chatSettings, IAgentManagementService agentManager,
-			IMemoryLogStore memoryLogStore)
-			: base(chat, chatSettings, agentManager)
+			IAddonSetCollector<MemoryBlockInfo> memoryBlockCollector, IMemoryLogStore memoryLogStore)
+			: base(chat, chatSettings, agentManager, memoryBlockCollector)
 		{
 			_memoryLogStore = memoryLogStore;
 

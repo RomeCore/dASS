@@ -107,7 +107,7 @@ If your command files are in an unusual folder, connect it in **Chat settings â†
 
 ## If you are an agent
 
-An agent cannot run a slash command and does not need to: skills, sub-agents and tools can be used directly (`skill-load`, `agent-callsub`, calling a tool by name). To tell the user which command exists, use `addon-search` and `addon-info` for kind **Slash commands**: the list shows built-in and scripted commands (not the derived ones, which belong to their own addon) with the exact `/token`, argument shape and aliases. Quote the token exactly.
+An agent cannot run a slash command and does not need to: skills, sub-agents and tools can be used directly (`addon-use`, `agent-callsub`, calling a tool by name). To tell the user which command exists, use `addon-search` and `addon-info` for kind **Slash commands**: the list shows built-in and scripted commands (not the derived ones, which belong to their own addon) with the exact `/token`, argument shape and aliases. Quote the token exactly.
 
 To create a scriptable command, write `commands/<name>.<ext>` in an addon source. After writing the file, the change is picked up when your current step ends; if you need it in the same run, call `dass.addon.reload()` once from Lua after the last write. Then check that the command appears in `addon-search`.
 

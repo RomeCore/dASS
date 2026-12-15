@@ -24,6 +24,7 @@ my-pack/
   pack.json
   skills/release-notes/SKILL.md
   agents/researcher.md
+  memory/project-notes/BLOCK.md
   tools/count-files.lua
   commands/release-notes.lua
   context/git-branch.lua
@@ -43,6 +44,7 @@ The common fields that every addon can have are described once in [Common frontm
 |---|---|---|
 | Skills | [Authoring skills](authoring/skills.md) | [Skills](addons/skills.md) |
 | Sub-agents | [Authoring sub-agents](authoring/sub-agents.md) | [Sub-agents](addons/sub-agents.md) |
+| Memory blocks | [Authoring memory blocks](authoring/memory-blocks.md) | [Memory blocks](addons/memory-blocks.md) |
 | Tools | [Authoring tools](authoring/tools.md) | [Tools](addons/tools.md) |
 | Slash commands | [Authoring slash commands](authoring/commands.md) | [Slash commands](addons/commands.md) |
 | Prompt contexts | [Authoring prompt contexts](authoring/prompt-contexts.md) | [Prompt contexts](addons/prompt-contexts.md) |

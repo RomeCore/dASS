@@ -24,6 +24,7 @@ All of these are addons, and they are distributed in **addon packs**: an addon p
 |---|---|---|
 | Skills | `skills/` | Reusable procedures (`SKILL.md`). The assistant sees the skill's name and description and loads the full instructions when it needs them. See [Skills](addons/skills.md). |
 | Sub-agents | `agents/` | Predefined specialist agents (`AGENT.md`). The assistant can hand a separate task to one of them. See [Sub-agents](addons/sub-agents.md). |
+| Memory blocks | `memory/` | Long-term storage for facts and logs (`BLOCK.md`), attachable to agents. See [Memory blocks](addons/memory-blocks.md). |
 | Tools | `tools/` | Scriptable tools the model can call, just like the built-in tools. See [Tools](addons/tools.md). |
 | Slash commands | `commands/` | Commands you type at the start of a message (`/skill:name`, `/tool:name`, or your own command). See [Slash commands](addons/commands.md). |
 | Prompt contexts | `context/` | Small scripts that add a section or a note to the instructions sent to the model. See [Prompt contexts](addons/prompt-contexts.md). |
@@ -45,6 +46,7 @@ my-pack/
   pack.json
   skills/release-notes/SKILL.md
   agents/researcher.md
+  memory/project-notes/BLOCK.md
   tools/count-files.lua
   commands/release-notes.py
   help/release-notes.md
@@ -157,6 +159,7 @@ Each kind page in this section describes its files and settings. The full refere
 - [Addon packs](addons/packs.md) - where packs are kept and how to add your own.
 - [Skills](addons/skills.md) - reusable procedures for the assistant.
 - [Sub-agents](addons/sub-agents.md) - predefined specialist agents.
+- [Memory blocks](addons/memory-blocks.md) - long-term storage for facts and logs.
 - [Tools](addons/tools.md) - scriptable tools the model can call.
 - [Slash commands](addons/commands.md) - commands you type in the chat.
 - [Prompt contexts](addons/prompt-contexts.md) - sections and scripts that shape the prompt.

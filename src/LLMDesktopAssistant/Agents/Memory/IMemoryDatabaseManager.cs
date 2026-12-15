@@ -3,7 +3,7 @@ using LLMDesktopAssistant.Data;
 namespace LLMDesktopAssistant.Agents.Memory
 {
 	/// <summary>
-	/// Provides centralized access to memory databases, caching them per memory block
+	/// Provides centralized access to memory databases, caching them per block data directory
 	/// and embedding model. The provider also serializes operations on the same block.
 	/// </summary>
 	public interface IMemoryDatabaseManager
@@ -18,7 +18,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation and contains the operation result.</returns>
 		Task<T> ExecuteAsync<T>(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			Func<MemoryDatabase, CancellationToken, Task<T>> operation,
 			CancellationToken cancellationToken = default);
 
@@ -34,44 +34,9 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <returns>A task that represents the asynchronous operation. The result contains
 		/// the number of removed facts and logs respectively.</returns>
 		Task<(int Facts, int Logs)> ClearAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			bool clearFacts,
 			bool clearLogs,
 			CancellationToken cancellationToken = default);
-
-		/// <summary>
-		/// Removes all cached databases of the specified memory block and disposes them.
-		/// </summary>
-		/// <param name="dataId">The identifier of the memory block to invalidate.</param>
-		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task InvalidateAsync(string dataId);
-
-		/// <summary>
-		/// Renames the memory database of the specified block, moving all associated files
-		/// to the new identifier. Any cached databases are disposed beforehand, since
-		/// <see cref="MemoryDatabase"/> keeps the underlying LiteDB file open.
-		/// </summary>
-		/// <param name="oldId">The current identifier of the memory block.</param>
-		/// <param name="newId">The new identifier of the memory block.</param>
-		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
-		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task RenameAsync(string oldId, string newId, CancellationToken cancellationToken = default);
-
-		/// <summary>
-		/// Copies the memory database of the source block to the new block identifier.
-		/// </summary>
-		/// <param name="sourceId">The identifier of the source memory block.</param>
-		/// <param name="newId">The identifier of the new memory block.</param>
-		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
-		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task CopyAsync(string sourceId, string newId, CancellationToken cancellationToken = default);
-
-		/// <summary>
-		/// Deletes the memory database files of the specified block.
-		/// </summary>
-		/// <param name="id">The identifier of the memory block to delete.</param>
-		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
-		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task DeleteAsync(string id, CancellationToken cancellationToken = default);
 	}
 }

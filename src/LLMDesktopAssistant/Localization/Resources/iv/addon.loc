@@ -87,6 +87,8 @@ type.context.name: Prompt contexts
 type.context.description: The sections the system prompt of an agent is assembled from (identity, skills, sub-agents, memory blocks, tools, working directories and others).
 type.commands.name: Slash commands
 type.commands.description: User-triggered commands (/skill:<name>, /agent:<name>) that inject a skill's body or launch a sub-agent from the start of a message.
+type.memory.name: Memory blocks
+type.memory.description: Persistent memory block definitions (BLOCK.md files) with their facts/logs storage and usage contract.
 
 // =====================================================
 // === Diagnostics                                   ===

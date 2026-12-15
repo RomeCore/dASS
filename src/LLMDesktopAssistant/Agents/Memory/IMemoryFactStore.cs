@@ -18,7 +18,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the stored fact.</returns>
 		Task<MemoryFactResult> StoreAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string fact,
 			int sourceChatId = 0,
 			int sourceMessageId = 0,
@@ -39,7 +39,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the stored replacement fact.</returns>
 		Task<MemoryFactResult> SupersedeAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			int factId,
 			string replacementText,
 			int sourceChatId = 0,
@@ -56,7 +56,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="factId">The ID of the fact to delete.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task SoftDeleteAsync(MemoryBlock block, int factId, CancellationToken cancellationToken = default);
+		Task SoftDeleteAsync(MemoryBlockInfo block, int factId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Hard-deletes the specified fact by removing it from the database, the keyword
@@ -66,7 +66,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="factId">The ID of the fact to delete.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task HardDeleteAsync(MemoryBlock block, int factId, CancellationToken cancellationToken = default);
+		Task HardDeleteAsync(MemoryBlockInfo block, int factId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Restores a previously deleted or superseded fact back to
@@ -77,7 +77,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="factId">The ID of the fact to restore.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task RestoreAsync(MemoryBlock block, int factId, CancellationToken cancellationToken = default);
+		Task RestoreAsync(MemoryBlockInfo block, int factId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Searches the specified memory block for facts relevant to the query.
@@ -91,7 +91,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the matching facts.</returns>
 		Task<MemoryFactResult[]> SearchAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string query,
 			double minImportance = 0.0,
 			int maxCount = 5,
@@ -105,6 +105,6 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="block">The memory block to clear.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the number of removed facts.</returns>
-		Task<int> ClearAsync(MemoryBlock block, CancellationToken cancellationToken = default);
+		Task<int> ClearAsync(MemoryBlockInfo block, CancellationToken cancellationToken = default);
 	}
 }

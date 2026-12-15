@@ -110,9 +110,9 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 			var tools = toolSetCollector?.GetAvailableAddons() ?? [];
 			var skills = skillSetCollector?.GetAvailableAddons() ?? [];
 			var subAgents = subAgentSetCollector?.GetAvailableAddons() ?? [];
-			var memoryBlockNames = SettingsManager.GetCategory<MemoryBlock>().GetAll()
-				.Select(block => block.Value.Name)
-				.ToHashSet(StringComparer.Ordinal);
+			var memoryBlockNames = services.GetService<IAddonSetCollector<MemoryBlockInfo>>()?.GetAvailableAddons()
+				.Select(block => block.Name)
+				.ToHashSet(StringComparer.Ordinal) ?? [];
 
 			foreach (var issue in SubAgentLinkChecker.Check(addon, tools, skills, subAgents, memoryBlockNames))
 			{

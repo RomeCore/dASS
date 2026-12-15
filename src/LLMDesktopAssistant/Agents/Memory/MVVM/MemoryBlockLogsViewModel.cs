@@ -16,7 +16,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 	[ViewModelFor(typeof(MemoryBlockLogsView))]
 	public class MemoryBlockLogsViewModel : ViewModelBase
 	{
-		private readonly MemoryBlock _block;
+		private readonly MemoryBlockInfo _block;
 		private readonly IMemoryLogStore _logStore;
 
 		/// <summary>
@@ -126,6 +126,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		}
 
 		/// <summary>
+		/// Gets the command that closes the dialog.
+		/// </summary>
+		public ICommand CloseCommand { get; }
+
+		/// <summary>
 		/// Gets the command that searches logs by <see cref="SearchQuery"/> or by the time windows.
 		/// </summary>
 		public AsyncRelayCommand SearchCommand { get; }
@@ -145,11 +150,12 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		/// </summary>
 		/// <param name="block">The memory block whose logs are managed.</param>
 		/// <param name="logStore">The log store used for log operations.</param>
-		public MemoryBlockLogsViewModel(MemoryBlock block, IMemoryLogStore logStore)
+		public MemoryBlockLogsViewModel(MemoryBlockInfo block, IMemoryLogStore logStore)
 		{
 			_block = block;
 			_logStore = logStore;
 
+			CloseCommand = new RelayCommand(() => DialogManager.CloseDialog(true));
 			SearchCommand = new AsyncRelayCommand(SearchAsync);
 			AddLogCommand = new AsyncRelayCommand(AddLogAsync);
 			ClearLogsCommand = new AsyncRelayCommand(ClearLogsAsync);
@@ -302,7 +308,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 	/// </summary>
 	public class MemoryLogItemViewModel : ViewModelBase
 	{
-		private readonly MemoryBlock _block;
+		private readonly MemoryBlockInfo _block;
 		private readonly IMemoryLogStore _logStore;
 		private readonly MemoryLogResult _result;
 		private readonly Action<MemoryLogItemViewModel> _removed;
@@ -365,7 +371,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		/// <param name="logStore">The log store used for log operations.</param>
 		/// <param name="result">The log search result.</param>
 		/// <param name="removed">The callback invoked when the log is removed from the result list.</param>
-		public MemoryLogItemViewModel(MemoryBlock block, IMemoryLogStore logStore, MemoryLogResult result, Action<MemoryLogItemViewModel> removed)
+		public MemoryLogItemViewModel(MemoryBlockInfo block, IMemoryLogStore logStore, MemoryLogResult result, Action<MemoryLogItemViewModel> removed)
 		{
 			_block = block;
 			_logStore = logStore;

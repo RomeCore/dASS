@@ -1,3 +1,4 @@
+using LLMDesktopAssistant.Addons.Use;
 using System.Diagnostics;
 using System.Text;
 using LLMDesktopAssistant.Agents.Memory;
@@ -17,6 +18,7 @@ using LLMDesktopAssistant.Tools.Execution.Contexts;
 using LLMDesktopAssistant.Tools.Execution.Dispatch;
 using LLMDesktopAssistant.Tools.Execution.Sinks;
 using LLMDesktopAssistant.Tools.Execution.Support;
+using LLMDesktopAssistant.Tools.Implementations.Addons;
 using LLMDesktopAssistant.Utils;
 using LLMDesktopAssistant.Utils.Attachments;
 using RCLargeLanguageModels;
@@ -46,13 +48,14 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		private readonly IServiceProvider _services;
 		private readonly IMemoryFactStore _memoryFactStore;
 		private readonly IMemoryLogStore _memoryLogStore;
+		private readonly IAddonUseService _addonUseService;
 
 		public AgentTask? Current => _currentTask.Value;
 
 		public AgentTaskExecutor(IModelManager modelManager,
 			IToolMemorizationService toolMemorizationService, IUsageStatsCollector usageStatsCollector, IAgentTaskDispatcher dispatcher,
 			IToolInvocationDispatcher toolDispatcher, IServiceProvider services,
-			IMemoryFactStore memoryFactStore, IMemoryLogStore memoryLogStore)
+			IMemoryFactStore memoryFactStore, IMemoryLogStore memoryLogStore, IAddonUseService addonUseService)
 		{
 			_modelManager = modelManager;
 			_toolMemorizationService = toolMemorizationService;
@@ -62,6 +65,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 			_services = services;
 			_memoryFactStore = memoryFactStore;
 			_memoryLogStore = memoryLogStore;
+			_addonUseService = addonUseService;
 		}
 
 		private static IExecutionInfoStatusService? GetExecutionStatusService(AgentTask task)
@@ -108,12 +112,6 @@ namespace LLMDesktopAssistant.Agents.Tasks
 			var additionalPromptParts = new StringBuilder();
 			if (parameters.Skills.Count > 0)
 			{
-				agentTools.Add(new SkillLoadTool
-				{
-					Skills = parameters.Skills.ToImmutableDictionary(s => s.Name),
-					ApprovalLevel = ToolApprovalLevel.AlwaysApprove
-				});
-
 				var sb = new StringBuilder();
 				foreach (var skill in parameters.Skills)
 				{
@@ -128,7 +126,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 				string skillPrompt = $"""
 					<available_skills>
 						The following skills provide specialized instructions for specific tasks.
-						When a task matches a skill's description, call the `skill-load` tool
+						When a task matches a skill's description, call the `addon-use` tool (or its alias `skill-load`)
 						with the skill's name to load its full instructions.
 					{sb}
 					</available_skills>
@@ -154,6 +152,13 @@ namespace LLMDesktopAssistant.Agents.Tasks
 					sb.AppendLine($"\t\t<name>{block.Block.Name}</name>");
 					if (!string.IsNullOrEmpty(block.Block.Description))
 						sb.AppendLine($"\t\t<description>{block.Block.Description}</description>");
+					var contract = block.Block.BodyGetter(block.Block);
+					if (!string.IsNullOrWhiteSpace(contract))
+					{
+						sb.AppendLine("\t\t<contract>");
+						sb.AppendLine(contract);
+						sb.AppendLine("\t\t</contract>");
+					}
 					if (block.CanRead && block.CanWrite)
 						sb.AppendLine("\t\t<access>read-write</access>");
 					else if (block.CanRead)
@@ -214,8 +219,16 @@ namespace LLMDesktopAssistant.Agents.Tasks
 			if (additionalPromptParts.Length > 0)
 				additionalPrompt = additionalPromptParts.ToString();
 
+			agentTools.Add(new AddonUseTaskExecutor(_addonUseService, parameters.Skills, parameters.MemoryBlocks).CreateTool());
+
 			agentTools = agentTools.GroupBy(t => t.Name).Select(t => t.Last()).ToList();
-			var tools = agentTools.ToImmutableDictionary(k => k.Name);
+			var toolMap = new Dictionary<string, IToolDescriptor>(StringComparer.Ordinal);
+			foreach (var tool in agentTools)
+				toolMap[tool.Name] = tool;
+			if (toolMap.TryGetValue(AddonUseToolModule.ToolName, out var addonUseTool))
+				foreach (var alias in AddonUseToolModule.Aliases)
+					toolMap.TryAdd(alias, addonUseTool);
+			var tools = toolMap.ToImmutableDictionary();
 
 			model = model.WithTools(agentTools.Select(t => new FunctionTool(t.Name, t.Description, t.ArgumentSchema,
 				(_, _) => throw new Exception("This tool is not expected to be invoked directly."))));

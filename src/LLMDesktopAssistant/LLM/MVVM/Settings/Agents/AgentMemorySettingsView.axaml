@@ -4,12 +4,13 @@
 						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 						 xmlns:local="using:LLMDesktopAssistant.LLM.MVVM.Settings.Agents"
-						 xmlns:set="using:LLMDesktopAssistant.LLM.Settings"
-						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:card="using:LLMDesktopAssistant.Addons.MVVM.Elements"
+						 xmlns:cards="using:LLMDesktopAssistant.Addons.MVVM"
 						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:settings="using:LLMDesktopAssistant.LLM.Settings"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
 						 x:Class="LLMDesktopAssistant.LLM.MVVM.Settings.Agents.AgentMemorySettingsView"
-						 x:DataType="local:AgentMemorySettingsViewModel"
-						 x:Name="VMRoot">
+						 x:DataType="local:AgentMemorySettingsViewModel">
 
 	<StackPanel Margin="8" Spacing="8">
 
@@ -19,11 +20,7 @@
 
 		<Separator Classes="flush"/>
 
-		<!-- ============================================================ -->
-		<!-- ATTACHED MEMORY BLOCKS -->
-		<!-- ============================================================ -->
 		<Grid ColumnDefinitions="*,Auto">
-
 			<TextBlock Grid.Column="0"
 								 Text="{loc:Loc settings.agent.memory.blocks}"
 								 FontSize="{DynamicResource FontSizeL}"
@@ -31,153 +28,76 @@
 								 VerticalAlignment="Center"/>
 
 			<ComboBox Grid.Column="1"
-								ItemsSource="{x:Static set:InheritanceLevelItem.AllAgent}"
+								ItemsSource="{x:Static settings:InheritanceLevelItem.AllAgent}"
 								SelectedItem="{Binding SelectedBlocksInheritance}"
 								VerticalAlignment="Center"
 								Margin="0,0,8,0"
 								MinWidth="120">
 
 				<ComboBox.ItemTemplate>
-					<DataTemplate x:DataType="set:InheritanceLevelItem">
+					<DataTemplate x:DataType="settings:InheritanceLevelItem">
 						<TextBlock Text="{Binding DisplayName}"/>
 					</DataTemplate>
 				</ComboBox.ItemTemplate>
 
 			</ComboBox>
-
 		</Grid>
 
 		<TextBlock Text="{loc:Loc settings.agent.memory.blocks.hint}"
 							 Opacity="0.6"
 							 TextWrapping="Wrap"/>
+		
+		<CheckBox IsChecked="{Binding EffectiveMemoryBlockset.EnabledByDefault, Mode=TwoWay}"
+							Content="{loc:Loc memory.settings.enabled_by_default}"/>
 
-		<!-- Add / attach existing block -->
-		<Grid ColumnDefinitions="Auto,*,Auto"
-					IsEnabled="{Binding MemorySettings.EnableMemory}">
+		<TextBlock Text="{loc:Loc memory.settings.enabled_by_default.hint}"
+							 Opacity="0.5"
+							 FontSize="11"
+							 Margin="24,0,0,4"
+							 TextWrapping="Wrap"/>
+		
+		<Grid ColumnDefinitions="Auto,*"
+					Margin="0,4,0,0">
 
-			<Button Grid.Column="0"
-							Command="{Binding AddBlockCommand}"
-							Content="{loc:Loc settings.agent.memory.add_block}"/>
+			<TextBlock Grid.Column="0"
+								 Text="{loc:Loc memory.settings.default_visibility}"
+								 VerticalAlignment="Center"
+								 Margin="0,0,8,0"/>
 
 			<ComboBox Grid.Column="1"
-								Margin="8,0"
-								MinWidth="150"
-								VerticalAlignment="Center"
-								HorizontalAlignment="Right"
-								PlaceholderText="{loc:Loc settings.agent.memory.attach.placeholder}"
-								ItemsSource="{Binding AvailableBlockIds}"
-								SelectedItem="{Binding SelectedAvailableBlockId}">
+								ItemsSource="{Binding VisibilityOptions}"
+								SelectedItem="{Binding DefaultVisibility, Mode=TwoWay}"
+								MinWidth="200"
+								HorizontalAlignment="Left">
 
 				<ComboBox.ItemTemplate>
-					<DataTemplate x:DataType="local:MemoryBlockIdItemViewModel">
+					<DataTemplate x:DataType="card:AddonCardVisibilityOption">
 						<StackPanel Orientation="Horizontal" Spacing="6">
-							<TextBlock Text="{Binding Name}"/>
-							<TextBlock Text="{Binding Id}"
-												 Opacity="0.5"
-												 FontSize="11"
-												 VerticalAlignment="Center"/>
+							<ico:VisualIcon Kind="{Binding Icon}"
+													Width="16" Height="16"
+													VerticalAlignment="Center"/>
+							<TextBlock Text="{loc:Loc {Binding Title}}"
+										   VerticalAlignment="Center"/>
 						</StackPanel>
 					</DataTemplate>
 				</ComboBox.ItemTemplate>
 
 			</ComboBox>
 
-			<Button Grid.Column="2"
-							Command="{Binding AttachBlockCommand}"
-							Content="{loc:Loc settings.agent.memory.attach}"/>
-
 		</Grid>
 
-		<!-- Attached blocks as cards -->
-		<ItemsControl ItemsSource="{Binding BlockItems}"
-									IsEnabled="{Binding MemorySettings.EnableMemory}">
-			<ItemsControl.ItemsPanel>
-				<ItemsPanelTemplate>
-					<StackPanel Orientation="Vertical" Spacing="8"/>
-				</ItemsPanelTemplate>
-			</ItemsControl.ItemsPanel>
-			<ItemsControl.ItemTemplate>
-				<DataTemplate x:DataType="local:MemoryBlockAttachmentItemViewModel">
-					<Border Classes="card">
-						<Grid RowDefinitions="Auto,Auto,Auto"
-									ColumnDefinitions="Auto,*,Auto,Auto,Auto"
-									ColumnSpacing="6">
+		<TextBlock Text="{loc:Loc memory.settings.default_visibility.hint}"
+							 Opacity="0.5"
+							 FontSize="11"
+							 Margin="24,0,0,4"
+							 TextWrapping="Wrap"/>
 
-							<!-- Row 0: Enabled | Name (id) | Mode | Edit | Remove -->
-							<CheckBox Grid.Row="0" Grid.Column="0"
-												IsChecked="{Binding Enabled, Mode=TwoWay}"
-												VerticalAlignment="Center"/>
+		<Separator Classes="flush"/>
 
-							<StackPanel Grid.Row="0" Grid.Column="1"
-													VerticalAlignment="Center">
-								<TextBlock Text="{Binding Name}"
-													 FontWeight="Bold"
-													 TextTrimming="CharacterEllipsis"
-													 ToolTip.Tip="{Binding Name}"/>
-								<TextBlock Text="{Binding BlockId}"
-													 Opacity="0.5"
-													 FontSize="11"
-													 TextTrimming="CharacterEllipsis"
-													 ToolTip.Tip="{Binding BlockId}"/>
-							</StackPanel>
-
-							<ComboBox Grid.Row="0" Grid.Column="2"
-												SelectedItem="{Binding Mode, Mode=TwoWay}"
-												ItemsSource="{Binding ModeList}"
-												MinWidth="110"
-												VerticalAlignment="Center">
-
-								<ComboBox.ItemTemplate>
-									<DataTemplate x:DataType="local:MemoryBlockAttachmentModeItem">
-										<TextBlock Text="{Binding DisplayName}"/>
-									</DataTemplate>
-								</ComboBox.ItemTemplate>
-
-							</ComboBox>
-
-							<Button Grid.Row="0" Grid.Column="3"
-											Command="{Binding #VMRoot.DataContext.EditBlockCommand}"
-											CommandParameter="{Binding}"
-											Classes="icon"
-											VerticalAlignment="Center"
-											ToolTip.Tip="{loc:Loc settings.agent.memory.edit}">
-
-								<ico:VisualIcon Kind="Edit"/>
-							</Button>
-
-							<Button Grid.Row="0" Grid.Column="4"
-											Command="{Binding RemoveCommand}"
-											Classes="icon"
-											VerticalAlignment="Center"
-											ToolTip.Tip="{loc:Loc settings.agent.memory.remove}">
-
-								<ico:VisualIcon Kind="Delete"/>
-							</Button>
-
-							<!-- Row 1: Description -->
-							<TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4"
-												 Text="{Binding Description}"
-												 Opacity="0.6"
-												 FontSize="12"
-												 TextWrapping="Wrap"
-												 Margin="0,2,0,0"
-												 IsVisible="{Binding Description, Converter={StaticResource StringNonEmptyToBooleanConverter}}"/>
-
-							<!-- Row 2: Invalid settings warning -->
-							<TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4"
-												 Text="{Binding InvalidSettingsMessage}"
-												 Foreground="{DynamicResource StatusWarningBase}"
-												 FontSize="12"
-												 TextWrapping="Wrap"
-												 Margin="0,2,0,0"
-												 IsVisible="{Binding HasInvalidSettings}"/>
-
-						</Grid>
-					</Border>
-				</DataTemplate>
-			</ItemsControl.ItemTemplate>
-
-		</ItemsControl>
+		<!-- Search + list -->
+		<ContentControl IsEnabled="{Binding MemorySettings.EnableMemory}">
+			<cards:AddonListView DataContext="{Binding List}"/>
+		</ContentControl>
 
 	</StackPanel>
 

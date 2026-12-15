@@ -15,7 +15,8 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 		IChatSettingsService chatSettings,
 		ISubAgentToolResolver toolResolver,
 		IAddonSetCollector<SkillInfo> skillsetBuilder,
-		IAddonSetCollector<SubAgentInfo> subAgentsetCollector
+		IAddonSetCollector<SubAgentInfo> subAgentsetCollector,
+		IAddonSetCollector<MemoryBlockInfo> memoryBlockCollector
 	) : ISubAgentTaskParamsResolver
 	{
 		public AgentTaskLaunchParameters Resolve(AgentTaskLaunchParameters sourceParameters,
@@ -89,18 +90,14 @@ namespace LLMDesktopAssistant.LLM.Services.Agents
 			var memoryBlocks = ImmutableList.CreateBuilder<TaskMemoryBlock>();
 			if (info.MemoryBlocks.Count > 0)
 			{
-				var availableMap = SettingsManager.GetCategory<MemoryBlock>().GetAll().ToDictionary(b => b.Value.Name, b => b.Value);
+				var availableMap = memoryBlockCollector.GetAvailableAddons();
+				var fallbackEmbeddingModel = chatSettingsObj.Models.GetEffectiveSelection().EmbeddingModel;
 
 				foreach (var (blockName, attachmentMode) in info.MemoryBlocks)
 				{
-					if (availableMap.TryGetValue(blockName, out var block))
+					if (availableMap.GetByName(blockName) is { } block)
 					{
-						memoryBlocks.Add(new TaskMemoryBlock
-						{
-							Block = block,
-							CanRead = attachmentMode is MemoryBlockAttachmentMode.Standard or MemoryBlockAttachmentMode.ReadOnly,
-							CanWrite = attachmentMode is MemoryBlockAttachmentMode.Standard or MemoryBlockAttachmentMode.WriteOnly
-						});
+						memoryBlocks.Add(TaskMemoryBlock.FromBlock(block, attachmentMode, fallbackEmbeddingModel));
 					}
 					else
 					{

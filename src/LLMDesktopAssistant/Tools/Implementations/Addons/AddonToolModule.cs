@@ -11,7 +11,7 @@ using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Tools.Execution.Support;
 using Material.Icons;
 
-namespace LLMDesktopAssistant.Tools.Implementations
+namespace LLMDesktopAssistant.Tools.Implementations.Addons
 {
 	/// <summary>
 	/// The addon tools ('addon-search', 'addon-list_available' and 'addon-info') that search, list and

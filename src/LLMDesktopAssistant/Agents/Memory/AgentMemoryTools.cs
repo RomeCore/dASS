@@ -15,17 +15,17 @@ namespace LLMDesktopAssistant.Agents.Memory
 		private readonly IMemoryLogStore _logStore;
 		private readonly int _sourceChatId;
 		private readonly int _sourceMessageId;
-		private readonly IReadOnlyList<MemoryBlock> _readableFactBlocks;
-		private readonly IReadOnlyList<MemoryBlock> _writableFactBlocks;
-		private readonly IReadOnlyList<MemoryBlock> _readableLogBlocks;
-		private readonly IReadOnlyList<MemoryBlock> _writableLogBlocks;
+		private readonly IReadOnlyList<MemoryBlockInfo> _readableFactBlocks;
+		private readonly IReadOnlyList<MemoryBlockInfo> _writableFactBlocks;
+		private readonly IReadOnlyList<MemoryBlockInfo> _readableLogBlocks;
+		private readonly IReadOnlyList<MemoryBlockInfo> _writableLogBlocks;
 
 		/// <summary>
 		/// Initializes a new instance with a single block list used for both reading and writing.
 		/// Intended for the automatic memory hooks that pre-filter blocks by access mode.
 		/// </summary>
 		public AgentMemoryTools(IMemoryFactStore factStore, IMemoryLogStore logStore, int sourceChatId,
-			IReadOnlyList<MemoryBlock> factBlocks, IReadOnlyList<MemoryBlock> logBlocks, int sourceMessageId)
+			IReadOnlyList<MemoryBlockInfo> factBlocks, IReadOnlyList<MemoryBlockInfo> logBlocks, int sourceMessageId)
 			: this(factStore, logStore, sourceChatId, factBlocks, factBlocks, logBlocks, logBlocks, sourceMessageId)
 		{
 		}
@@ -35,8 +35,8 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// used to build the manual task toolset with per-block access enforcement.
 		/// </summary>
 		public AgentMemoryTools(IMemoryFactStore factStore, IMemoryLogStore logStore, int sourceChatId,
-			IReadOnlyList<MemoryBlock> readableFactBlocks, IReadOnlyList<MemoryBlock> writableFactBlocks,
-			IReadOnlyList<MemoryBlock> readableLogBlocks, IReadOnlyList<MemoryBlock> writableLogBlocks,
+			IReadOnlyList<MemoryBlockInfo> readableFactBlocks, IReadOnlyList<MemoryBlockInfo> writableFactBlocks,
+			IReadOnlyList<MemoryBlockInfo> readableLogBlocks, IReadOnlyList<MemoryBlockInfo> writableLogBlocks,
 			int sourceMessageId)
 		{
 			_factStore = factStore;
@@ -435,7 +435,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 			}
 		}
 
-		private static List<MemoryBlock> ResolveBlocks(IReadOnlyList<MemoryBlock> available, string[]? names)
+		private static List<MemoryBlockInfo> ResolveBlocks(IReadOnlyList<MemoryBlockInfo> available, string[]? names)
 		{
 			if (names is null || names.Length == 0)
 				return available.ToList();

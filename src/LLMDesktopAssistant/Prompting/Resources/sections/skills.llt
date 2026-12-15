@@ -43,7 +43,7 @@ since agents usually do not react on 'activated' skills.
 	{
 		<available_skills>
 			The following skills provide specialized instructions for specific tasks.
-			When a task matches a skill's description, call the `skill-load` tool
+			When a task matches a skill's description, call the `addon-use("skills/<name>")` tool
 			with the skill's name to load its full instructions if body is not provided.
 			@foreach skill in skills
 			{
@@ -54,8 +54,8 @@ since agents usually do not react on 'activated' skills.
 	@if hidden_skills
 	{
 		<skills_by_name>
-			These skills are available, but only their names are given here: call `skill-load`
-			with the exact name to read the full instructions before relying on one.
+			These skills are available, but only their names are given here: call `addon-use("skills/<name>")`
+			to read the full instructions before relying on one.
 			@foreach skill in hidden_skills
 			{
 				@skill
@@ -76,7 +76,7 @@ since agents usually do not react on 'activated' skills.
 		{
 			@if skill.hidden
 			{
-				Skill `@skill.name` is now available by name only: call `skill-load` with that exact name to read it.
+				Skill `@skill.name` is now available by name only: call `addon-use("skills/<name>")` to read it.
 			}
 			@if skill.has_definition
 			{

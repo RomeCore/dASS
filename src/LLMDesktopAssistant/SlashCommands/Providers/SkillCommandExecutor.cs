@@ -11,12 +11,12 @@ namespace LLMDesktopAssistant.SlashCommands.Providers
 {
 	/// <summary>
 	/// Runs <c>/skill:&lt;name&gt; [args]</c>: loads the skill body, substitutes its arguments/variables and injects it
-	/// into the command's message as a content part, so the agent gets the skill in full without a <c>skill-load</c>
+	/// into the command's message as a content part, so the agent gets the skill in full without a <c>addon-use</c>
 	/// round-trip.
 	/// </summary>
 	/// <remarks>
 	/// The body is always injected in full (the skill's <c>InjectionMode</c> does not apply) with the home-directory
-	/// note appended, exactly like the <c>skill-load</c> tool. The command leaves the caller's generation intent
+	/// note appended, exactly like the <c>addon-use</c> tool. The command leaves the caller's generation intent
 	/// untouched and the model sees the raw message text (<see cref="ModelFacingMode.Raw"/>, the v1 default).
 	/// </remarks>
 	public sealed class SkillCommandExecutor(SkillInfo skill) : ISlashCommandExecutor

@@ -1,4 +1,10 @@
 using System.ComponentModel;
+using DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
+using LLMDesktopAssistant.Addons;
+using LLMDesktopAssistant.Addons.MVVM;
+using LLMDesktopAssistant.Agents.Memory;
+using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Tools;
 
 namespace LLMDesktopAssistant.LLM.Settings
 {
@@ -54,16 +60,28 @@ namespace LLMDesktopAssistant.LLM.Settings
 		}
 
 		/// <summary>
+		/// Gets the addon list that renders the available memory blocks and searches over them.
+		/// </summary>
+		public AddonListViewModel List { get; }
+
+		/// <summary>
 		/// Initializes a new instance of the <see cref="ChatMemorySettingsViewModel"/> class.
 		/// </summary>
 		/// <param name="settings">The chat memory settings to edit.</param>
-		public ChatMemorySettingsViewModel(ChatMemorySettings settings)
+		public ChatMemorySettingsViewModel(IServiceProvider services, ChatMemorySettings settings)
 		{
 			MemorySettings = settings;
 
 			_selectedMemoryOptionsInheritance = InheritanceLevelItem.AllProfile.First(i => i.Value == settings.MemoryOptionsInheritance);
 			_selectedSummarizationInheritance = InheritanceLevelItem.AllProfile.First(i => i.Value == settings.SummarizationInheritance);
 			settings.PropertyChanged += MemorySettings_PropertyChanged;
+
+			List = new AddonListViewModel<MemoryBlockInfo, MemoryBlockChange>(services, null, AddonKind.MemoryBlock)
+			{
+				SearchPlaceholderKey = Locale.GetKey("settings.memory.search.placeholder"),
+				EmptyTextKey = Locale.GetKey("settings.memory.empty")
+			};
+			List.Update();
 		}
 
 		private void MemorySettings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -90,7 +108,10 @@ namespace LLMDesktopAssistant.LLM.Settings
 			base.Dispose(disposing);
 
 			if (disposing)
+			{
 				MemorySettings.PropertyChanged -= MemorySettings_PropertyChanged;
+				List.Dispose();
+			}
 		}
 	}
 }

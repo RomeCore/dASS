@@ -27,7 +27,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryLogResult> AppendAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string text,
 			MemoryLogStatus initialStatus = MemoryLogStatus.Active,
 			DateTime? timeStampBegin = null,
@@ -85,7 +85,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryLogResult[]> SearchAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string query,
 			double minImportance = 0.0,
 			int maxCount = 5,
@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryLogResult[]> GetByTimeAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			DateTime? from = null,
 			DateTime? to = null,
 			double? timeLineFrom = null,
@@ -115,7 +115,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 
 		/// <inheritdoc/>
 		public Task<MemoryLogResult[]> GetPendingAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			int maxCount = 100,
 			CancellationToken cancellationToken = default)
 		{
@@ -125,19 +125,19 @@ namespace LLMDesktopAssistant.Agents.Memory
 		}
 
 		/// <inheritdoc/>
-		public Task MarkTransientAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default)
+		public Task MarkTransientAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default)
 			=> SetStatusAsync(block, logId, MemoryLogStatus.Transient, 0, cancellationToken);
 
 		/// <inheritdoc/>
-		public Task MarkConsolidatedAsync(MemoryBlock block, int logId, int consolidatedIntoId = 0, CancellationToken cancellationToken = default)
+		public Task MarkConsolidatedAsync(MemoryBlockInfo block, int logId, int consolidatedIntoId = 0, CancellationToken cancellationToken = default)
 			=> SetStatusAsync(block, logId, MemoryLogStatus.Consolidated, consolidatedIntoId, cancellationToken);
 
 		/// <inheritdoc/>
-		public Task MarkIgnoredAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default)
+		public Task MarkIgnoredAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default)
 			=> SetStatusAsync(block, logId, MemoryLogStatus.Ignored, 0, cancellationToken);
 
 		/// <inheritdoc/>
-		public async Task HardDeleteAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default)
+		public async Task HardDeleteAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default)
 		{
 			await _provider.ExecuteAsync(block, (db, _) =>
 			{
@@ -151,14 +151,14 @@ namespace LLMDesktopAssistant.Agents.Memory
 		}
 
 		/// <inheritdoc/>
-		public async Task<int> ClearAsync(MemoryBlock block, CancellationToken cancellationToken = default)
+		public async Task<int> ClearAsync(MemoryBlockInfo block, CancellationToken cancellationToken = default)
 		{
 			var (_, logs) = await _provider.ClearAsync(block, clearFacts: false, clearLogs: true, cancellationToken);
 			return logs;
 		}
 
 		/// <inheritdoc/>
-		public async Task RestoreAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default)
+		public async Task RestoreAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default)
 		{
 			await _provider.ExecuteAsync(block, async (db, ct) =>
 			{
@@ -202,7 +202,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 			}, cancellationToken);
 		}
 
-		private Task SetStatusAsync(MemoryBlock block, int logId, MemoryLogStatus status, int consolidatedIntoId, CancellationToken cancellationToken)
+		private Task SetStatusAsync(MemoryBlockInfo block, int logId, MemoryLogStatus status, int consolidatedIntoId, CancellationToken cancellationToken)
 		{
 			return _provider.ExecuteAsync(block, (db, _) =>
 			{

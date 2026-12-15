@@ -45,7 +45,7 @@ agent.memory.attach: Прикрепить
 agent.memory.attach.placeholder: Существующий блок...
 agent.memory.block_warning_no_content: Факты и логи отключены для этого блока. Агент не сможет читать или записывать в него данные.
 agent.memory.blocks: Блоки памяти
-agent.memory.blocks.hint: Прикрепите общие блоки памяти к этому агенту. Блок хранит семантические факты, эпизодические логи и постоянное состояние. Выберите блок в списке, чтобы отредактировать его содержимое ниже.
+agent.memory.blocks.hint: Прикрепите аддоны блоков памяти к этому агенту и настройте режим доступа. Блоки задаются файлами в паках аддонов; для изменения контракта отредактируйте файл блока.
 agent.memory.default_block_name: Новый блок памяти
 agent.memory.edit: Редактировать блок
 agent.memory.enable: Включить память агента
@@ -217,6 +217,12 @@ memory.rename.confirm.tooltip: Подтвердить переименовани
 memory.section.facts.title: Факты
 memory.section.info.title: Информация
 memory.section.logs.title: Логи
+memory.empty: Блоки памяти не найдены. Создайте аддон блока памяти в каком-нибудь паке аддонов.
+memory.search.placeholder: Поиск по имени, описанию или тегам...
+memory.facts.title: Факты блока
+memory.logs.title: Логи блока
+memory.available: Доступные блоки памяти
+memory.available.hint: Блоки памяти это хранилища данных, которые можно использовать для хранения семантических или произвольных данных.
 profile.label: Профиль:
 provider.add: Добавить
 provider.add.title: Добавить провайдера

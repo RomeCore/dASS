@@ -201,7 +201,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 
 					new SettingsLeafNode(Locale.Get("settings.chat.memory"),
 						MaterialIconKind.Database,
-						() => new ChatMemorySettingsViewModel(Settings.Memory)),
+						() => new ChatMemorySettingsViewModel(Chat.Services, Settings.Memory)),
 
 					new SettingsLeafNode(Locale.Get("settings.chat.commands"),
 						MaterialIconKind.Console,
@@ -296,12 +296,7 @@ namespace LLMDesktopAssistant.LLM.Settings
 
 					new SettingsLeafNode(Locale.Get("settings.chat.memory"),
 						MaterialIconKind.Database,
-						() => new AgentMemorySettingsViewModel(
-							descriptor.Memory,
-							Settings,
-							Chat.Services.GetRequiredService<IMemoryDatabaseManager>(),
-							Chat.Services.GetRequiredService<IMemoryFactStore>(),
-							Chat.Services.GetRequiredService<IMemoryLogStore>())),
+						() => new AgentMemorySettingsViewModel(Chat.Services, descriptor, descriptor.Memory, Settings)),
 				};
 
 				SettingsTree.Add(new SettingsAgentParentNode(descriptor.Info, isGlobal, agentChildren));

@@ -17,10 +17,8 @@ namespace LLMDesktopAssistant.Data
 		public SemanticDatabase SemanticDatabase { get; }
 		public SemanticSector<int> FactSector { get; }
 
-		public MemoryDatabase(string name, LLModel embedModel, string? homeMemoryDirectory = null)
+		public MemoryDatabase(string dataPath, LLModel embedModel)
 		{
-			homeMemoryDirectory ??= Directories.Memory;
-			var dataPath = Path.Combine(homeMemoryDirectory, name);
 			Directory.CreateDirectory(dataPath);
 			var liteDbPath = Path.Combine(dataPath, "data.db");
 

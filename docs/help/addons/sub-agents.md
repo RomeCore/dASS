@@ -1,6 +1,6 @@
 ---
 order: 40
-description: "Sub-agents are AGENT.md addons: predefined specialist agents with their own instructions, tools, skills, nested sub-agents, memory blocks and model that an assistant can call or the user can launch with /agent:<name>."
+description: "Sub-agents are <agent>/AGENT.md or <agent>.md addons: predefined specialist agents with their own instructions, tools, skills, nested sub-agents, memory blocks and model that an assistant can call or the user can launch with /agent:<name>."
 tags: [sub-agent, sub-agents, subagent, agent.md, AGENT.md, delegate, agent-callsub, addon]
 ---
 # Sub-agents

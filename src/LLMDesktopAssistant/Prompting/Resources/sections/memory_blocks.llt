@@ -1,3 +1,47 @@
+@template memory_block_definition
+{
+	@metadata
+	{
+		lang: 'iv'
+	}
+	<block>
+		<name>@block.name</name>
+		<description>@block.description</description>
+		@if block.can_read && block.can_write
+		{
+			<access>read-write</access>
+		}
+		else if block.can_read
+		{
+			<access>read-only</access>
+		}
+		else if block.can_write
+		{
+			<access>write-only</access>
+		}
+		else
+		{
+			<access>none</access>
+		}
+		@if block.facts_enabled && block.logs_enabled
+		{
+			<types>facts,logs</types>
+		}
+		else if block.facts_enabled
+		{
+			<types>facts</types>
+		}
+		else if block.logs_enabled
+		{
+			<types>logs</types>
+		}
+		else
+		{
+			<types>none</types>
+		}
+	</block>
+}
+
 @template memory_blocks_system_section
 {
 	@metadata
@@ -9,46 +53,23 @@
 		<memory_blocks>
 			The following memory blocks provide context for the conversation.
 			You can access these blocks by calling the `memory-*` tools (if available).
+			Call `addon-use("memory/<name>")` to read a block's usage contract.
 			@foreach block in memory_blocks
 			{
-				<block>
-					<name>@block.name</name>
-					<description>@block.description</description>
-					@if block.can_read && block.can_write
-					{
-						<access>read-write</access>
-					}
-					else if block.can_read
-					{
-						<access>read-only</access>
-					}
-					else if block.can_write
-					{
-						<access>write-only</access>
-					}
-					else
-					{
-						<access>none</access>
-					}
-					@if block.facts_enabled && block.logs_enabled
-					{
-						<types>facts,logs</types>
-					}
-					else if block.facts_enabled
-					{
-						<types>facts</types>
-					}
-					else if block.logs_enabled
-					{
-						<types>logs</types>
-					}
-					else
-					{
-						<types>none</types>
-					}
-				</block>
+				@block
 			}
 		</memory_blocks>
+	}
+	@if hidden_memory_blocks
+	{
+		<memory_blocks_by_name>
+			These memory blocks are available, but only their names are given here: call `addon-use("memory/<name>")`
+			to read a block's usage contract before relying on one.
+			@foreach block in hidden_memory_blocks
+			{
+				@block
+			}
+		</memory_blocks_by_name>
 	}
 }
 

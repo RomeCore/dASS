@@ -24,6 +24,7 @@ my-pack/
   pack.json
   skills/release-notes/SKILL.md
   agents/researcher.md
+  memory/project-notes/BLOCK.md
   tools/count-files.lua
   commands/release-notes.lua
   context/git-branch.lua
@@ -43,6 +44,7 @@ my-pack/
 |---|---|---|
 | Навыки | [Создание навыков](authoring/skills.md) | [Навыки](addons/skills.md) |
 | Суб-агенты | [Создание суб-агентов](authoring/sub-agents.md) | [Суб-агенты](addons/sub-agents.md) |
+| Блоки памяти | [Создание блоков памяти](authoring/memory-blocks.md) | [Блоки памяти](addons/memory-blocks.md) |
 | Инструменты | [Создание инструментов](authoring/tools.md) | [Инструменты](addons/tools.md) |
 | Слеш-команды | [Создание слеш-команд](authoring/commands.md) | [Слеш-команды](addons/commands.md) |
 | Промпт-контексты | [Создание промпт-контекстов](authoring/prompt-contexts.md) | [Промпт-контексты](addons/prompt-contexts.md) |

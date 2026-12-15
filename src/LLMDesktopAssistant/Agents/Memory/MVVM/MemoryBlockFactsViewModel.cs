@@ -16,7 +16,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 	[ViewModelFor(typeof(MemoryBlockFactsView))]
 	public class MemoryBlockFactsViewModel : ViewModelBase
 	{
-		private readonly MemoryBlock _block;
+		private readonly MemoryBlockInfo _block;
 		private readonly IMemoryFactStore _factStore;
 
 		/// <summary>
@@ -51,6 +51,11 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		}
 
 		/// <summary>
+		/// Gets the command that closes the dialog.
+		/// </summary>
+		public ICommand CloseCommand { get; }
+
+		/// <summary>
 		/// Gets the command that searches facts by <see cref="SearchQuery"/>.
 		/// </summary>
 		public AsyncRelayCommand SearchCommand { get; }
@@ -70,11 +75,12 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		/// </summary>
 		/// <param name="block">The memory block whose facts are managed.</param>
 		/// <param name="factStore">The fact store used for fact operations.</param>
-		public MemoryBlockFactsViewModel(MemoryBlock block, IMemoryFactStore factStore)
+		public MemoryBlockFactsViewModel(MemoryBlockInfo block, IMemoryFactStore factStore)
 		{
 			_block = block;
 			_factStore = factStore;
 
+			CloseCommand = new RelayCommand(() => DialogManager.CloseDialog(true));
 			SearchCommand = new AsyncRelayCommand(SearchAsync);
 			AddFactCommand = new AsyncRelayCommand(AddFactAsync);
 			ClearFactsCommand = new AsyncRelayCommand(ClearFactsAsync);
@@ -175,7 +181,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 	/// </summary>
 	public class MemoryFactItemViewModel : ViewModelBase
 	{
-		private readonly MemoryBlock _block;
+		private readonly MemoryBlockInfo _block;
 		private readonly IMemoryFactStore _factStore;
 		private readonly MemoryFactResult _result;
 		private readonly Action<MemoryFactItemViewModel> _removed;
@@ -224,7 +230,7 @@ namespace LLMDesktopAssistant.Agents.Memory.MVVM
 		/// <param name="factStore">The fact store used for fact operations.</param>
 		/// <param name="result">The fact search result.</param>
 		/// <param name="removed">The callback invoked when the fact is removed from the result list.</param>
-		public MemoryFactItemViewModel(MemoryBlock block, IMemoryFactStore factStore, MemoryFactResult result, Action<MemoryFactItemViewModel> removed)
+		public MemoryFactItemViewModel(MemoryBlockInfo block, IMemoryFactStore factStore, MemoryFactResult result, Action<MemoryFactItemViewModel> removed)
 		{
 			_block = block;
 			_factStore = factStore;

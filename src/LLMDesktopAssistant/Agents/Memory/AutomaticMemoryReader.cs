@@ -1,4 +1,5 @@
 using System.Text;
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents.Tasks;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services;
@@ -29,7 +30,8 @@ namespace LLMDesktopAssistant.Agents.Memory
 		IModelManager modelManager,
 		ITemplateLibraryAccessor templates,
 		IMessageVisibilityService messageVisibility,
-		IChatStatusService statusService
+		IChatStatusService statusService,
+		IAddonSetCollector<MemoryBlockInfo> memoryBlockCollector
 	) : IChatExecutionHook
 	{
 		/// <inheritdoc />
@@ -71,13 +73,11 @@ namespace LLMDesktopAssistant.Agents.Memory
 			if (model is null)
 				return;
 
-			var attachments = agent.Memory.GetEnabledBlocks(chat.Services.GetRequiredService<IChatSettingsService>().Settings)
-				.Where(b => b.Attachment.AllowsReading())
+			var blocks = memoryBlockCollector.GetAddonsForAgent(agent)
+				.Where(b => b.AllowsReading() && (b.FactsEnabled || b.LogsEnabled))
 				.ToList();
-			var factBlocks = attachments.Where(b => b.Block.FactsEnabled)
-				.Select(b => b.Block).ToList();
-			var logBlocks = attachments.Where(b => b.Block.LogsEnabled)
-				.Select(b => b.Block).ToList();
+			var factBlocks = blocks.Where(b => b.FactsEnabled).ToList();
+			var logBlocks = blocks.Where(b => b.LogsEnabled).ToList();
 			if (factBlocks.Count == 0 && logBlocks.Count == 0)
 				return;
 
@@ -91,14 +91,15 @@ namespace LLMDesktopAssistant.Agents.Memory
 			var template = templates.GetMessagesTemplate("memory_retrieval_prompt");
 			var messages = template.RenderToAgent(new
 			{
-				blocks = attachments.Select(b => new
+				blocks = blocks.Select(b => new
 				{
-					name = b.Block.Name,
-					can_read = b.Attachment.AllowsReading(),
-					can_write = b.Attachment.AllowsWriting(),
-					facts_enabled = b.Block.FactsEnabled,
-					logs_enabled = b.Block.LogsEnabled,
-					description = b.Block.Description
+					name = b.Name,
+					can_read = b.AllowsReading(),
+					can_write = b.AllowsWriting(),
+					facts_enabled = b.FactsEnabled,
+					logs_enabled = b.LogsEnabled,
+					description = b.Description,
+					contract = b.BodyGetter(b)
 				}).ToArray(),
 				input
 			});

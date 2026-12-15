@@ -1,4 +1,5 @@
 using LLMDesktopAssistant.LLM.Services;
+using LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks;
 using LLMDesktopAssistant.Prompting.Context.Providers.Skills;
 using LLMDesktopAssistant.Prompting.Context.Providers.SubAgents;
 using LLMDesktopAssistant.Prompting.Context.Providers.Tools;
@@ -26,6 +27,11 @@ namespace LLMDesktopAssistant.Prompting.Context.AddonItems
 		/// The template that renders the definition block of a sub-agent.
 		/// </summary>
 		public const string SubAgentDefinitionId = "sub_agent_definition";
+
+		/// <summary>
+		/// The template that renders the definition block of a memory block.
+		/// </summary>
+		public const string MemoryBlockDefinitionId = "memory_block_definition";
 
 		/// <summary>
 		/// The template that renders the canonical text form of a tool definition.
@@ -73,6 +79,25 @@ namespace LLMDesktopAssistant.Prompting.Context.AddonItems
 		{
 			var template = templates.GetTextTemplate(SubAgentDefinitionId);
 			return [.. items.Select(item => template.Render(new { sub_agent = Project(item) }))];
+		}
+
+		/// <summary>
+		/// Renders the definition block of one memory block.
+		/// </summary>
+		/// <param name="item">The memory block to render.</param>
+		/// <returns>The rendered fragment.</returns>
+		public string RenderMemoryBlock(MemoryBlockItem item) =>
+			templates.GetTextTemplate(MemoryBlockDefinitionId).Render(new { block = Project(item) });
+
+		/// <summary>
+		/// Renders the definition blocks of a list of memory blocks, reusing one template lookup.
+		/// </summary>
+		/// <param name="items">The memory blocks to render.</param>
+		/// <returns>One rendered fragment per memory block, in the given order.</returns>
+		public string[] RenderMemoryBlocks(IEnumerable<MemoryBlockItem> items)
+		{
+			var template = templates.GetTextTemplate(MemoryBlockDefinitionId);
+			return [.. items.Select(item => template.Render(new { block = Project(item) }))];
 		}
 
 		/// <summary>
@@ -128,6 +153,19 @@ namespace LLMDesktopAssistant.Prompting.Context.AddonItems
 		{
 			name = item.Name,
 			description = item.Description
+		};
+
+		/// <summary>
+		/// Projects an item into the shape the templates address.
+		/// </summary>
+		private static object Project(MemoryBlockItem item) => new
+		{
+			name = item.Name,
+			description = item.Description,
+			can_read = item.CanRead,
+			can_write = item.CanWrite,
+			facts_enabled = item.FactsEnabled,
+			logs_enabled = item.LogsEnabled
 		};
 	}
 }

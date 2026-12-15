@@ -6,6 +6,7 @@
 
 // Tool names
 name.addon-info: Show addon info
+name.addon-use: Use addon
 name.addon-list_available: List available addons
 name.addon-search: Search addons
 name.agent-call: Call agent
@@ -71,7 +72,6 @@ name.random-shuffle_list: Shuffle list
 name.shell-bash: Execute Bash script
 name.shell-batch: Execute Batch script
 name.shell-powershell: Execute Powershell script
-name.skill-load: Load skill
 name.time-get: Get current time
 name.time-wait: Wait
 name.wd-list: List working directories
@@ -86,6 +86,7 @@ name.web-status: Check web status
 
 // Tool descriptions
 description.addon-info: Shows the detailed information about one available addon, looked up by its exact name: kind, description, tags, source pack, path and kind-specific details such as the tool argument schema, the sub-agent model override, the Lua namespace and manuals, or the slash-command token, argument shape, aliases and command file path.
+description.addon-use: Uses a callable addon available to you: loads the body of a skill or the usage contract of a memory block. Accepts a qualified name ('skills/<name>' or 'memory/<name>') or an unambiguous bare addon name.
 description.addon-list_available: Lists the names of all addons available to you (skills, sub-agents, tools, prompt contexts, Lua scripts and slash commands), grouped by kind and with no additional details.
 description.addon-search: Searches the available addons (skills, sub-agents, tools, prompt contexts, Lua scripts and slash commands) by a free-form query and returns the best matches with usage hints. Slash commands and prompt contexts are a read-only catalogue: the user types the former and the latter are injected automatically, an agent can only describe them.
 description.agent-call: Runs another AI agent with a custom instruction, user message and a set of allowed tools, skills, sub-agents and memory blocks. Image files can be attached to the user message.
@@ -151,7 +152,6 @@ description.random-shuffle_list: Returns the items of a given list rearranged in
 description.shell-bash: Runs a Bash command or script from the current working directory, with optional live terminal output.
 description.shell-batch: Runs a Windows batch command or script from the current working directory, with optional live terminal output.
 description.shell-powershell: Runs a PowerShell command or script from the current working directory, with optional live terminal output.
-description.skill-load: Loads a skill by its name and returns its contents.
 description.time-get: Returns the current time, either in the user's timezone or in a specified timezone.
 description.time-wait: Pauses for a given duration (hours, minutes, seconds) and shows live progress while waiting.
 description.wd-list: Lists all working directories configured for the current chat session.
@@ -176,7 +176,6 @@ category.mathematics: Mathematics
 category.memory: Memory
 category.random: Random
 category.scripting: Scripting
-category.skills: Skills
 category.time: Time
 category.web: Web
 category.workdir: Working directories

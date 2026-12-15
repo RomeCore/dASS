@@ -1,7 +1,7 @@
 ---
 order: 120
 description: "Authoring skills: SKILL.md file format, injection modes, argument-hint syntax, variables in skill bodies, template skills and common mistakes."
-tags: [authoring skill, skill file, SKILL.md, frontmatter, injection-mode, argument-hint, skill-load, variables, skill authoring]
+tags: [authoring skill, skill file, SKILL.md, frontmatter, injection-mode, argument-hint, addon-use, skill-load, variables, skill authoring]
 ---
 # Authoring skills
 
@@ -37,15 +37,15 @@ Common fields (`title`/`display-name`, `category`, `tags`, `icon`, `order`, `ali
 |---|---|---|
 | `name` | text | The skill name. Must match the folder or file name. |
 | `description` | text | Shown to the model in the skills section and used by addon search. The model decides from it whether to load the skill, so write both what the skill does and when to use it. |
-| `injection-mode` | `default` / `full` / `full-activated` | `default` - only the name and description are announced; the model loads the body with `skill-load` when needed. `full` - the full body is included in the instructions as reference material. `full-activated` - the full body is included and the model is told to follow this skill as its current behaviour (experimental). |
-| `disable-model-invocation` | `true` / `false` (default `false`) | When `true`, the skill is not offered to the model by `addon-search` and cannot be loaded with `skill-load`. The user can still run it with `/skill:<name>` if `user-invocable` is true. |
+| `injection-mode` | `default` / `full` / `full-activated` | `default` - only the name and description are announced; the model loads the body with `addon-use` when needed. `full` - the full body is included in the instructions as reference material. `full-activated` - the full body is included and the model is told to follow this skill as its current behaviour (experimental). |
+| `disable-model-invocation` | `true` / `false` (default `false`) | When `true`, the skill is not offered to the model by `addon-search` and cannot be loaded with `addon-use`. The user can still run it with `/skill:<name>` if `user-invocable` is true. |
 | `user-invocable` | `true` (default) / `false` | When `true`, the `/skill:<name>` command is created for the skill. Set it to `false` for a skill that only the assistant should use. |
 | `argument-hint` | bracketed hint | Describes the arguments accepted by `/skill:<name>`. The hint is used for completion and to validate the command's arguments. |
 | `allowed-tools`, `available-tools`, `disallowed-tools` | comma-separated string or YAML list of tool names | Shown on the skill card as information about the tools the skill expects. They do not enable or disable tools for the agent; configure the agent's toolset in the Tools settings. |
 
 ## Body and variables
 
-The markdown text after the closing `---` is the skill body. It becomes the instructions returned by `skill-load` or inserted by `/skill:<name>`. If the skill was loaded from a folder, dASS adds a note to the body saying that relative paths in the skill are based on the skill's folder.
+The markdown text after the closing `---` is the skill body. It becomes the instructions returned by `addon-use` or inserted by `/skill:<name>`. If the skill was loaded from a folder, dASS adds a note to the body saying that relative paths in the skill are based on the skill's folder.
 
 When a skill body is inserted by the `/skill:<name>` command, variables are replaced with the command's arguments and the skill's identity:
 

@@ -46,7 +46,7 @@ agent.memory.attach: Attach
 agent.memory.attach.placeholder: Existing block...
 agent.memory.block_warning_no_content: Facts and logs are disabled for this block. The agent cannot read or write any memory to it.
 agent.memory.blocks: Memory blocks
-agent.memory.blocks.hint: Attach shared memory blocks to this agent. A block stores semantic facts, episodic logs and persistent state. Select a block in the list to edit its contents below.
+agent.memory.blocks.hint: Attach memory block addons to this agent and configure their access mode. Blocks are defined by files in addon packs; edit the block file to change its contract.
 agent.memory.default_block_name: New memory block
 agent.memory.edit: Edit block
 agent.memory.enable: Enable agent memory
@@ -218,6 +218,12 @@ memory.rename.confirm.tooltip: Confirm rename
 memory.section.facts.title: Facts
 memory.section.info.title: Information
 memory.section.logs.title: Logs
+memory.empty: No memory blocks found. Create a memory block addon in an addon pack.
+memory.search.placeholder: Search by name, description or tags...
+memory.facts.title: Block facts
+memory.logs.title: Block logs
+memory.available: Available memory blocks
+memory.available.hint: Memory blocks are data stores that can be used by agents to store semantic or arbitrary data.
 profile.label: Profile:
 provider.add: Add
 provider.add.title: Add Model Provider

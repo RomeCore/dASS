@@ -26,7 +26,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the appended log.</returns>
 		Task<MemoryLogResult> AppendAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string text,
 			MemoryLogStatus initialStatus = MemoryLogStatus.Active,
 			DateTime? timeStampBegin = null,
@@ -51,7 +51,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the matching logs.</returns>
 		Task<MemoryLogResult[]> SearchAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			string query,
 			double minImportance = 0.0,
 			int maxCount = 5,
@@ -72,7 +72,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the matching logs.</returns>
 		Task<MemoryLogResult[]> GetByTimeAsync(
-			MemoryBlock block,
+			MemoryBlockInfo block,
 			DateTime? from = null,
 			DateTime? to = null,
 			double? timeLineFrom = null,
@@ -89,7 +89,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="maxCount">The maximum number of logs to return.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the pending logs.</returns>
-		Task<MemoryLogResult[]> GetPendingAsync(MemoryBlock block, int maxCount = 100, CancellationToken cancellationToken = default);
+		Task<MemoryLogResult[]> GetPendingAsync(MemoryBlockInfo block, int maxCount = 100, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Marks the specified log as <see cref="MemoryLogStatus.Transient"/> and removes it
@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="logId">The ID of the log to mark.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task MarkTransientAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default);
+		Task MarkTransientAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Marks the specified log as <see cref="MemoryLogStatus.Consolidated"/> and removes it
@@ -110,7 +110,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="consolidatedIntoId">The ID of the log or fact that this log was consolidated into, or 0.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task MarkConsolidatedAsync(MemoryBlock block, int logId, int consolidatedIntoId = 0, CancellationToken cancellationToken = default);
+		Task MarkConsolidatedAsync(MemoryBlockInfo block, int logId, int consolidatedIntoId = 0, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Marks the specified log as <see cref="MemoryLogStatus.Ignored"/> and removes it from
@@ -121,7 +121,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="logId">The ID of the log to mark.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task MarkIgnoredAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default);
+		Task MarkIgnoredAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Restores a previously marked log back to <see cref="MemoryLogStatus.Active"/>, re-adding
@@ -131,7 +131,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="logId">The ID of the log to restore.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task RestoreAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default);
+		Task RestoreAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Hard-deletes the specified log by removing it from the database and the keyword index.
@@ -141,7 +141,7 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="logId">The ID of the log to delete.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation.</returns>
-		Task HardDeleteAsync(MemoryBlock block, int logId, CancellationToken cancellationToken = default);
+		Task HardDeleteAsync(MemoryBlockInfo block, int logId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Clears all logs from the specified memory block, removing them from the
@@ -150,6 +150,6 @@ namespace LLMDesktopAssistant.Agents.Memory
 		/// <param name="block">The memory block to clear.</param>
 		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
 		/// <returns>A task that represents the asynchronous operation. The result contains the number of removed logs.</returns>
-		Task<int> ClearAsync(MemoryBlock block, CancellationToken cancellationToken = default);
+		Task<int> ClearAsync(MemoryBlockInfo block, CancellationToken cancellationToken = default);
 	}
 }

@@ -37,7 +37,7 @@ namespace LLMDesktopAssistant.Addons.Search
 
 		/// <summary>
 		/// Gets the usage hint rendered by the tool in the group header
-		/// (for example, 'load with `skill-load` by name').
+		/// (for example, 'load with `addon-use` by name').
 		/// </summary>
 		string UsageHint { get; }
 

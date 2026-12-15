@@ -56,7 +56,7 @@ namespace LLMDesktopAssistant.Prompting.Skills
 		} = SkillInjectionMode.Default;
 
 		/// <summary>
-		/// Whether the model is forbidden from invoking this skill on its own (e.g. via the <c>skill-load</c> tool).
+		/// Whether the model is forbidden from invoking this skill on its own (e.g. via the <c>addon-use</c> tool).
 		/// Frontmatter: 'disable-model-invocation'. Default: <see langword="false"/> (the model may invoke it).
 		/// </summary>
 		public bool DisableModelInvocation

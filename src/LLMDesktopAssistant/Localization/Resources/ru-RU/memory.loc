@@ -9,3 +9,7 @@ attachment_mode.writeonly: Только запись
 recording.task: Запись памяти
 retrieval.task: Извлечение памяти
 status.retrieval: Достаём память
+settings.enabled_by_default: Включить неизменённые блоки памяти по умолчанию
+settings.enabled_by_default.hint: При включении блоки памяти без явного переопределения для агента доступны по умолчанию. Снимите флажок, чтобы отключить все неизменённые блоки памяти.
+settings.default_visibility: Видимость по умолчанию
+settings.default_visibility.hint: Блоки памяти без явного задания видимости будут использовать этот уровень видимости в промпте.

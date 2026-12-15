@@ -1,4 +1,6 @@
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents;
+using LLMDesktopAssistant.Agents.Memory;
 using LLMDesktopAssistant.LLM.Services;
 
 namespace LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks
@@ -8,7 +10,8 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks
 	/// </summary>
 	[ChatService(typeof(IPromptSectionStateProvider<MemoryBlocksSectionState>))]
 	public class MemoryBlocksStateProvider(
-		IChatSettingsService chatSettings
+		IChatSettingsService chatSettings,
+		IAddonSetCollector<MemoryBlockInfo> memoryBlockCollector
 		) : IPromptSectionStateProvider<MemoryBlocksSectionState>
 	{
 		/// <inheritdoc/>
@@ -17,15 +20,16 @@ namespace LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks
 		{
 			var options = chatSettings.Settings.Memory.GetEffectiveMemoryOptions();
 			var items = options.EnableMemory && options.ManualControlEnabled && agent.Memory.EnableMemory
-				? agent.Memory.GetEnabledBlocks(chatSettings.Settings)
+				? memoryBlockCollector.GetAddonsForAgent(agent)
+					.Where(b => (b.FactsEnabled || b.LogsEnabled) && (b.AllowsReading() || b.AllowsWriting()))
 					.Select(b => new MemoryBlockItem
 					{
-						Name = b.Block.Name,
-						Description = b.Block.Description,
-						CanRead = b.Attachment.AllowsReading(),
-						CanWrite = b.Attachment.AllowsWriting(),
-						FactsEnabled = b.Block.FactsEnabled,
-						LogsEnabled = b.Block.LogsEnabled
+						Name = b.Name,
+						Description = b.Description,
+						CanRead = b.AllowsReading(),
+						CanWrite = b.AllowsWriting(),
+						FactsEnabled = b.FactsEnabled,
+						LogsEnabled = b.LogsEnabled
 					})
 					.ToList()
 				: [];

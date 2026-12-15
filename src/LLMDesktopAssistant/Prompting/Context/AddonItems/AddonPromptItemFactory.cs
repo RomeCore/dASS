@@ -1,4 +1,7 @@
+using LLMDesktopAssistant.Agents.Memory;
+using LLMDesktopAssistant.Agents.Settings;
 using LLMDesktopAssistant.Agents.SubAgents;
+using LLMDesktopAssistant.Prompting.Context.Providers.MemoryBlocks;
 using LLMDesktopAssistant.Prompting.Context.Providers.Skills;
 using LLMDesktopAssistant.Prompting.Context.Providers.SubAgents;
 using LLMDesktopAssistant.Prompting.Context.Providers.Tools;
@@ -43,6 +46,22 @@ namespace LLMDesktopAssistant.Prompting.Context.AddonItems
 		{
 			Name = addon.Name,
 			Description = addon.Description
+		};
+
+		/// <summary>
+		/// Builds the memory blocks section item of one memory block.
+		/// </summary>
+		/// <param name="addon">The memory block.</param>
+		/// <param name="mode">The access mode the prompt applies to the block.</param>
+		/// <returns>The item the memory blocks section renders.</returns>
+		public MemoryBlockItem CreateMemoryBlock(MemoryBlockInfo addon, MemoryBlockAttachmentMode mode) => new()
+		{
+			Name = addon.Name,
+			Description = addon.Description,
+			CanRead = mode is MemoryBlockAttachmentMode.Standard or MemoryBlockAttachmentMode.ReadOnly,
+			CanWrite = mode is MemoryBlockAttachmentMode.Standard or MemoryBlockAttachmentMode.WriteOnly,
+			FactsEnabled = addon.FactsEnabled,
+			LogsEnabled = addon.LogsEnabled
 		};
 
 		/// <summary>

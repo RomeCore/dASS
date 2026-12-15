@@ -23,7 +23,7 @@ namespace LLMDesktopAssistant.Prompting.Skills
 		public override string Title => "Skills";
 
 		/// <inheritdoc/>
-		public override string UsageHint => "load with `skill-load` by name";
+		public override string UsageHint => "load with `addon-use(\"skills/<name>\")`";
 
 		/// <inheritdoc/>
 		protected override void AppendAddon(StringBuilder builder, SkillInfo skill, AddonSearchDetailLevel level)

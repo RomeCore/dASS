@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents.Memory;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.LLM.Services;
@@ -25,8 +26,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 		/// <param name="memoryFactStore">The store used to clear semantic memory facts.</param>
 		/// <param name="memoryLogStore">The store used to clear episodic memory logs.</param>
 		public MemoryClearToolModule(Chat chat, IChatSettingsService chatSettings, IAgentManagementService agentManager,
-			IMemoryFactStore memoryFactStore, IMemoryLogStore memoryLogStore)
-			: base(chat, chatSettings, agentManager)
+			IAddonSetCollector<MemoryBlockInfo> memoryBlockCollector, IMemoryFactStore memoryFactStore, IMemoryLogStore memoryLogStore)
+			: base(chat, chatSettings, agentManager, memoryBlockCollector)
 		{
 			_memoryFactStore = memoryFactStore;
 			_memoryLogStore = memoryLogStore;

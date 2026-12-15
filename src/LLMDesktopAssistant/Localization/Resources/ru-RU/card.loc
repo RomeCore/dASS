@@ -164,3 +164,11 @@ tools.specifiers.error.argument_tail: «:*» допустим только в к
 tools.specifiers.error.generic: Неверный шаблон: {0}
 tools.arguments: Аргументы инструмента
 tools.arguments.toggle: Показать аргументы инструмента
+
+// =====================================================
+// === Блоки памяти                                  ===
+// =====================================================
+memory.mode: Режим доступа
+memory.embedding_model: Модель эмбеддингов
+memory.facts: Факты
+memory.logs: Логи
