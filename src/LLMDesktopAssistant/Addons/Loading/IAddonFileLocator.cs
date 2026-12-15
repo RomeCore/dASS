@@ -1,3 +1,5 @@
+using LLMDesktopAssistant.Utils.Patterns;
+
 namespace LLMDesktopAssistant.Addons.Loading
 {
 	public interface IAddonFileLocator
@@ -22,6 +24,12 @@ namespace LLMDesktopAssistant.Addons.Loading
 		/// Gets whether to allow short format names for addons.
 		/// </summary>
 		bool AllowShortFormat { get; }
+
+		/// <summary>
+		/// Gets the optional path impact mask applied to paths inside a full-format addon home directory.
+		/// When <see langword="null"/>, everything inside the addon type folder affects the kind.
+		/// </summary>
+		GlobPatternMask? ImpactPathMask => null;
 
 		/// <summary>
 		/// Gets the full format name of the addon file without extension.

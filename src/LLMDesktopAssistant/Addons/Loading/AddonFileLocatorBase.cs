@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Runtime.InteropServices;
+using LLMDesktopAssistant.Utils.Patterns;
 
 namespace LLMDesktopAssistant.Addons.Loading
 {
@@ -16,6 +17,9 @@ namespace LLMDesktopAssistant.Addons.Loading
 
 		/// <inheritdoc/>
 		public abstract string? FullFormatName { get; }
+
+		/// <inheritdoc/>
+		public virtual GlobPatternMask? ImpactPathMask => null;
 
 		/// <summary>
 		/// Whether use a name deduplication mechanism to avoid loading duplicate addons.

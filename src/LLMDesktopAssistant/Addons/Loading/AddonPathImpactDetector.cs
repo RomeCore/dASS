@@ -1,6 +1,7 @@
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.Utils;
 using LLMDesktopAssistant.Utils.Files;
+using LLMDesktopAssistant.Utils.Patterns;
 
 namespace LLMDesktopAssistant.Addons.Loading
 {
@@ -82,7 +83,7 @@ namespace LLMDesktopAssistant.Addons.Loading
 				{
 					var segments = SplitPath(folder);
 					if (segments.Length > 0)
-						layouts.Add(new AddonPathLayout(kind, segments));
+						layouts.Add(new AddonPathLayout(kind, segments, locator.ImpactPathMask));
 				}
 			}
 
@@ -213,7 +214,14 @@ namespace LLMDesktopAssistant.Addons.Loading
 					}
 				}
 
-				if (matches)
+				if (!matches)
+					continue;
+
+				// The mask only applies to paths inside a full-format addon home directory: the addon folder
+				// itself (one segment after the type folder) and short-format files always affect the kind.
+				var remaining = relative[layout.Segments.Length..];
+				if (remaining.Length <= 1 || layout.ImpactMask is null ||
+					layout.ImpactMask.Matches(remaining[1..]))
 					result |= layout.Kind;
 			}
 
@@ -411,6 +419,6 @@ namespace LLMDesktopAssistant.Addons.Loading
 		/// Represents an addon type layout: the folder segments (relative to a pack root) that belong
 		/// to the addon kind, e.g. ['skills'] or ['scripts', 'lua'].
 		/// </summary>
-		private readonly record struct AddonPathLayout(AddonKind Kind, string[] Segments);
+		private readonly record struct AddonPathLayout(AddonKind Kind, string[] Segments, GlobPatternMask? ImpactMask);
 	}
 }
