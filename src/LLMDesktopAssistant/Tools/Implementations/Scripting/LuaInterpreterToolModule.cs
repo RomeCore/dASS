@@ -36,7 +36,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 				Name = "lua-execute",
 				Description = $"""
 					# MAIN INFO
-					Lua is executing using AsyncLua 5.5+{typeof(LuaState).Assembly.GetName().Version?.ToString() ?? ""}.
+					Lua is executing using AsyncLua {typeof(LuaState).Assembly.GetName().Version?.ToString() ?? ""}.
 					Executes Lua and returns the script result along with messages printed by 'print' function
 					(the `dass.tool.result.write` works in a similar way).
 					Lua has the API to interact with the application (called dASS).
