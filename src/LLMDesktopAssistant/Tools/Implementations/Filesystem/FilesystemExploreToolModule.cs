@@ -51,7 +51,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			string? path)
 		{
 			path ??= "?";
-			ctx.Call.SetStatus(MaterialIconKind.File, $"**{path.MarkdownEscape()}**");
+			ctx.Call.SetStatus(MaterialIconKind.File, $"**{path.MarkupEscape()}**");
 			return StreamingToolAnalysisResult.Continue;
 		}
 
@@ -98,7 +98,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					if (secrets.HasSecrets)
 					{
 						ctx.Call.SetStatus(directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode,
-							Locale.Format("tool.status.fs-read_entry.secrets", $"**{path}**"));
+							Locale.Format("tool.status.fs-read_entry.secrets", $"**{path.MarkupEscape()}**"));
 
 						return new PreviewToolExecutionResult
 						{
@@ -108,7 +108,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 						};
 					}
 
-					ctx.Call.SetStatus(directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode, $"**{path.MarkdownEscape()}**");
+					ctx.Call.SetStatus(directoryExists ? MaterialIconKind.FileEye : MaterialIconKind.FileCode, $"**{path.MarkupEscape()}**");
 
 					return new PreviewToolExecutionResult
 					{
@@ -120,7 +120,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 				if (directoryExists)
 				{
-					ctx.Call.SetStatus(MaterialIconKind.Folder, $"**{path.MarkdownEscape()}**");
+					ctx.Call.SetStatus(MaterialIconKind.Folder, $"**{path.MarkupEscape()}**");
 
 					return new PreviewToolExecutionResult
 					{
@@ -129,7 +129,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					};
 				}
 
-				ctx.Call.SetStatus(MaterialIconKind.FileTextError, $"**{path.MarkdownEscape()}**");
+				ctx.Call.SetStatus(MaterialIconKind.FileTextError, $"**{path.MarkupEscape()}**");
 				ctx.Call.SetResult($"No such file or directory found: '{path}'.");
 
 				return new PreviewToolExecutionResult
@@ -172,7 +172,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 			[DefaultValue(new string[]{ ".git", Directories.WorkingHome })]
 			string[]? ignoreDirectories = null)
 		{
-			ctx.Call.SetStatus(MaterialIconKind.FileEye, $"**{path.MarkdownEscape()}**");
+			ctx.Call.SetStatus(MaterialIconKind.FileEye, $"**{path.MarkupEscape()}**");
 
 			return await Task.Run(() =>
 			{
@@ -205,13 +205,13 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 
 						if (directoryExists)
 						{
-							ctx.Call.SetStatus(MaterialIconKind.FolderEye, $"**{path.MarkdownEscape()}**");
+							ctx.Call.SetStatus(MaterialIconKind.FolderEye, $"**{path.MarkupEscape()}**");
 						}
 						else
 						{
 							ctx.Call.SetStatus(MaterialIconKind.FileEye, endShown == totalLines ?
-								(startLine == 1 ? $"**{path}**" : $"**{path}** *({startLine}~{endShown})*") :
-								$"**{path}** *({startLine}~{endShown} / {totalLines})*");
+								(startLine == 1 ? $"**{path.MarkupEscape()}**" : $"**{path.MarkupEscape()}** *({startLine}~{endShown})*") :
+								$"**{path.MarkupEscape()}** *({startLine}~{endShown} / {totalLines})*");
 						}
 
 						if (lines.Count == 0)
@@ -338,7 +338,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 							int startEntry = offset;
 							int totalEntries = totalCount;
 							int endEntry = Math.Min(offset + maxEntries, totalEntries);
-							string boldDirName = string.IsNullOrWhiteSpace(path) ? "" : $"**{path}**";
+							string boldDirName = string.IsNullOrWhiteSpace(path) ? "" : $"**{path.MarkupEscape()}**";
 							ctx.Call.SetStatusTitle(endEntry == totalEntries ?
 								(startEntry == 0 ? boldDirName : $"{boldDirName} *({startEntry}~{endEntry})*") :
 								$"{boldDirName} *({startEntry}~{endEntry} / {totalEntries})*");
@@ -346,7 +346,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 					}
 					if (!anyExists)
 					{
-						ctx.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{path.MarkdownEscape()}**");
+						ctx.Call.SetStatus(MaterialIconKind.FileDocumentError, $"**{path.MarkupEscape()}**");
 						ctx.Call.SetResult($"No such file or directory found: '{path}'.");
 						return ToolExecutionResult.Failed;
 					}
