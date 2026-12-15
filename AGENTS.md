@@ -424,6 +424,99 @@ directly under `.llmassist/`; find the latest with `fs-glob '.llmassist/handoffs
 When continuing a multi-session effort, read the latest handoff first: it points to the spec, plan,
 tickets and commits instead of repeating them.
 
+## Help documentation (`docs/help/`)
+
+`docs/help/` is the built-in help: the same markdown pages the Help viewer shows and that agents read
+through `addon-search` and `addon-info`. Every page is written for **both** audiences at once.
+
+Two areas, two jobs:
+
+- `docs/help/addons/*` - the **user guide**: what a thing is, why to use it, how it looks and behaves in
+  the UI, how to configure it, how to fix it. Written for a user who has never seen the dASS source and
+  does not know any internal names.
+- `docs/help/authoring/*` - the **author reference**: the complete file format, frontmatter fields,
+  schemas, body contracts and pitfalls, so an agent can create or fix an addon file without reading
+  the C# source or `.agents/skills/`. The common frontmatter fields live once in
+  `authoring/frontmatter.md`; do not repeat them on every kind page.
+
+An agent must be able to answer "where is this setting, what does this button do" by reading the user
+page, and answer "what fields does this file need, what does the body return" by reading the authoring
+page. A page that only makes sense with the source open is not finished.
+
+### Isolation: what may appear where
+
+User pages (`addons/`) speak only about what the user sees and does:
+
+- UI section paths and labels exactly as they appear in localization (for the page's language);
+- file locations, file extensions, the public frontmatter fields, folders, commands the user types;
+- user-visible behaviour, defaults, inheritance, reload behaviour, diagnostics and fixes.
+
+Never put in a user page: C# class or interface names (`AddonSetCollectorBase`, `LuaService`), code
+properties and ordering fields (`OverrideOrder`, `Order`, `IsFixed`, `Change`, `Key`), manager or cache
+invalidation, DI scope names, database/storage details, log line internals, function signatures, or any
+other implementation detail. If a sentence names something the user cannot see in the UI or in an addon
+file, it belongs in `authoring/`, not in `addons/`.
+
+Authoring pages may name the addon file contract - frontmatter keys, glob patterns, event names, API
+functions, version restrictions, diagnostics - but still not the dASS C# structure behind it. "What the
+body receives and returns" belongs there; "how the host implements it" does not.
+
+Every factual claim is checked against code and localization before it is written. Examples: the Lua
+engine is **AsyncLua** (`await` works), the process API is `process.exec` (returns a handle immediately;
+`await handle:wait()`), versioning is `metadata.version` with dependency restrictions, `/addon-reload` is
+an emergency command (ordinary edits are picked up automatically), `/lua-reset` touches Lua only. Do not
+repeat a skill or an old doc blindly - skills can lag behind the code.
+
+### Readability
+
+- **Context first.** Start a page with what the thing is and when a user would want it. Never open with
+  a bare internal sentence or a compressed summary that assumes the reader knows the pipeline
+  ("a tool batch ends", "managers are invalidated").
+- **Explain a term at first use.** Frontmatter, addon pack, scriptable addon, sub-agent, live-tail,
+  supersede, namespace, hook verdict - one short clause in the page's own words.
+- **Full sentences and scenarios.** Say what happens to the user and how to see it. Examples beat
+  abstractions; one concrete command or file goes with every non-obvious rule.
+- **The same page serves an agent.** Each page has a short "If you are an agent" section where the agent
+  would act differently from the user (what to read, what to create, that it cannot run a context or a
+  command). Do not write separate agent pages.
+- **Keep the skeleton.** User page: what it is / where files live / how it behaves / configuring in the
+  UI / troubleshooting / If you are an agent / See also. Authoring page: file and name / fields table /
+  body contract / lifecycle and limits / checking and common mistakes / See also. Omit empty sections,
+  keep the order.
+- Cross-link in both directions: `addons/<kind>` links to `authoring/<kind>`, and the authoring page
+  links back; `authoring.md` and `addons.md` list every kind.
+
+### Files, language and metadata
+
+- Every page exists twice: neutral `name.md` (English) and `name.ru-RU.md` (Russian). Both carry the
+  same structure, links and facts; a page is ready only when both exist.
+- Frontmatter is mandatory: `order`, `description`, `tags`. Neutral tags are English only; `.ru-RU.md`
+  tags include the Russian words the user/agent will search for plus file identifiers (`SKILL.md`,
+  `tools/`). Never put Cyrillic tags in the neutral file.
+- `description` is a complete sentence describing the page for the addon catalogue; the first prose
+  line is still an introduction, not a substitute for `description`.
+- Short dash `-`, not the long dash, in every help file. UI paths use the arrow `→`.
+- Links are relative markdown links. Check that every target exists; links are resolved against the
+  page folder and stay inside the same help tree scope.
+
+### Mandatory checklist before finishing help work
+
+- [ ] Every touched kind has both `addons/<kind>.md` and `addons/<kind>.ru-RU.md`; every authoring
+      change has both `authoring/<kind>.md` and `.ru-RU.md`.
+- [ ] Frontmatter present with `order`, `description`, `tags`; neutral tags contain no Cyrillic, RU tags
+      contain Russian search words.
+- [ ] Every UI path, button, checkbox and option name matches the localization in that language.
+- [ ] Every API, frontmatter field, command and restriction exists and behaves as written (checked in
+      code/loc); examples use the real async style (`process.exec` + `await h:wait()`, AsyncLua `await`).
+- [ ] User pages contain no C# names, internal fields (`OverrideOrder`, `IsFixed`, ...), manager
+      invalidation, DI, storage or source structure.
+- [ ] Contract tables live in `authoring/` only; user pages keep only a minimal example and a link to the
+      authoring page; common fields are not duplicated across kind pages.
+- [ ] Each page opens with context, explains terms at first use, and has the "If you are an agent"
+      section where relevant.
+- [ ] Relative links resolve in both languages; back-links between `addons/` and `authoring/` exist.
+- [ ] No long dash; RU and EN pages say the same thing.
+
 ## Docs map
 
 - `GLOSSARY.md` at the repo root - domain vocabulary; ADRs in `docs/adr/`.
