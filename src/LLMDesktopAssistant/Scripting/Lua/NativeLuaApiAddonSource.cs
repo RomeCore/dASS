@@ -15,6 +15,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			Enabled = true,
 			OverrideOrder = 1,
 			IsNative = true,
+			IsFixed = api.IsFixed,
 			Name = api.Name,
 			NameKey = api.NameKey,
 			Description = api.Description,

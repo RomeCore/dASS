@@ -16,6 +16,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public abstract string Name { get; }
 
 		/// <summary>
+		/// Whether this Lua API cannot be disabled in addon settings.
+		/// </summary>
+		public virtual bool IsFixed => false;
+
+		/// <summary>
 		/// Gets the localized, display name of the API.
 		/// </summary>
 		public virtual LocaleKeyBase NameKey => field ??= Locale.GetConstKey(Name);

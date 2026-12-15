@@ -16,6 +16,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string Name => "dass";
 
 		/// <inheritdoc/>
+		public override bool IsFixed => true;
+
+		/// <inheritdoc/>
 		public override string Description => "Application-level utilities: the application version and the current chat's working directory.";
 
 		/// <inheritdoc/>

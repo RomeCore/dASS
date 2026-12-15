@@ -15,6 +15,8 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 	/// <inheritdoc/>
 	public override string Name => "asynclua";
 
+	public override bool IsFixed => true;
+
 	/// <inheritdoc/>
 	public override string Description => "Reference for the AsyncLua language extensions: async/await, tasks, locks, try/catch and augmented assignment.";
 
