@@ -1,6 +1,7 @@
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API;
 
@@ -426,6 +427,9 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 		    print("Operation failed:", result)
 		end
 		""".Replace("$ASYNCLUA_VER", typeof(LuaState).Assembly.GetName().Version?.ToString() ?? "");
+
+	public override SemanticVersion Version => SemanticVersion.From(typeof(LuaState).Assembly.GetName().Version
+		?? throw new InvalidOperationException("AsyncLua's version not found"));
 
 	public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 	{

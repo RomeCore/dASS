@@ -207,7 +207,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 									metadatas.Add(new TargetModelFamilyMetadata(value));
 									break;
 								case "version":
-									metadatas.Add(new VersionMetadata(Version.Parse(value)));
+									metadatas.Add(new VersionMetadata(System.Version.Parse(value)));
 									break;
 								default:
 									metadatas.Add(new AdditionalMetadata(key, value));

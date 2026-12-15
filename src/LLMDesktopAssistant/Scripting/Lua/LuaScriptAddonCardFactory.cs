@@ -108,9 +108,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			AddParametersBlock(context, elements);
 
 			var addon = context.Addon;
-			var dependencies = addon.Dependencies
+			var dependencies = addon.Dependencies.Select(entry => entry.ToString())
 				.Concat(addon.OptionalDependencies.Select(entry =>
-					Locale.Format("card.scripts.dependencies.optional", entry)));
+					Locale.Format("card.scripts.dependencies.optional", entry.ToString())));
 					
 			AddChipsBlock(elements, Locale.GetKey("card.scripts.dependencies"), MaterialIconKind.LinkVariant,
 				dependencies, BlockOrder + 5);

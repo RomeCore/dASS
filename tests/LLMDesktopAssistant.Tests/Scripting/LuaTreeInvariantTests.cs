@@ -36,8 +36,8 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				Enabled = true,
 				IsNative = false,
 				Body = body,
-				Dependencies = [.. dependencies ?? []],
-				OptionalDependencies = [.. optionalDependencies ?? []],
+				Dependencies = [.. (dependencies ?? []).Select(AddonDependency.Parse)],
+				OptionalDependencies = [.. (optionalDependencies ?? []).Select(AddonDependency.Parse)],
 				Loader = (globals, table, lua) =>
 					{
 						log.Add($"load:{name}");

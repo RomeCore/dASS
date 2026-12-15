@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Scripting.Lua;
 
 namespace LLMDesktopAssistant.Tests.Scripting
@@ -11,7 +12,8 @@ namespace LLMDesktopAssistant.Tests.Scripting
 	public class LuaScriptLoadPlanTests
 	{
 		private static LuaScriptInfo Script(string name, string? ns = null, int order = 0,
-			string[]? dependencies = null, string[]? optionalDependencies = null, bool isNative = false) =>
+			string[]? dependencies = null, string[]? optionalDependencies = null, bool isNative = false,
+			string? version = null) =>
 			new()
 			{
 				Name = name,
@@ -19,8 +21,12 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				Order = order,
 				Enabled = true,
 				IsNative = isNative,
-				Dependencies = [.. dependencies ?? []],
-				OptionalDependencies = [.. optionalDependencies ?? []]
+				Metadata = version is null
+					? []
+					: new Dictionary<AddonMetadataType, string> { [AddonMetadataType.Version] = version }
+						.ToImmutableDictionary(),
+				Dependencies = [.. (dependencies ?? []).Select(AddonDependency.Parse)],
+				OptionalDependencies = [.. (optionalDependencies ?? []).Select(AddonDependency.Parse)]
 			};
 
 		[Fact]
@@ -74,8 +80,8 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			Assert.Contains("library", plan.Blocked);
 			Assert.Contains("app", plan.Blocked);
-			Assert.Equal("nope", plan.MissingDependencies["library"]);
-			Assert.Equal("library", plan.MissingDependencies["app"]);
+			Assert.Equal("nope", plan.MissingDependencies["library"].DependencyName);
+			Assert.Equal("library", plan.MissingDependencies["app"].DependencyName);
 		}
 
 		[Fact]
@@ -161,6 +167,70 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			Assert.Empty(plan.Dependencies["gitlib"]);
 			Assert.Empty(plan.Blocked);
 			Assert.Empty(plan.Cycles);
+		}
+
+		[Fact]
+		public void VersionRestriction_AcceptsMatchingDependency()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", dependencies: ["base >=1.0.0"]),
+				Script("base", version: "1.2.0")
+			]);
+
+			Assert.Equal(["base", "app"], plan.Order);
+			Assert.Empty(plan.Blocked);
+		}
+
+		[Fact]
+		public void VersionRestriction_BlocksOnMismatchAndKeepsTheEntry()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", dependencies: ["base >=2.0.0"]),
+				Script("base", version: "1.2.0")
+			]);
+
+			Assert.Contains("app", plan.Blocked);
+			Assert.DoesNotContain("base", plan.Blocked);
+			var entry = plan.MissingDependencies["app"];
+			Assert.Equal("base", entry.DependencyName);
+			Assert.NotNull(entry.VersionRestrictions);
+		}
+
+		[Fact]
+		public void VersionRestriction_RejectsDependencyWithoutVersion()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", dependencies: ["base >=1.0.0"]),
+				Script("base")
+			]);
+
+			Assert.Contains("app", plan.Blocked);
+		}
+
+		[Fact]
+		public void VersionRestriction_FiltersNamespaceCandidates()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", dependencies: ["ns$lib >=2.0.0"]),
+				Script("old", ns: "lib", version: "1.0.0"),
+				Script("new", ns: "lib", version: "2.1.0")
+			]);
+
+			Assert.Equal(["new"], plan.Dependencies["app"]);
+			Assert.Empty(plan.Blocked);
+		}
+
+		[Fact]
+		public void OptionalDependency_VersionMismatchIsIgnored()
+		{
+			var plan = LuaScriptLoadPlan.Build([
+				Script("app", optionalDependencies: ["base >=2.0.0"]),
+				Script("base", version: "1.0.0")
+			]);
+
+			Assert.Empty(plan.Blocked);
+			Assert.Empty(plan.Dependencies["app"]);
+			Assert.DoesNotContain("base", plan.AffectedDependencies["app"]);
 		}
 	}
 }

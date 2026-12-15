@@ -58,6 +58,11 @@ namespace LLMDesktopAssistant.Addons.Parsers.Frontmatter
 				return (AddonFrontmatterPropertyParser<T>)(object)AddonFrontmatterToolListPropertyParser.Instance;
 			}
 
+			if (typeof(T) == typeof(ImmutableList<AddonDependency>))
+			{
+				return (AddonFrontmatterPropertyParser<T>)(object)AddonFrontmatterDependencyListPropertyParser.Instance;
+			}
+
 			if (typeof(T) == typeof(JsonObject))
 			{
 				return (AddonFrontmatterPropertyParser<T>)(object)AddonFrontmatterJsonObjectPropertyParser.Instance;

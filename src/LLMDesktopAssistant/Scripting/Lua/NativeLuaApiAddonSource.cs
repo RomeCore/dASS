@@ -1,3 +1,4 @@
+using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Sources;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.Scripting.Lua.API;
@@ -20,6 +21,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			DescriptionKey = api.DescriptionKey,
 			Namespace = api.Namespace ?? string.Empty,
 			Manuals = api.Manuals,
+			Metadata = new Dictionary<AddonMetadataType, string>
+			{
+				[AddonMetadataType.Version] = api.Version.ToString()
+			}.ToImmutableDictionary(),
 			Loader = (globals, ns, lua) => api.Populate(globals, ns!, lua)
 		}));
 }

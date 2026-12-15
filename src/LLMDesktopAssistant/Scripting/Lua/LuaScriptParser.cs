@@ -33,8 +33,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			addon.IsNative = false;
 			addon.Namespace = frontmatter.Get<string?>("namespace");
 			addon.Manuals = frontmatter.Get<string?>("manuals");
-			addon.Dependencies = frontmatter.Get("dependencies", ImmutableList<string>.Empty);
-			addon.OptionalDependencies = frontmatter.Get("optional-dependencies", ImmutableList<string>.Empty);
+			addon.Dependencies = frontmatter.Get("dependencies", ImmutableList<AddonDependency>.Empty);
+			addon.OptionalDependencies = frontmatter.Get("optional-dependencies", ImmutableList<AddonDependency>.Empty);
 
 			addon.Loader = (globals, ns, lua) =>
 			{

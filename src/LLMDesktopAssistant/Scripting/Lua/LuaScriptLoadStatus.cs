@@ -46,7 +46,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// The dependency exists and is valid, but it is switched off in this chat.
 		/// </summary>
-		Disabled
+		Disabled,
+
+		/// <summary>
+		/// The dependency exists, but none of its versions satisfies the declared restrictions.
+		/// </summary>
+		VersionMismatch
 	}
 
 	/// <summary>

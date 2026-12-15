@@ -116,6 +116,7 @@ scripts.status.block.attempt: Last attempt: {0}
 scripts.status.reason.missing: not found
 scripts.status.reason.invalid: found, but it failed to parse
 scripts.status.reason.disabled: found, but it is disabled in this chat
+scripts.status.reason.version-mismatch: found, but its version does not match
 scripts.group.failed: Not loaded: {0}
 scripts.group.blocked: Blocked: {0}
 

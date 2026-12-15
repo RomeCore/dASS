@@ -1,3 +1,5 @@
+using LLMDesktopAssistant.Addons;
+
 namespace LLMDesktopAssistant.Scripting.Lua
 {
 	/// <summary>
@@ -5,8 +7,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 	/// </summary>
 	/// <remarks>
 	/// An entry of <see cref="LuaScriptInfo.Dependencies"/> is a script key (or name/alias) or <c>ns$namespace</c>,
-	/// which stands for every script publishing into that exact namespace. Native API parts are loaded before the
-	/// file scripts, then hard dependencies before their dependents; a component that depends on itself through a
+	/// which stands for every script publishing into that exact namespace. A version restriction filters the
+	/// candidates down to the scripts whose version satisfies it, so a mismatch blocks just like a missing target. Native API parts are
+	/// loaded before the file scripts, then hard dependencies before their dependents; a component that depends on itself through a
 	/// cycle is collapsed and ordered by <c>(Order, Name, Key)</c>, and the component is reported in <see cref="Cycles"/>.
 	/// <see cref="LuaScriptInfo.OptionalDependencies"/> only pulls a script earlier when that does not break the order
 	/// the hard edges already impose, and never blocks anything.
@@ -16,7 +19,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private const string NamespacePrefix = "ns$";
 
 		private LuaScriptLoadPlan(IReadOnlyList<string> order, IReadOnlySet<string> blocked,
-			IReadOnlyDictionary<string, string> missingDependencies,
+			IReadOnlyDictionary<string, AddonDependency> missingDependencies,
+			IReadOnlyDictionary<string, AddonDependency> directMissingDependencies,
 			IReadOnlyDictionary<string, IReadOnlyList<string>> dependencies,
 			IReadOnlyDictionary<string, IReadOnlyList<string>> affectedDependencies,
 			IReadOnlyList<IReadOnlyList<string>> cycles)
@@ -24,6 +28,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			Order = order;
 			Blocked = blocked;
 			MissingDependencies = missingDependencies;
+			DirectMissingDependencies = directMissingDependencies;
 			Dependencies = dependencies;
 			AffectedDependencies = affectedDependencies;
 			Cycles = cycles;
@@ -41,9 +46,15 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public IReadOnlySet<string> Blocked { get; }
 
 		/// <summary>
-		/// Gets, per blocked key, the name of the dependency that is to blame.
+		/// Gets, per blocked key, the dependency that is to blame: the declared entry for a direct miss or the
+		/// culprit script key for a propagated block.
 		/// </summary>
-		public IReadOnlyDictionary<string, string> MissingDependencies { get; }
+		public IReadOnlyDictionary<string, AddonDependency> MissingDependencies { get; }
+
+		/// <summary>
+		/// Gets, per directly blocked key, the declared dependency entry that could not be resolved.
+		/// </summary>
+		internal IReadOnlyDictionary<string, AddonDependency> DirectMissingDependencies { get; }
 
 		/// <summary>
 		/// Gets the resolved hard dependencies of every key, used to find the dependents of a changed script.
@@ -82,18 +93,26 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				members.Add(script.Key);
 			}
 
-			List<string> Resolve(string entry)
+			List<string> Resolve(AddonDependency entry)
 			{
-				if (entry.StartsWith(NamespacePrefix, StringComparison.Ordinal))
-					return byNamespace.GetValueOrDefault(entry[NamespacePrefix.Length..]) ?? [];
-				if (byKey.ContainsKey(entry))
-					return [entry];
-				return byName.TryGetValue(entry, out var key) ? [key] : [];
+				var name = entry.DependencyName;
+				List<string> candidates;
+				if (name.StartsWith(NamespacePrefix, StringComparison.Ordinal))
+					candidates = byNamespace.GetValueOrDefault(name[NamespacePrefix.Length..]) ?? [];
+				else if (byKey.ContainsKey(name))
+					candidates = [name];
+				else
+					candidates = byName.TryGetValue(name, out var key) ? [key] : [];
+
+				if (entry.VersionRestrictions is not null)
+					candidates = candidates.Where(key => MatchesVersion(byKey[key], entry)).ToList();
+
+				return candidates;
 			}
 
 			var hard = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 			var soft = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-			var missing = new Dictionary<string, string>(StringComparer.Ordinal);
+			var missing = new Dictionary<string, AddonDependency>(StringComparer.Ordinal);
 
 			foreach (var script in scripts)
 			{
@@ -123,7 +142,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			}
 
 			var blocked = new HashSet<string>(missing.Keys, StringComparer.Ordinal);
-			var blockedBy = new Dictionary<string, string>(missing, StringComparer.Ordinal);
+			var blockedBy = new Dictionary<string, AddonDependency>(missing, StringComparer.Ordinal);
 			bool grew;
 			do
 			{
@@ -138,7 +157,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 						continue;
 
 					blocked.Add(script.Key);
-					blockedBy[script.Key] = culprit;
+					blockedBy[script.Key] = new AddonDependency(culprit, null);
 					grew = true;
 				}
 			} while (grew);
@@ -148,8 +167,18 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				StringComparer.Ordinal);
 			var affectedDependencies = hard.ToDictionary(pair => pair.Key,
 				pair => (IReadOnlyList<string>)[.. pair.Value, .. soft[pair.Key]], StringComparer.Ordinal);
-			return new LuaScriptLoadPlan(order, blocked, blockedBy, dependencies, affectedDependencies, cycles);
+			return new LuaScriptLoadPlan(order, blocked, blockedBy, missing, dependencies, affectedDependencies, cycles);
 		}
+
+		/// <summary>
+		/// Determines whether the script's version satisfies the dependency's version restrictions.
+		/// </summary>
+		/// <param name="script">The candidate script to check.</param>
+		/// <param name="dependency">The declared dependency carrying the restrictions.</param>
+		/// <returns>True when the dependency has no restrictions or the script's version is allowed.</returns>
+		internal static bool MatchesVersion(LuaScriptInfo script, AddonDependency dependency) =>
+			dependency.VersionRestrictions is null
+			|| (script.Version is { } version && dependency.VersionRestrictions.IsVersionAllowed(version));
 
 		/// <summary>
 		/// Collapses the hard-edge cycles into components and walks them so that a dependency is always emitted

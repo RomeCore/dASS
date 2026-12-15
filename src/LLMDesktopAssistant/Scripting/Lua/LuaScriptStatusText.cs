@@ -128,6 +128,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			LuaScriptBlockedReason.Invalid => Locale.Get("card.scripts.status.reason.invalid"),
 			LuaScriptBlockedReason.Disabled => Locale.Get("card.scripts.status.reason.disabled"),
+			LuaScriptBlockedReason.VersionMismatch => Locale.Get("card.scripts.status.reason.version-mismatch"),
 			_ => Locale.Get("card.scripts.status.reason.missing")
 		};
 

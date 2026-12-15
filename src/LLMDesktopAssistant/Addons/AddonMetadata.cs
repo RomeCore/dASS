@@ -1,3 +1,7 @@
+using System.Text.Json.Serialization;
+using LiteDB;
+using YamlDotNet.Serialization;
+
 namespace LLMDesktopAssistant.Addons
 {
 	public class AddonMetadata : Freezable
@@ -11,6 +15,14 @@ namespace LLMDesktopAssistant.Addons
 			get;
 			set => SetProperty(ref field, value);
 		} = [];
+
+		/// <summary>
+		/// The version number of the addon.
+		/// </summary>
+		[JsonIgnore]
+		[BsonIgnore]
+		[YamlIgnore]
+		public string? Version => Metadata.GetValueOrDefault(AddonMetadataType.Version);
 
 		/// <summary>
 		/// The additional metadata associated with the addon.

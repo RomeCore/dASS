@@ -1,5 +1,6 @@
 ﻿using AsyncLua.Values;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
@@ -39,6 +40,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// These are used for LLM to understand what functions/properties are available in this API.
 		/// </summary>
 		public virtual string? Manuals => null;
+
+		/// <summary>
+		/// Gets the version of this API. Defaults to the current application version.
+		/// </summary>
+		public virtual SemanticVersion Version => SemanticVersion.From(App.Version);
 
 		/// <summary>
 		/// Populates the given Lua table with this API's functions and properties.

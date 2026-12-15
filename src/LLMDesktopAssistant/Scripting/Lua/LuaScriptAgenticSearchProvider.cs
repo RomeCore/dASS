@@ -84,6 +84,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			{
 				LuaScriptBlockedReason.Invalid => "failed to parse",
 				LuaScriptBlockedReason.Disabled => "is disabled in this chat",
+				LuaScriptBlockedReason.VersionMismatch => "has an incompatible version",
 				_ => "does not exist"
 			};
 

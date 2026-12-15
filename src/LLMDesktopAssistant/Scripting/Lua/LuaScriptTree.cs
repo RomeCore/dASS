@@ -367,7 +367,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			// Optional dependencies count as declared too: the author named the relationship even though a missing
 			// target must not block the load, so reading its namespace is not an undeclared dependency.
-			IReadOnlyList<string> declared = [.. script.Dependencies, .. script.OptionalDependencies];
+			IReadOnlyList<string> declared = [
+				.. script.Dependencies.Select(dependency => dependency.DependencyName),
+				.. script.OptionalDependencies.Select(dependency => dependency.DependencyName)];
 
 			// The load is the script's only input surface: `params` exists while the body runs and never leaks
 			// into the shared state or into the next script. The target is resolved before the load starts, so it has
@@ -494,7 +496,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			foreach (var key in plan.Blocked)
 				if (_blocked.Add(key) && plan.MissingDependencies.TryGetValue(key, out var dependency))
 					Log.Error("Lua script '{Script}' is not loaded: dependency '{Dependency}' is not available",
-						key, dependency);
+						key, dependency.ToString());
 		}
 
 		/// <summary>
@@ -543,18 +545,21 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var chain = new List<string>();
 			var current = key;
-			string? entry = null;
+			AddonDependency? entry = null;
 
-			while (plan.MissingDependencies.TryGetValue(current, out var culprit) && chain.Count < 16)
+			while (chain.Count < 16)
 			{
-				if (!plan.Blocked.Contains(culprit))
+				if (plan.DirectMissingDependencies.TryGetValue(current, out var direct))
 				{
-					entry = culprit;
+					entry = direct;
 					break;
 				}
 
-				chain.Add(culprit);
-				current = culprit;
+				if (!plan.MissingDependencies.TryGetValue(current, out var culprit))
+					break;
+
+				chain.Add(culprit.DependencyName);
+				current = culprit.DependencyName;
 			}
 
 			if (entry is null)
@@ -563,36 +568,45 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			var reason = available is null
 				? LuaScriptBlockedReason.Missing
-				: ResolveBlockedReason(entry, available);
+				: ResolveBlockedReason(entry.Value, available);
 
-			return LuaScriptLoadStatus.Blocked(key, script.IsNative, entry, reason, [.. chain]);
+			return LuaScriptLoadStatus.Blocked(key, script.IsNative, entry.Value.ToString(), reason, [.. chain]);
 		}
 
 		/// <summary>
-		/// Decides whether the unresolved entry names an addon that is missing, broken or switched off.
+		/// Decides whether the unresolved entry names an addon that is missing, broken, switched off or of a
+		/// version that does not satisfy the dependency.
 		/// </summary>
-		private static LuaScriptBlockedReason ResolveBlockedReason(string entry, AddonSet<LuaScriptInfo> available)
+		private static LuaScriptBlockedReason ResolveBlockedReason(AddonDependency entry, AddonSet<LuaScriptInfo> available)
 		{
 			const string namespacePrefix = "ns$";
 
+			var name = entry.DependencyName;
 			IEnumerable<LuaScriptInfo> candidates;
-			if (entry.StartsWith(namespacePrefix, StringComparison.Ordinal))
+			if (name.StartsWith(namespacePrefix, StringComparison.Ordinal))
 			{
-				var ns = entry[namespacePrefix.Length..];
+				var ns = name[namespacePrefix.Length..];
 				candidates = available.Where(script =>
 					string.Equals(script.Namespace ?? string.Empty, ns, StringComparison.Ordinal));
 			}
 			else
 			{
 				candidates = available.Where(script =>
-					string.Equals(script.Key, entry, StringComparison.Ordinal)
-					|| string.Equals(script.Name, entry, StringComparison.OrdinalIgnoreCase)
-					|| script.Aliases.Contains(entry, StringComparer.OrdinalIgnoreCase));
+					string.Equals(script.Key, name, StringComparison.Ordinal)
+					|| string.Equals(script.Name, name, StringComparison.OrdinalIgnoreCase)
+					|| script.Aliases.Contains(name, StringComparer.OrdinalIgnoreCase));
 			}
 
 			var resolved = candidates.ToList();
 			if (resolved.Count == 0)
 				return LuaScriptBlockedReason.Missing;
+
+			if (entry.VersionRestrictions is not null)
+			{
+				resolved = resolved.Where(script => LuaScriptLoadPlan.MatchesVersion(script, entry)).ToList();
+				if (resolved.Count == 0)
+					return LuaScriptBlockedReason.VersionMismatch;
+			}
 
 			// An addon present in the available set but never in the effective one is either broken or switched off;
 			// the two need different fixes, so the status keeps them apart.

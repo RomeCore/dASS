@@ -116,6 +116,7 @@ scripts.status.block.attempt: Последняя попытка: {0}
 scripts.status.reason.missing: не найдена
 scripts.status.reason.invalid: найдена, но не разбирается
 scripts.status.reason.disabled: найдена, но выключена в этом чате
+scripts.status.reason.version-mismatch: найдена, но версия не подходит
 scripts.group.failed: Не загружено: {0}
 scripts.group.blocked: Заблокировано: {0}
 

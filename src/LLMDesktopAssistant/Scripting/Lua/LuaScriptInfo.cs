@@ -1,5 +1,4 @@
-﻿using System.Collections.Immutable;
-using AsyncLua.Values;
+﻿using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 
 namespace LLMDesktopAssistant.Scripting.Lua
@@ -39,7 +38,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// The scripts and namespaces this script needs loaded before it runs. An entry is a script key, or
 		/// <c>ns$namespace</c> for every script publishing into that exact namespace.
 		/// </summary>
-		public ImmutableList<string> Dependencies
+		public ImmutableList<AddonDependency> Dependencies
 		{
 			get;
 			set => SetProperty(ref field, value);
@@ -49,7 +48,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// The scripts and namespaces that should be loaded before this script when they exist, but whose absence
 		/// does not block it.
 		/// </summary>
-		public ImmutableList<string> OptionalDependencies
+		public ImmutableList<AddonDependency> OptionalDependencies
 		{
 			get;
 			set => SetProperty(ref field, value);
