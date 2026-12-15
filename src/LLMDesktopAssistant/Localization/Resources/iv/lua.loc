@@ -47,7 +47,7 @@ api.os.description: Operating system details, environment variables and process 
 api.icon: Icons
 api.icon.description: Visual icon lookup by name for statuses, toasts and tool results.
 api.dass: dass
-api.dass.description: Application-level utilities: the application version and the current chat's working directory.
+api.dass.description: Application-level utilities: the application version.
 api.dass-addon: Addons
 api.dass-addon.description: Reloads and inspects addon kinds (skills, tools, agents, packs) from inside a running script.
 api.dass-model: Models

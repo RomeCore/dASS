@@ -19,7 +19,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override bool IsFixed => true;
 
 		/// <inheritdoc/>
-		public override string Description => "Application-level utilities: the application version and the current chat's working directory.";
+		public override string Description => "Application-level utilities: the application version.";
 
 		/// <inheritdoc/>
 		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass");
@@ -34,7 +34,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string? Manuals => $"""
 			--- dass - application-level utilities
 
-			Provides version info, help system, and working directory.
+			Provides version info.
 
 			FUNCTIONS:
 
