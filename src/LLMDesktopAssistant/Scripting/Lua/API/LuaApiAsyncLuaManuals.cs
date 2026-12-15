@@ -15,6 +15,7 @@ public class LuaApiAsyncLuaManuals : LuaApiBase
 	/// <inheritdoc/>
 	public override string Name => "asynclua";
 
+	/// <inheritdoc/>
 	public override bool IsFixed => true;
 
 	/// <inheritdoc/>
