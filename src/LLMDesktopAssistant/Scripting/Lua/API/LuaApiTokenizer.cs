@@ -79,15 +79,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple HeuristicCount(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] HeuristicCount(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("tokenizer.heuristic_count(text): at least 1 argument expected.");
-
-			if (args[0] is not LuaString text)
-				throw new LuaRuntimeException("tokenizer.heuristic_count(text): argument 1 must be a string (text).");
-
-			return new LuaTuple(new LuaNumber(HeuristicTokenizer.Estimate(text.Value)));
+			var args = new LuaApiArgs(rawArgs, "tokenizer.heuristic_count", "text");
+			var text = args.Require<string>(0);
+			return [new LuaValue(HeuristicTokenizer.Estimate(text))];
 		}
 	}
 }

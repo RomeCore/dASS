@@ -65,18 +65,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 					return nodeValue.ToConstNodeValue();
 				}
 
-			switch (value)
+			switch (value.Type)
 			{
-				case LuaNil:
+				case LuaType.Nil:
 					return ConstNodeNullValue.Instance;
-				case LuaBoolean boolean:
-					return new ConstNodeBooleanValue { Value = boolean.Value };
-				case LuaNumber number:
-					return new ConstNodeNumberValue { Value = number.Value };
-				case LuaString text:
-					return new ConstNodeStringValue { Value = text.Value };
-				case LuaTable table:
-					return ToSnapshotTable(table, depth, path, dropped);
+				case LuaType.Boolean:
+					return new ConstNodeBooleanValue { Value = value.AsBooleanUnsafe() };
+				case LuaType.Number:
+					return new ConstNodeNumberValue { Value = value.AsNumberUnsafe() };
+				case LuaType.String:
+					return new ConstNodeStringValue { Value = value.AsStringUnsafe() };
+				case LuaType.Table:
+					return ToSnapshotTable(value.AsTableUnsafe(), depth, path, dropped);
 				default:
 					dropped.Add(path);
 					return null;
@@ -95,14 +95,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 
 			foreach (var kvp in data.Entries)
 			{
-				if (kvp.Key is not LuaString key)
+				if (kvp.Key.Type != LuaType.String)
 				{
 					dropped.Add(kvp.Key.ToString());
 					continue;
 				}
 
-				if (ToSnapshot(kvp.Value, 0, key.Value, dropped) is { } item)
-					items[key.Value] = item;
+				var key = kvp.Key.AsStringUnsafe();
+				if (ToSnapshot(kvp.Value, 0, key, dropped) is { } item)
+					items[key] = item;
 			}
 
 			return new ConstNodeDictionaryValue { Items = items.ToImmutable() };
@@ -120,39 +121,30 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 		/// </remarks>
 		public static LuaTable Restore(INodeValue? snapshot)
 		{
-			return snapshot?.ToLuaValue(converters: Converters) as LuaTable ?? new LuaTable();
+			var value = snapshot?.ToLuaValue(converters: Converters) ?? LuaValue.Nil;
+			return value.Type == LuaType.Table ? value.AsTableUnsafe() : new LuaTable();
 		}
 
 		private static LuaValue CloneCore(LuaValue value, int depth, string path)
 		{
 			ThrowIfTooDeep(depth, path);
 
-			return value switch
-			{
-				LuaNil or LuaBoolean => value,
-				LuaNumber number => new LuaNumber(number.Value) { Metatable = CloneTable(number.Metatable!, depth, path) },
-				LuaString text => new LuaString(text.Value) { Metatable = CloneTable(text.Metatable!, depth, path) },
-				LuaTable table => CloneTable(table, depth, path),
-				_ => value,
-			};
+			return value.Type == LuaType.Table ? CloneTable(value.AsTableUnsafe(), depth, path) : value;
 		}
 
 		private static LuaTable CloneTable(LuaTable table, int depth, string path)
 		{
-			if (table is null) return null!;
-
-			var result = new LuaTable
-			{
-				Metatable = CloneTable(table.Metatable!, depth, path)
-			};
+			var result = new LuaTable();
+			if (table.Metatable is { } metatable)
+				result.Metatable = CloneTable(metatable, depth, path);
 
 			foreach (var kvp in table.Entries)
 			{
 				// The global table would drag the whole runtime environment into the store.
-				if (kvp.Key is LuaString key && key.Value == "_G")
+				if (kvp.Key.Type == LuaType.String && kvp.Key.AsStringUnsafe() == "_G")
 					continue;
 
-				var childPath = kvp.Key is LuaString name ? $"{path}.{name.Value}" : path;
+				var childPath = kvp.Key.Type == LuaType.String ? $"{path}.{kvp.Key.AsStringUnsafe()}" : path;
 				result.Set(kvp.Key, CloneCore(kvp.Value, depth + 1, childPath));
 			}
 
@@ -209,10 +201,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 
 		private static string? KeyToString(LuaValue key)
 		{
-			return key switch
+			return key.Type switch
 			{
-				LuaString text => text.Value,
-				LuaNumber number => number.Value.ToString(CultureInfo.InvariantCulture),
+				LuaType.String => key.AsStringUnsafe(),
+				LuaType.Number => key.AsNumberUnsafe().ToString(CultureInfo.InvariantCulture),
 				_ => null,
 			};
 		}

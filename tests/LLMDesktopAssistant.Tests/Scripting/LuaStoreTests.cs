@@ -42,9 +42,9 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		public void Set_Nil_RemovesTheKey()
 		{
 			var store = new LuaStore("test", null);
-			store.Set("a", new LuaNumber(1), null);
+			store.Set("a", new LuaValue(1), null);
 
-			store.Set("a", LuaNil.Instance, null);
+			store.Set("a", LuaValue.Nil, null);
 
 			Assert.False(store.Contains("a"));
 			Assert.Equal(0, store.Size());
@@ -54,51 +54,51 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		public void Set_OnMemoryStore_KeepsTheValueByReference()
 		{
 			var store = new LuaStore("test", null);
-			var value = Table(("n", new LuaNumber(1)));
+			var value = Table(("n", new LuaValue(1)));
 
 			store.Set("a", value, null);
-			value["n"] = new LuaNumber(99);
+			value["n"] = new LuaValue(99);
 
-			var stored = Assert.IsType<LuaTable>(store.Get("a"));
+			var stored = store.Get("a").Table();
 			Assert.Same(value, stored);
-			Assert.Equal(99, Assert.IsType<LuaNumber>(stored.Get("n")).Value);
+			Assert.Equal(99, stored.Get("n").Number());
 		}
 
 		[Fact]
 		public void Set_SameValueUnderTwoKeys_Aliases()
 		{
 			var store = new LuaStore("test", null);
-			var value = Table(("n", new LuaNumber(1)));
+			var value = Table(("n", new LuaValue(1)));
 
 			store.Set("a", value, null);
 			store.Set("b", value, null);
 
-			Assert.Same(store.Get("a"), store.Get("b"));
+			Assert.Equal(store.Get("a"), store.Get("b"));
 		}
 
 		[Fact]
 		public void GetOrAdd_KeepsTheDefaultByReference()
 		{
 			var store = new LuaStore("test", null);
-			var value = Table(("n", new LuaNumber(1)));
+			var value = Table(("n", new LuaValue(1)));
 
 			var stored = store.GetOrAdd("a", value, null);
-			value["n"] = new LuaNumber(2);
+			value["n"] = new LuaValue(2);
 
-			Assert.Same(value, stored);
-			Assert.Equal(2, Assert.IsType<LuaNumber>(Assert.IsType<LuaTable>(store.Get("a")).Get("n")).Value);
+			Assert.Same(value, stored.Table());
+			Assert.Equal(2, store.Get("a").Table().Get("n").Number());
 		}
 
 		[Fact]
 		public void Get_ReturnsTheLiveValue()
 		{
 			var store = new LuaStore("test", null);
-			store.Set("a", Table(("n", new LuaNumber(1))), null);
+			store.Set("a", Table(("n", new LuaValue(1))), null);
 
-			var stored = Assert.IsType<LuaTable>(store.Get("a"));
-			stored["n"] = new LuaNumber(5);
+			var stored = store.Get("a").Table();
+			stored["n"] = new LuaValue(5);
 
-			Assert.Equal(5, Assert.IsType<LuaNumber>(Assert.IsType<LuaTable>(store.Get("a")).Get("n")).Value);
+			Assert.Equal(5, store.Get("a").Table().Get("n").Number());
 		}
 
 		[Fact]
@@ -106,41 +106,41 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		{
 			var store = new LuaStore("test", null);
 
-			var first = store.GetOrAdd("a", new LuaNumber(7), null);
-			var second = store.GetOrAdd("a", new LuaNumber(9), null);
+			var first = store.GetOrAdd("a", new LuaValue(7), null);
+			var second = store.GetOrAdd("a", new LuaValue(9), null);
 
-			Assert.Equal(7, Assert.IsType<LuaNumber>(first).Value);
-			Assert.Same(first, second);
+			Assert.Equal(7, first.Number());
+			Assert.Equal(first, second);
 		}
 
 		[Fact]
 		public void Move_KeepsIdentity_AndCopyClones()
 		{
 			var store = new LuaStore("test", null);
-			store.Set("a", Table(("n", new LuaNumber(1))), null);
+			store.Set("a", Table(("n", new LuaValue(1))), null);
 			var stored = store.Get("a");
 
 			Assert.True(store.Move("a", "b", null));
 			Assert.False(store.Contains("a"));
-			Assert.Same(stored, store.Get("b"));
+			Assert.Equal(stored, store.Get("b"));
 
 			Assert.True(store.Copy("b", "c", null));
-			Assert.NotSame(store.Get("b"), store.Get("c"));
+			Assert.NotEqual(store.Get("b"), store.Get("c"));
 		}
 
 		[Fact]
 		public void Keys_FiltersByPrefix()
 		{
 			var store = new LuaStore("test", null);
-			store.Set("dnd.character1", new LuaNumber(1), null);
-			store.Set("dnd.character2", new LuaNumber(2), null);
-			store.Set("other", new LuaNumber(3), null);
+			store.Set("dnd.character1", new LuaValue(1), null);
+			store.Set("dnd.character2", new LuaValue(2), null);
+			store.Set("other", new LuaValue(3), null);
 
 			var keys = store.Keys("dnd.");
 
 			Assert.Equal(2, keys.Length);
-			Assert.Equal("dnd.character1", Assert.IsType<LuaString>(keys.Get(1)).Value);
-			Assert.Equal("dnd.character2", Assert.IsType<LuaString>(keys.Get(2)).Value);
+			Assert.Equal("dnd.character1", keys.Get(1).Str());
+			Assert.Equal("dnd.character2", keys.Get(2).Str());
 		}
 
 		[Fact]
@@ -151,7 +151,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			cyclic["self"] = cyclic;
 
 			store.Set("a", cyclic, null);
-			Assert.Same(cyclic, store.Get("a"));
+			Assert.Same(cyclic, store.Get("a").Table());
 
 			// The guard belongs to the walk, not to the write: only a copy or a snapshot walks the value.
 			Assert.Throws<LuaRuntimeException>(() => store.Copy("a", "b", null));
@@ -175,15 +175,15 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			var path = directory.File("data.json");
 
 			var store = new LuaStore("test", new LuaFileStoreBackend(path));
-			store.Set("number", new LuaNumber(42), null);
-			store.Set("text", new LuaString("hello"), null);
-			store.Set("nested", Table(("a", new LuaNumber(1)), ("b", new LuaString("two"))), null);
+			store.Set("number", new LuaValue(42), null);
+			store.Set("text", new LuaValue("hello"), null);
+			store.Set("nested", Table(("a", new LuaValue(1)), ("b", new LuaValue("two"))), null);
 
 			var reloaded = new LuaStore("test", new LuaFileStoreBackend(path));
 
-			Assert.Equal(42, Assert.IsType<LuaNumber>(reloaded.Get("number")).Value);
-			Assert.Equal("hello", Assert.IsType<LuaString>(reloaded.Get("text")).Value);
-			Assert.Equal("two", Assert.IsType<LuaString>(Assert.IsType<LuaTable>(reloaded.Get("nested")).Get("b")).Value);
+			Assert.Equal(42, reloaded.Get("number").Number());
+			Assert.Equal("hello", reloaded.Get("text").Str());
+			Assert.Equal("two", reloaded.Get("nested").Table().Get("b").Str());
 			Assert.Equal(3, reloaded.Size());
 		}
 
@@ -194,9 +194,9 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			var path = directory.File("data.json");
 
 			var store = new LuaStore("test", new LuaFileStoreBackend(path));
-			store.Set("nan", new LuaNumber(double.NaN), null);
-			store.Set("inf", new LuaNumber(double.PositiveInfinity), null);
-			store.Set("neg", new LuaNumber(double.NegativeInfinity), null);
+			store.Set("nan", new LuaValue(double.NaN), null);
+			store.Set("inf", new LuaValue(double.PositiveInfinity), null);
+			store.Set("neg", new LuaValue(double.NegativeInfinity), null);
 
 			var json = File.ReadAllText(path);
 			Assert.Contains("\"NaN\"", json);
@@ -204,9 +204,9 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			var reloaded = new LuaStore("test", new LuaFileStoreBackend(path));
 
-			Assert.True(double.IsNaN(Assert.IsType<LuaNumber>(reloaded.Get("nan")).Value));
-			Assert.True(double.IsPositiveInfinity(Assert.IsType<LuaNumber>(reloaded.Get("inf")).Value));
-			Assert.True(double.IsNegativeInfinity(Assert.IsType<LuaNumber>(reloaded.Get("neg")).Value));
+			Assert.True(double.IsNaN(reloaded.Get("nan").Number()));
+			Assert.True(double.IsPositiveInfinity(reloaded.Get("inf").Number()));
+			Assert.True(double.IsNegativeInfinity(reloaded.Get("neg").Number()));
 		}
 
 		[Fact]
@@ -217,16 +217,16 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			var store = new LuaStore("test", new LuaFileStoreBackend(path));
 			var warnings = new List<string>();
-			var handler = new LuaCallbackFunction((context, args) => new LuaTuple(LuaNil.Instance));
+			var handler = new LuaCallbackFunction((context, args) => [LuaValue.Nil]);
 
 			store.Set("bad", Table(("handler", handler)), warnings.Add);
 
 			Assert.Single(warnings);
 			Assert.Contains("bad.handler", warnings[0]);
-			Assert.IsType<LuaCallbackFunction>(Assert.IsType<LuaTable>(store.Get("bad")).Get("handler"));
+			Assert.IsType<LuaCallbackFunction>(store.Get("bad").Table().Get("handler").Function());
 
 			var reloaded = new LuaStore("test", new LuaFileStoreBackend(path));
-			Assert.Equal(0, Assert.IsType<LuaTable>(reloaded.Get("bad")).Length);
+			Assert.Equal(0, reloaded.Get("bad").Table().Length);
 		}
 
 		[Fact]
@@ -264,19 +264,19 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			File.WriteAllText(sourcePath, """{"a": 1, "b": 2}""");
 
 			var store = new LuaStore("test", null);
-			store.Set("a", new LuaNumber(100), null);
-			store.Set("c", new LuaNumber(3), null);
+			store.Set("a", new LuaValue(100), null);
+			store.Set("c", new LuaValue(3), null);
 
 			Assert.Equal(2, store.Import(sourcePath, null));
-			Assert.Equal(1, Assert.IsType<LuaNumber>(store.Get("a")).Value);
-			Assert.Equal(3, Assert.IsType<LuaNumber>(store.Get("c")).Value);
+			Assert.Equal(1, store.Get("a").Number());
+			Assert.Equal(3, store.Get("c").Number());
 
 			var targetPath = directory.File("target.json");
 			Assert.Equal(3, store.Export(targetPath, null));
 
 			var copy = new LuaStore("copy", null);
 			Assert.Equal(3, copy.Import(targetPath, null));
-			Assert.Equal(2, Assert.IsType<LuaNumber>(copy.Get("b")).Value);
+			Assert.Equal(2, copy.Get("b").Number());
 		}
 
 		[Fact]
@@ -284,30 +284,30 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		{
 			using var directory = new TempDirectory();
 			var state = new LuaState().LoadDefaultLibraries();
-			var table = (LuaTable)state.Execute("""
+			var table = state.Execute("""
 				local captured = 41
 				return {
 					n = 0,
 					bump = function(self) self.n = self.n + 1; return self.n end,
 					read = function() return captured end
 				}
-				""").First;
+				""").FirstValue().Table();
 
 			var store = new LuaStore("test", new LuaFileStoreBackend(directory.File("store.json")));
 			store.Set("counter", table, null);
 
 			// A fresh instance loads the JSON back: the function has to arrive as bytecode, not a string.
 			var reopened = new LuaStore("test", new LuaFileStoreBackend(directory.File("store.json")));
-			var restored = Assert.IsType<LuaTable>(reopened.Get("counter"));
-			var bump = Assert.IsType<LuaNativeFunction>(restored.Get("bump"));
+			var restored = reopened.Get("counter").Table();
+			var bump = Assert.IsType<LuaNativeFunction>(restored.Get("bump").Function());
 
 			var context = state.CreateContext();
-			Assert.Equal(1d, Assert.IsType<LuaNumber>(bump.Invoke(context, restored).First).Value);
-			Assert.Equal(2d, Assert.IsType<LuaNumber>(bump.Invoke(context, restored).First).Value);
+			Assert.Equal(1d, bump.Invoke(context, restored).FirstValue().Number());
+			Assert.Equal(2d, bump.Invoke(context, restored).FirstValue().Number());
 
 			// A captured local is the one thing the dump leaves behind: the slot is there, the value is not.
-			var read = Assert.IsType<LuaNativeFunction>(restored.Get("read"));
-			Assert.IsType<LuaNil>(read.Invoke(context).First);
+			var read = Assert.IsType<LuaNativeFunction>(restored.Get("read").Function());
+			read.Invoke(context).FirstValue().IsNilValue();
 		}
 
 		[Fact]

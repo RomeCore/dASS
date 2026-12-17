@@ -266,9 +266,9 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Exec(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Exec(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var invocation = ParseInvocation("process.exec", args);
+			var invocation = ParseInvocation("process.exec", rawArgs);
 			var verbatim = !string.IsNullOrWhiteSpace(invocation.CommandLine);
 
 			var resolvedCommand = ResolveCommandPath(invocation.Command);
@@ -304,7 +304,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 
 			var timeoutSeconds = invocation.TimeoutSeconds ?? DefaultTimeoutSeconds;
 			var handle = new LuaProcess(descriptor, timeoutSeconds > 0 ? timeoutSeconds : null);
-			return new LuaTuple(LuaProcess.Wrap(handle));
+			return [LuaProcess.Wrap(handle)];
 		}
 
 		/// <summary>
@@ -316,7 +316,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 		{
 			foreach (var kv in table.Entries)
 			{
-				if (kv.Key is LuaString)
+				if (kv.Key.Type == LuaType.String)
 					return false;
 			}
 			return true;
@@ -325,12 +325,12 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 		/// <summary>
 		/// Starts an interactive terminal and returns a handle to it: <c>process.run_terminal</c>.
 		/// </summary>
-		private LuaTuple RunTerminal(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] RunTerminal(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			Invocation invocation;
 			try
 			{
-				invocation = ParseInvocation("process.run_terminal", args);
+				invocation = ParseInvocation("process.run_terminal", rawArgs);
 			}
 			catch (LuaRuntimeException ex)
 			{
@@ -374,27 +374,23 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 				return InvocationError($"Failed to start terminal '{invocation.Command}': {ex.Message}");
 			}
 
-			return new LuaTuple(LuaTerminal.Wrap(new LuaTerminal(descriptor, invocation.TimeoutSeconds)));
+			return [LuaTerminal.Wrap(new LuaTerminal(descriptor, invocation.TimeoutSeconds))];
 		}
 
 		/// <summary>
 		/// Builds the <c>nil, error</c> result of a failed terminal launch.
 		/// </summary>
-		private static LuaTuple InvocationError(string message)
-			=> new(LuaNil.Instance, new LuaString(message));
+		private static LuaValue[] InvocationError(string message)
+			=> [LuaValue.Nil, new LuaValue(message)];
 
 		/// <summary>
 		/// Parses the <c>(command, [args], [options])</c> argument shape of <c>process.run_terminal</c>.
 		/// </summary>
-		private static Invocation ParseInvocation(string functionName, LuaValue[] args)
+		private static Invocation ParseInvocation(string call, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException($"{functionName}(command, [args], [options]): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, call, "command", "[args]", "[options]");
+			var command = args.Require<string>(0);
 
-			if (args[0] is not LuaString commandVal)
-				throw new LuaRuntimeException($"{functionName}(): first argument must be a string (command).");
-
-			var command = commandVal.Value;
 			var cmdArgs = Array.Empty<string>();
 			string? cwd = null;
 			string? stdin = null;
@@ -403,65 +399,78 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			var envVars = new Dictionary<string, string?>();
 			int? columns = null;
 			int? rows = null;
+			LuaApiOptions? options = null;
 
-			if (args.Length > 1 && args[1] is not LuaNil)
+			if (args.Count > 1 && !args[1].IsNil)
 			{
-				if (args[1] is LuaString argsString)
+				if (args[1].Type == LuaType.String)
 				{
 					// A whole command line: it goes to the child verbatim, so the quoting the caller wrote is what
 					// the program parses - no tokenizer, no round trip, no mangled backslashes.
-					commandLine = argsString.Value;
+					commandLine = args[1].AsStringUnsafe();
+					if (args.Count > 2 && args[2].Type == LuaType.Table)
+						options = args.OptionalOptions(2);
 				}
-				else if (args[1] is LuaTable argsTable)
+				else if (args[1].Type == LuaType.Table)
 				{
-					cmdArgs = new string[argsTable.Entries.Count()];
-					var i = 0;
-					foreach (var kv in argsTable.Entries.OrderBy(kv => kv.Key.TryToNumber()))
+					var table = args[1].AsTableUnsafe();
+					if (IsArgsTable(table))
 					{
-						if (kv.Value is LuaString s)
-							cmdArgs[i++] = s.Value;
-						else
-							throw new LuaRuntimeException($"{functionName}(): args[{i}] must be a string.");
+						cmdArgs = ReadArguments(table, call);
+						if (args.Count > 2 && args[2].Type == LuaType.Table)
+							options = args.OptionalOptions(2);
+					}
+					else
+					{
+						options = args.OptionalOptions(1);
 					}
 				}
 				else
 				{
-					throw new LuaRuntimeException($"{functionName}(): second argument must be a string or table (args).");
+					throw args.Error("argument 2 (args) must be a string or a table.");
 				}
 			}
 
-			var optsIndex = args.Length > 1 && args[1] is LuaTable table && !IsArgsTable(table) ? 1
-				: args.Length > 2 && args[2] is LuaTable ? 2
-				: -1;
-
-			if (optsIndex >= 0 && args[optsIndex] is LuaTable opts)
+			if (options is { } opts)
 			{
-				if (opts.Get("cwd") is LuaString cwdVal)
-					cwd = cwdVal.Value;
+				cwd = opts.Optional<string>("cwd");
+				stdin = opts.Optional<string>("stdin");
 
-				if (opts.Get("stdin") is LuaString stdinVal)
-					stdin = stdinVal.Value;
+				if (opts.Optional<double>("timeout_seconds") is { } ts)
+					timeoutSeconds = Math.Max(0, (int)ts);
 
-				if (opts.Get("timeout_seconds") is LuaNumber tsVal)
-					timeoutSeconds = Math.Max(0, (int)tsVal.Value);
+				if (opts.Optional<double>("cols") is { } cols)
+					columns = Math.Clamp((int)cols, 1, 1000);
 
-				if (opts.Get("cols") is LuaNumber colsVal)
-					columns = Math.Clamp((int)colsVal.Value, 1, 1000);
+				if (opts.Optional<double>("rows") is { } rowsVal)
+					rows = Math.Clamp((int)rowsVal, 1, 500);
 
-				if (opts.Get("rows") is LuaNumber rowsVal)
-					rows = Math.Clamp((int)rowsVal.Value, 1, 500);
-
-				if (opts.Get("env") is LuaTable envTable)
+				if (opts.Optional<LuaTable>("env") is { } envTable)
 				{
 					foreach (var kv in envTable.Entries)
 					{
-						if (kv.Key is LuaString keyStr && kv.Value is LuaString valStr)
-							envVars[keyStr.Value] = valStr.Value;
+						if (kv.Key.Type == LuaType.String && kv.Value.TryRead(out string val))
+							envVars[kv.Key.AsStringUnsafe()] = val;
 					}
 				}
 			}
 
 			return new Invocation(command, cmdArgs, commandLine, cwd, envVars, stdin, timeoutSeconds, columns, rows);
+		}
+
+		private static string[] ReadArguments(LuaTable argsTable, string call)
+		{
+			var entries = argsTable.Entries.OrderBy(kv => kv.Key.TryToNumber()).ToList();
+			var cmdArgs = new string[entries.Count];
+			for (var i = 0; i < entries.Count; i++)
+			{
+				if (!entries[i].Value.TryRead(out string s))
+					throw new LuaRuntimeException($"{call}: args[{i}] must be a string.");
+
+				cmdArgs[i] = s;
+			}
+
+			return cmdArgs;
 		}
 
 		/// <summary>
@@ -484,48 +493,40 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			return ExecutableLookup.FindOnPath(command);
 		}
 
-		private static LuaTuple Which(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Which(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("process.which(command): at least 1 argument expected.");
-
-			if (args[0] is not LuaString commandVal)
-				throw new LuaRuntimeException("process.which(): first argument must be a string.");
-
-			var resolved = ResolveCommandPath(commandVal.Value);
+			var args = new LuaApiArgs(rawArgs, "process.which", "command");
+			var resolved = ResolveCommandPath(args.Require<string>(0));
 			if (resolved == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			return new LuaTuple(new LuaString(resolved));
+			return [new LuaValue(resolved)];
 		}
 
-		private static async Task<LuaTuple> Kill(LuaCallingContext ctx, LuaValue[] args)
+		private static async Task<LuaValue[]> Kill(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("process.kill(pid): at least 1 argument expected.");
-
-			if (args[0] is not LuaNumber pidVal)
-				throw new LuaRuntimeException("process.kill(): first argument must be a number (PID).");
+			var args = new LuaApiArgs(rawArgs, "process.kill", "pid");
+			var pid = args.Require<int>(0);
 
 			try
 			{
-				using var process = Process.GetProcessById((int)pidVal.Value);
+				using var process = Process.GetProcessById(pid);
 				process.Kill(entireProcessTree: true);
 				using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
 				await process.WaitForExitAsync(cts.Token);
-				return new LuaTuple(LuaBoolean.True);
+				return [LuaValue.True];
 			}
 			catch (ArgumentException)
 			{
-				return new LuaTuple(LuaBoolean.False);
+				return [LuaValue.False];
 			}
 			catch (InvalidOperationException)
 			{
-				return new LuaTuple(LuaBoolean.False);
+				return [LuaValue.False];
 			}
 			catch (Exception)
 			{
-				return new LuaTuple(LuaBoolean.False);
+				return [LuaValue.False];
 			}
 		}
 	}

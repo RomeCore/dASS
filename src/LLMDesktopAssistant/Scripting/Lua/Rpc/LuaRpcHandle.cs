@@ -165,7 +165,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// </summary>
 		/// <returns>The buffered text and the number of dropped lines, or <see langword="nil"/> plus the
 		/// reason when the lines were redirected to a file, a table or a callback.</returns>
-		public LuaTuple Stderr() => _standardError.Read();
+		public LuaValue[] Stderr() => _standardError.Read();
 
 		/// <summary>
 		/// Closes the handle and ends the peer.

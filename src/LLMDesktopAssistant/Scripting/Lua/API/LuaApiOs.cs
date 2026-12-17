@@ -99,36 +99,36 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Platform(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Platform(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (OperatingSystem.IsWindows())
-				return new LuaTuple(new LuaString("win"));
+				return [new LuaValue("win")];
 			if (OperatingSystem.IsLinux())
-				return new LuaTuple(new LuaString("linux"));
+				return [new LuaValue("linux")];
 			if (OperatingSystem.IsFreeBSD())
-				return new LuaTuple(new LuaString("freebsd"));
+				return [new LuaValue("freebsd")];
 			if (OperatingSystem.IsAndroid())
-				return new LuaTuple(new LuaString("android"));
+				return [new LuaValue("android")];
 			if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-				return new LuaTuple(new LuaString("osx"));
+				return [new LuaValue("osx")];
 			if (OperatingSystem.IsMacCatalyst())
-				return new LuaTuple(new LuaString("maccatalyst"));
+				return [new LuaValue("maccatalyst")];
 			if (OperatingSystem.IsMacOS())
-				return new LuaTuple(new LuaString("macos"));
+				return [new LuaValue("macos")];
 			if (OperatingSystem.IsIOS())
-				return new LuaTuple(new LuaString("ios"));
+				return [new LuaValue("ios")];
 			if (OperatingSystem.IsTvOS())
-				return new LuaTuple(new LuaString("tvos"));
+				return [new LuaValue("tvos")];
 			if (OperatingSystem.IsWasi())
-				return new LuaTuple(new LuaString("wasi"));
+				return [new LuaValue("wasi")];
 			if (OperatingSystem.IsWatchOS())
-				return new LuaTuple(new LuaString("watchos"));
+				return [new LuaValue("watchos")];
 			if (OperatingSystem.IsBrowser())
-				return new LuaTuple(new LuaString("browser"));
-			return new LuaTuple(new LuaString("unknown"));
+				return [new LuaValue("browser")];
+			return [new LuaValue("unknown")];
 		}
 
-		private static LuaTuple Arch(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Arch(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var arch = RuntimeInformation.ProcessArchitecture switch
 			{
@@ -138,49 +138,43 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				System.Runtime.InteropServices.Architecture.Arm => "arm",
 				_ => "unknown"
 			};
-			return new LuaTuple(new LuaString(arch));
+			return [new LuaValue(arch)];
 		}
 
-		private static LuaTuple Env(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Env(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("os.env(name): at least 1 argument expected.");
-			if (args[0] is not LuaString nameValue)
-				throw new LuaRuntimeException("os.env(): first argument must be a string.");
-			var value = Environment.GetEnvironmentVariable(nameValue.Value);
+			var args = new LuaApiArgs(rawArgs, "os.env", "name");
+			var value = Environment.GetEnvironmentVariable(args.Require<string>(0));
 			if (value == null)
-				return new LuaTuple(LuaNil.Instance);
-			return new LuaTuple(new LuaString(value));
+				return [LuaValue.Nil];
+			return [new LuaValue(value)];
 		}
 
-		private static LuaTuple Username(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Username(LuaCallingContext ctx, LuaValue[] args)
 		{
-			return new LuaTuple(new LuaString(Environment.UserName));
+			return [new LuaValue(Environment.UserName)];
 		}
 
-		private static LuaTuple Hostname(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Hostname(LuaCallingContext ctx, LuaValue[] args)
 		{
-			return new LuaTuple(new LuaString(Environment.MachineName));
+			return [new LuaValue(Environment.MachineName)];
 		}
 
-		private static LuaTuple Sleep(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Sleep(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("os.sleep(seconds): at least 1 argument expected.");
-			if (args[0] is not LuaNumber secondsVal)
-				throw new LuaRuntimeException("os.sleep(): first argument must be a number.");
-			System.Threading.Thread.Sleep(TimeSpan.FromSeconds(secondsVal.Value));
-			return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "os.sleep", "seconds");
+			System.Threading.Thread.Sleep(TimeSpan.FromSeconds(args.Require<double>(0)));
+			return [LuaValue.Nil];
 		}
 
-		private static LuaTuple Pid(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Pid(LuaCallingContext ctx, LuaValue[] args)
 		{
-			return new LuaTuple(new LuaNumber(Environment.ProcessId));
+			return [new LuaValue(Environment.ProcessId)];
 		}
 
-		private static LuaTuple Uptime(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Uptime(LuaCallingContext ctx, LuaValue[] args)
 		{
-			return new LuaTuple(new LuaNumber(Environment.TickCount64 / 1000.0));
+			return [new LuaValue(Environment.TickCount64 / 1000.0)];
 		}
 	}
 }

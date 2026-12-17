@@ -466,8 +466,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.Scheduling
 
 				LuaValue[] arguments =
 				[
-					missed is null ? LuaNil.Instance : new LuaNumber(missed.Value),
-					lastShot is null ? LuaNil.Instance : new LuaNumber(lastShot.Value),
+					missed is null ? LuaValue.Nil : new LuaValue(missed.Value),
+					lastShot is null ? LuaValue.Nil : new LuaValue(lastShot.Value),
 				];
 
 				await _function.InvokeAsync(context, arguments).ConfigureAwait(false);
@@ -576,8 +576,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.Scheduling
 				LuaValue[] arguments =
 				[
 					LuaScheduleHandle.Wrap(this),
-					new LuaString(error),
-					new LuaNumber(failCount),
+					new LuaValue(error),
+					new LuaValue(failCount),
 				];
 
 				await ChatScheduler.RaiseAsync(snapshot, _owner.CreateContext(_lua, $"{Id} {_spec}"), arguments).ConfigureAwait(false);
@@ -598,7 +598,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Scheduling
 
 			if (snapshot.Length > 0)
 			{
-				LuaValue[] arguments = [LuaScheduleHandle.Wrap(this), new LuaString(error)];
+				LuaValue[] arguments = [LuaScheduleHandle.Wrap(this), new LuaValue(error)];
 
 				await ChatScheduler.RaiseAsync(snapshot, _owner.CreateContext(_lua, $"{Id} {_spec}"), arguments).ConfigureAwait(false);
 			}

@@ -59,18 +59,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple GetMessage(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] GetMessage(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var command = LuaExecutionContext.Command;
 			if (command is null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			// The context carries the ChatMessage; the handle wraps the BranchedMessage that owns it.
 			var branched = command.Chat.Messages.FirstOrDefault(m => ReferenceEquals(m.Message, command.Message));
 			if (branched is null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			return new LuaTuple(LuaChatMessage.Wrap(branched, _dispatcher));
+			return [LuaChatMessage.Wrap(branched, _dispatcher)];
 		}
 	}
 }

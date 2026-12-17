@@ -127,7 +127,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// This is the only member that waits, because a peer is the only thing the server cannot produce
 		/// synchronously.
 		/// </remarks>
-		public async Task<LuaTuple> Accept(int timeoutMs = 0, CancellationToken cancellationToken = default)
+		public async Task<LuaValue[]> Accept(int timeoutMs = 0, CancellationToken cancellationToken = default)
 		{
 			ThrowIfClosed("accept");
 
@@ -152,11 +152,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			}
 			catch (OperationCanceledException) when (timeout is not null && !cancellationToken.IsCancellationRequested)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString($"accept timed out after {timeoutMs} ms"));
+				return [LuaValue.Nil, new LuaValue($"accept timed out after {timeoutMs} ms")];
 			}
 			catch (Exception ex) when (!IsAlive)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString($"the listener is closed ({ex.Message})"));
+				return [LuaValue.Nil, new LuaValue($"the listener is closed ({ex.Message})")];
 			}
 
 			var router = new LuaRpcRouter(_routing, _context);
@@ -164,7 +164,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 				transport,
 				router,
 				_handles,
-				LuaRpcStandardError.Create(null, LuaRpcStandardError.DefaultLimit, _workingDirectory),
+				LuaRpcStandardError.Create(LuaValue.Nil, LuaRpcStandardError.DefaultLimit, _workingDirectory),
 				_framing,
 				_concurrency,
 				_invokeTimeout,
@@ -176,7 +176,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			lock (_lock)
 				_connections.Add(peer);
 
-			return new LuaTuple(LuaRpcHandle.Wrap(peer));
+			return [LuaRpcHandle.Wrap(peer)];
 		}
 
 		/// <summary>

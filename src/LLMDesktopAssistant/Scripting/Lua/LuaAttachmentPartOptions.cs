@@ -4,6 +4,7 @@ using Avalonia.Media;
 using LLMDesktopAssistant.Controls.Icons;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Scripting.Lua.API;
 
 namespace LLMDesktopAssistant.Scripting.Lua
 {
@@ -78,13 +79,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="value">The spec table, or the value the script passed in its place.</param>
 		/// <param name="call">The Lua call being executed, for the error message.</param>
 		/// <exception cref="LuaRuntimeException">The argument is not a table or the table is malformed.</exception>
-		public static LuaAttachmentPartOptions Parse(object? value, string call)
+		public static LuaAttachmentPartOptions Parse(LuaValue value, string call)
 		{
 			var table = OpenTable(value, call, _allowedKeys,
 				"a table is expected, e.g. { title = \"Done\", icon = \"Check\" }.");
+			var options = new LuaApiOptions(call, table, "options");
 
-			var content = ReadString(table, "content", call);
-			var attachment = ReadAttachment(table, call);
+			var content = options.Optional<string>("content");
+			var attachment = ReadAttachment(options, call);
 
 			if (content is not null && attachment is not null)
 				throw new LuaRuntimeException(
@@ -94,12 +96,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			{
 				Content = content,
 				Attachment = attachment,
-				ChipTitle = ReadString(table, "title", call),
-				ChipIcon = ReadString(table, "icon", call),
-				ChipColor = ReadString(table, "color", call),
-				Visible = ReadBool(table, "visible", call),
-				Temporary = ReadBool(table, "temporary", call),
-				ReplacementKey = ReadString(table, "replacement_key", call)
+				ChipTitle = options.Optional<string>("title"),
+				ChipIcon = options.Optional<string>("icon"),
+				ChipColor = options.Optional<string>("color"),
+				Visible = options.Optional<bool>("visible"),
+				Temporary = options.Optional<bool>("temporary"),
+				ReplacementKey = options.Optional<string>("replacement_key")
 			};
 		}
 
@@ -147,15 +149,19 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// Resolves the attachment handle to the native attachment the part carries.
 		/// </summary>
-		private static ILuaNativeAttachable? ReadAttachment(LuaTable table, string call)
-			=> table.Get("attachment") switch
-			{
-				LuaNil => null,
-				LuaUserData userData when userData.Target is ILuaNativeAttachable attachable => attachable,
-				_ => throw new LuaRuntimeException(
-					$"{call}: 'attachment' must be an attachable handle " +
-					"(e.g. an image created by image.load()/image.create()).")
-			};
+		private static ILuaNativeAttachable? ReadAttachment(LuaApiOptions options, string call)
+		{
+			var value = options.Get("attachment");
+			if (value.IsNil)
+				return null;
+
+			if (value.TryUnwrapUserData() is ILuaNativeAttachable attachable)
+				return attachable;
+
+			throw new LuaRuntimeException(
+				$"{call}: 'attachment' must be an attachable handle " +
+				"(e.g. an image created by image.load()/image.create()).");
+		}
 
 		/// <summary>
 		/// Turns the title into a locale key, so the chip relocalizes when the language changes.

@@ -22,21 +22,21 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				if (keys.Count != 0)
 					return false;
 
-				return (table.Metatable?.TryGetValue(new LuaString("__json_array"), out var value) ?? false)
-					&& value == LuaBoolean.True;
+				return (table.Metatable?.TryGetValue(new LuaValue("__json_array"), out var value) ?? false)
+					&& value == LuaValue.True;
 			}
 
 			for (int i = 1; i <= len; i++)
 			{
-				if (!keys.Contains(new LuaNumber(i)))
+				if (!keys.Contains(new LuaValue(i)))
 					return false;
 			}
 
 			foreach (var key in keys)
 			{
-				if (key is not LuaNumber numberKey)
+				if (key.Type != LuaType.Number)
 					return false;
-				double num = numberKey.Value;
+				double num = key.AsNumberUnsafe();
 				if (num < 1 || num > len || num != Math.Truncate(num))
 					return false;
 			}
@@ -55,7 +55,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			{
 				Metatable = new LuaTable
 				{
-					["__json_array"] = LuaBoolean.True
+					["__json_array"] = LuaValue.True
 				}
 			};
 		}

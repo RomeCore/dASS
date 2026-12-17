@@ -158,36 +158,32 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Now(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Now(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(DateTimeToTable(DateTime.UtcNow));
+			return [DateTimeToTable(DateTime.UtcNow)];
 		}
 
-		private static LuaTuple NowLocal(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] NowLocal(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(DateTimeToTable(DateTime.Now));
+			return [DateTimeToTable(DateTime.Now)];
 		}
 
-		private static LuaTuple Parse(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Parse(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("datetime.parse(str, [format]): at least 1 argument expected.");
-
-			if (!args[0].TryToString(out var str))
-				throw new LuaRuntimeException("datetime.parse(): first argument must be a string.");
+			var args = new LuaApiArgs(rawArgs, "datetime.parse", "str", "[format]");
+			var str = args.Require<string>(0);
+			var format = args.Optional<string>(1);
 
 			try
 			{
-				if (args.Length > 1 && args[1] is not LuaNil)
+				if (format is not null)
 				{
-					if (!args[1].TryToString(out var format))
-						throw new LuaRuntimeException("datetime.parse(): second argument must be a string (format).");
 					var dt = DateTimeOffset.ParseExact(str, format, CultureInfo.InvariantCulture);
-					return new LuaTuple(DateTimeToTable(dt));
+					return [DateTimeToTable(dt)];
 				}
 
 				var parsed = DateTimeOffset.Parse(str, CultureInfo.InvariantCulture);
-				return new LuaTuple(DateTimeToTable(parsed));
+				return [DateTimeToTable(parsed)];
 			}
 			catch (Exception ex)
 			{
@@ -195,27 +191,20 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Format(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Format(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("datetime.format(dt, [format]): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.format", "dt", "[format]");
 
-			var dt = TableToDateTime(args[0] as LuaTable);
-			if (dt == null)
-				throw new LuaRuntimeException("datetime.format(): first argument must be a datetime table.");
+			if (TableToDateTime(args[0]) is not DateTimeOffset dt)
+				throw args.Error("argument 1 (dt) must be a datetime table.");
 
-			var format = "o"; // ISO 8601 default
-			if (args.Length > 1 && args[1] is not LuaNil)
-			{
-				if (!args[1].TryToString(out var fmt))
-					throw new LuaRuntimeException("datetime.format(): second argument must be a string (format).");
-				format = fmt;
-			}
+			// ISO 8601 default.
+			var format = args.Optional(1, "o");
 
 			try
 			{
 				// The offset is part of the value: a table from now_local must not print as UTC.
-				return new LuaTuple(new LuaString(dt.Value.ToString(format, CultureInfo.InvariantCulture)));
+				return [new LuaValue(dt.ToString(format, CultureInfo.InvariantCulture))];
 			}
 			catch (Exception ex)
 			{
@@ -223,32 +212,30 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Diff(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Diff(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("datetime.diff(dt1, dt2): at least 2 arguments expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.diff", "dt1", "dt2");
 
-			var dt1 = TableToDateTime(args[0] as LuaTable);
-			var dt2 = TableToDateTime(args[1] as LuaTable);
+			var dt1 = TableToDateTime(args[0]);
+			var dt2 = TableToDateTime(args[1]);
 			if (dt1 == null || dt2 == null)
-				throw new LuaRuntimeException("datetime.diff(): both arguments must be datetime tables.");
+				throw args.Error("both arguments must be datetime tables.");
 
 			// Wall clocks differ per offset: subtract the instants, not the clock readings.
-			return new LuaTuple(new LuaNumber((dt1.Value.UtcDateTime - dt2.Value.UtcDateTime).TotalSeconds));
+			return [new LuaValue((dt1.Value.UtcDateTime - dt2.Value.UtcDateTime).TotalSeconds)];
 		}
 
-		private static LuaTuple Add(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Add(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("datetime.add(dt, interval): at least 2 arguments expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.add", "dt", "interval");
 
-			if (args[0] is not LuaTable t || TableToDateTime(t) is not DateTimeOffset dt)
-				throw new LuaRuntimeException("datetime.add(): first argument must be a datetime table.");
+			if (TableToDateTime(args[0]) is not DateTimeOffset dt)
+				throw args.Error("argument 1 (dt) must be a datetime table.");
 
-			var interval = args[1];
-			if (interval is not LuaTable it)
-				throw new LuaRuntimeException("datetime.add(): second argument must be a table (interval).");
+			if (args[1].Type != LuaType.Table)
+				throw args.Error("argument 2 (interval) must be a table.");
 
+			var it = args[1].AsTableUnsafe();
 			var years = GetIntField(it, "years", 0);
 			var months = GetIntField(it, "months", 0);
 			var days = GetIntField(it, "days", 0);
@@ -261,65 +248,56 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var result = dt.AddYears(years).AddMonths(months)
 				.AddDays(days).AddHours(hours).AddMinutes(minutes).AddSeconds(seconds).AddMilliseconds(ms);
 
-			return new LuaTuple(DateTimeToTable(result));
+			return [DateTimeToTable(result)];
 		}
 
-		private static LuaTuple Utc(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Utc(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("datetime.utc(dt): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.utc", "dt");
 
-			if (TableToDateTime(args[0] as LuaTable) is not DateTimeOffset dt)
-				throw new LuaRuntimeException("datetime.utc(): first argument must be a datetime table.");
+			if (TableToDateTime(args[0]) is not DateTimeOffset dt)
+				throw args.Error("argument 1 (dt) must be a datetime table.");
 
-			return new LuaTuple(DateTimeToTable(dt.ToUniversalTime()));
+			return [DateTimeToTable(dt.ToUniversalTime())];
 		}
 
-		private static LuaTuple Local(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Local(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("datetime.loc(dt): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.loc", "dt");
 
-			if (TableToDateTime(args[0] as LuaTable) is not DateTimeOffset dt)
-				throw new LuaRuntimeException("datetime.loc(): first argument must be a datetime table.");
+			if (TableToDateTime(args[0]) is not DateTimeOffset dt)
+				throw args.Error("argument 1 (dt) must be a datetime table.");
 
-			return new LuaTuple(DateTimeToTable(dt.ToLocalTime()));
+			return [DateTimeToTable(dt.ToLocalTime())];
 		}
 
-		private static LuaTuple Offset(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Offset(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("datetime.offset(dt, offset): at least 2 arguments expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.offset", "dt", "offset");
 
-			if (TableToDateTime(args[0] as LuaTable) is not DateTimeOffset dt)
-				throw new LuaRuntimeException("datetime.offset(): first argument must be a datetime table.");
+			if (TableToDateTime(args[0]) is not DateTimeOffset dt)
+				throw args.Error("argument 1 (dt) must be a datetime table.");
 
-			if (!args[1].TryToNumber(out var offset))
-				throw new LuaRuntimeException("datetime.offset(): second argument must be a number (offset in minutes).");
+			var offset = args.Require<double>(1);
 
-			return new LuaTuple(DateTimeToTable(dt.ToOffset(TimeSpan.FromMinutes(offset))));
+			return [DateTimeToTable(dt.ToOffset(TimeSpan.FromMinutes(offset)))];
 		}
 
-		private static LuaTuple Timestamp(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Timestamp(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("datetime.timestamp(dt): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.timestamp", "dt");
 
-			if (TableToDateTime(args[0] as LuaTable) is not DateTimeOffset dt)
-				throw new LuaRuntimeException("datetime.timestamp(): first argument must be a datetime table.");
+			if (TableToDateTime(args[0]) is not DateTimeOffset dt)
+				throw args.Error("argument 1 (dt) must be a datetime table.");
 
-			return new LuaTuple(new LuaNumber(ToUnixSeconds(dt)));
+			return [new LuaValue(ToUnixSeconds(dt))];
 		}
 
-		private static LuaTuple FromTimestamp(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] FromTimestamp(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("datetime.from_timestamp(ts): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "datetime.from_timestamp", "ts");
 
-			if (!args[0].TryToNumber(out var ts))
-				throw new LuaRuntimeException("datetime.from_timestamp(): first argument must be a number.");
-
-			return new LuaTuple(DateTimeToTable(FromUnixSeconds(ts)));
+			return [DateTimeToTable(FromUnixSeconds(args.Require<double>(0)))];
 		}
 
 		// --- Helpers ---
@@ -327,11 +305,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static LuaTable DateTimeToTable(DateTimeOffset dt)
 		{
 			var t = new LuaTable();
-			t["year"] = new LuaNumber(dt.Year);
-			t["is_leap_year"] = LuaBoolean.FromBoolean(DateTime.IsLeapYear(dt.Year));
-			t["month"] = new LuaNumber(dt.Month);
-			t["day"] = new LuaNumber(dt.Day);
-			t["day_of_week"] = new LuaNumber(dt.DayOfWeek switch
+			t["year"] = new LuaValue(dt.Year);
+			t["is_leap_year"] = LuaValue.FromBoolean(DateTime.IsLeapYear(dt.Year));
+			t["month"] = new LuaValue(dt.Month);
+			t["day"] = new LuaValue(dt.Day);
+			t["day_of_week"] = new LuaValue(dt.DayOfWeek switch
 			{
 				DayOfWeek.Monday => 1,
 				DayOfWeek.Tuesday => 2,
@@ -342,26 +320,29 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				DayOfWeek.Sunday => 7,
 				_ => 0
 			});
-			t["day_of_year"] = new LuaNumber(dt.DayOfYear);
-			t["hour"] = new LuaNumber(dt.Hour);
-			t["min"] = new LuaNumber(dt.Minute);
-			t["sec"] = new LuaNumber(dt.Second);
-			t["ms"] = new LuaNumber(dt.Millisecond);
-			t["is_dst"] = LuaBoolean.FromBoolean(dt.DateTime.IsDaylightSavingTime());
-			t["utc_offset"] = new LuaNumber((int)dt.Offset.TotalMinutes);
-			t["timestamp"] = new LuaNumber(ToUnixSeconds(dt));
+			t["day_of_year"] = new LuaValue(dt.DayOfYear);
+			t["hour"] = new LuaValue(dt.Hour);
+			t["min"] = new LuaValue(dt.Minute);
+			t["sec"] = new LuaValue(dt.Second);
+			t["ms"] = new LuaValue(dt.Millisecond);
+			t["is_dst"] = LuaValue.FromBoolean(dt.DateTime.IsDaylightSavingTime());
+			t["utc_offset"] = new LuaValue((int)dt.Offset.TotalMinutes);
+			t["timestamp"] = new LuaValue(ToUnixSeconds(dt));
 			return t;
 		}
 
-		private static DateTimeOffset? TableToDateTime(LuaTable? t)
+		private static DateTimeOffset? TableToDateTime(LuaValue value)
 		{
-			if (t is null)
+			if (value.Type != LuaType.Table)
 				return null;
 
+			var t = value.AsTableUnsafe();
+
 			// A bare `{ timestamp = ... }` carries no wall clock, so it can only be read as UTC.
-			var hasClockFields = t.Get("year") is LuaNumber || t.Get("month") is LuaNumber || t.Get("day") is LuaNumber;
-			if (!hasClockFields && t.Get("timestamp") is LuaNumber stamp)
-				return FromUnixSeconds(stamp.Value);
+			var hasClockFields = t.Get("year").Type == LuaType.Number || t.Get("month").Type == LuaType.Number ||
+				t.Get("day").Type == LuaType.Number;
+			if (!hasClockFields && t.Get("timestamp").TryRead(out double stamp))
+				return FromUnixSeconds(stamp);
 
 			var year = GetIntField(t, "year", 1);
 			var month = GetIntField(t, "month", 1);
@@ -398,11 +379,6 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			=> dt.ToUnixTimeMilliseconds() / 1000.0;
 
 		private static int GetIntField(LuaTable t, string key, int defaultValue)
-		{
-			var val = t.Get(key);
-			if (val is LuaNumber number)
-				return (int)number.Value;
-			return defaultValue;
-		}
+			=> t.Get(key).TryRead(out double number) ? (int)number : defaultValue;
 	}
 }

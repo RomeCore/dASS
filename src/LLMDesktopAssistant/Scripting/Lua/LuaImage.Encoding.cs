@@ -56,8 +56,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var opts = new ImageSaveOptions();
 			var quality = table.Get("quality");
-			if (quality is LuaNumber q)
-				opts.Quality = (int)q.Value;
+			if (quality.TryRead(out double number))
+				opts.Quality = (int)number;
 			return opts;
 		}
 

@@ -112,66 +112,51 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Exists(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Exists(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("icon.exists(kind): at least 1 argument expected.");
-
-			args[0].TryToString(out var kind);
+			var args = new LuaApiArgs(rawArgs, "icon.exists", "kind");
+			var kind = args.Optional<string>(0);
 			if (string.IsNullOrEmpty(kind))
-				return new LuaTuple(LuaBoolean.False);
+				return [LuaValue.False];
 
-			return new LuaTuple(LuaBoolean.FromBoolean(_iconMap.ContainsKey(kind)));
+			return [LuaValue.FromBoolean(_iconMap.ContainsKey(kind))];
 		}
 
-		private LuaTuple Get(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Get(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("icon.get(kind): at least 1 argument expected.");
-
-			args[0].TryToString(out var kind);
+			var args = new LuaApiArgs(rawArgs, "icon.get", "kind");
+			var kind = args.Optional<string>(0);
 			if (string.IsNullOrEmpty(kind))
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			if (!_iconMap.TryGetValue(kind, out var iconKind))
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var table = new LuaTable();
 			table.Set("name", iconKind.ToString());
 			table.Set("kind", (int)iconKind);
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private LuaTuple List(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] List(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "icon.list", "[filter]");
+			var filter = args.Optional<string>(0);
 			var result = new LuaTable();
 
-			if (args.Length == 0)
+			foreach (var name in _allIconNames)
 			{
-				foreach (var name in _allIconNames)
-				{
-					result.Append(new LuaString(name));
-				}
-			}
-			else
-			{
-				args[0].TryToString(out var filter);
-				foreach (var name in _allIconNames)
-				{
-					if (name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-					{
-						result.Append(new LuaString(name));
-					}
-				}
+				if (filter is null || name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+					result.Append(new LuaValue(name));
 			}
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private LuaTuple Random(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Random(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var index = System.Random.Shared.Next(_allIconNames.Length);
-			return new LuaTuple(new LuaString(_allIconNames[index]));
+			return [new LuaValue(_allIconNames[index])];
 		}
 	}
 }

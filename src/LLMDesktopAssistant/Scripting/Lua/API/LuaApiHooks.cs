@@ -186,67 +186,62 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private async Task<LuaTuple> Call(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> Call(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("dass.hook.call(payload, type, [target], [default_flow], [force_flow]): at least 2 arguments expected.");
-		
+			var args = new LuaApiArgs(rawArgs, "dass.hook.call", "payload", "type", "[target]", "[default_flow]", "[force_flow]");
+
 			var payload = args[0].ToConstNodeValue(tolerant: true);
-			var type = GetString("dass.hook.call(payload, type, [target], [default_flow], [force_flow])", args, 1, "type");
-			
-			string? target = null;
-			if (args.Length >= 3 && args[2] is not LuaNil)
-				target = GetString("dass.hook.call(payload, type, [target], [default_flow], [force_flow])", args, 2, "target");
+			var type = args.Require<string>(1);
+			var target = args.Optional<string>(2);
 
 			HookExecutionFlow defaultFlow = HookExecutionFlow.Sequential;
-			if (args.Length >= 4 && args[3] is not LuaNil)
-			{
-				var defaultFlowStr = GetString("dass.hook.call(payload, type, [target], [default_flow], [force_flow])", args, 3, "default_flow");
+			if (args.Optional<string>(3) is { } defaultFlowStr)
 				defaultFlow = KebabEnumNames<HookExecutionFlow>.Deserialize(defaultFlowStr);
-			}
 
-			bool forceFlow = false;
-			if (args.Length >= 5)
-			{
-				if (args[4] is not LuaBoolean forceFlowValue)
-					throw new LuaRuntimeException($"dass.hook.call(payload, type, [target], [default_flow], [force_flow]): argument 5 must be a boolean (force_flow).");
-				forceFlow = forceFlowValue.Value;
-			}
+			bool forceFlow = args.Optional(4, false);
 
 			var result = await hooks.ExecuteHooksAsync(payload, type, target, defaultFlow,
 				forceFlow, ctx.CancellationToken);
 
-			return new LuaTuple(result.Value.ToLuaValue(), string.IsNullOrEmpty(result.BlockingMessage) ?
-				LuaNil.Instance : new LuaString(result.BlockingMessage));
+			return [result.Value.ToLuaValue(), string.IsNullOrEmpty(result.BlockingMessage) ?
+				LuaValue.Nil : new LuaValue(result.BlockingMessage)];
 		}
 
-		private LuaTuple Register(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Register(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.hook.register(options)";
+			var args = new LuaApiArgs(rawArgs, "dass.hook.register", "options");
+			var options = args.RequireOptions(0);
 
-			if (args.Length == 0 || args[0] is not LuaTable table)
-				throw new LuaRuntimeException($"{call}: a table is expected.");
+			var executorValue = options.Get("executor");
+			if (executorValue.Type != LuaType.Function)
+				throw options.Error("'executor' is required and must be a function.");
 
-			var options = ReadOptions(table);
+			var name = options.Require<string>("name");
+			if (string.IsNullOrWhiteSpace(name))
+				throw options.Error("'name' is required and must be a non-empty string.");
 
-			if (!options.TryGetValue("executor", out var executorValue) || executorValue is not LuaFunction executor)
-				throw new LuaRuntimeException($"{call}: 'executor' is required and must be a function.");
+			var hookType = options.Require<string>("hook_type");
+			if (string.IsNullOrWhiteSpace(hookType))
+				throw options.Error("'hook_type' is required and must be a non-empty string.");
+
+			var description = options.Optional<string>("description");
+			var hookTarget = options.Optional<string>("hook_target");
 
 			var hook = new HookInfo
 			{
-				Name = RequireString(options, "name", call),
-				Description = OptionalString(options, "description", call) ?? string.Empty,
-				HookType = RequireString(options, "hook_type", call),
-				HookTarget = OptionalString(options, "hook_target", call),
-				ExecutionFlow = OptionalFlow(options, call),
-				TimeoutMs = OptionalInt(options, "timeout", call),
-				Order = OptionalInt(options, "order", call) ?? 0,
-				IsFixed = OptionalBool(options, "fixed", call) ?? false,
-				Enabled = OptionalBool(options, "enabled", call) ?? true,
+				Name = name,
+				Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description,
+				HookType = hookType,
+				HookTarget = string.IsNullOrWhiteSpace(hookTarget) ? null : hookTarget,
+				ExecutionFlow = OptionalFlow(options),
+				TimeoutMs = OptionalInt(options, "timeout"),
+				Order = OptionalInt(options, "order") ?? 0,
+				IsFixed = options.Optional("fixed", false),
+				Enabled = options.Optional("enabled", true),
 
 				// A runtime hook outranks a pack hook of the same name: the user registered it in this chat on purpose.
 				OverrideOrder = int.MaxValue,
-				Executor = new LuaFunctionHookExecutor(executor, ctx)
+				Executor = new LuaFunctionHookExecutor(executorValue.AsFunctionUnsafe(), ctx)
 			};
 
 			try
@@ -255,78 +250,27 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (ArgumentException ex)
 			{
-				throw new LuaRuntimeException($"{call}: {ex.Message}");
+				throw options.Error(ex.Message);
 			}
 
 			var registration = runtimeHooks.Register(hook);
-			return new LuaTuple(LuaAddonRevokeHandle<HookInfo>.Wrap(registration));
+			return [LuaAddonRevokeHandle<HookInfo>.Wrap(registration)];
 		}
 
-		/// <summary>
-		/// Collects the option table into a case-, dash- and underscore-insensitive dictionary, the same way the
-		/// frontmatter document reads its keys. Unknown keys are simply never looked up.
-		/// </summary>
-		private static Dictionary<string, LuaValue> ReadOptions(LuaTable table)
+		private static int? OptionalInt(LuaApiOptions options, string key)
 		{
-			var options = new Dictionary<string, LuaValue>(IdentifierIgnoreCaseComparer.Instance);
-			foreach (var entry in table.Entries)
-				if (entry.Key is LuaString key)
-					options[key.Value] = entry.Value;
-			return options;
+			var number = options.Optional<double>(key);
+			return number is null ? null : (int)number.Value;
 		}
 
-		private static string RequireString(Dictionary<string, LuaValue> options, string key, string call)
+		private static HookExecutionFlow? OptionalFlow(LuaApiOptions options)
 		{
-			if (options.TryGetValue(key, out var value) && value is LuaString text &&
-				!string.IsNullOrWhiteSpace(text.Value))
-				return text.Value;
-
-			throw new LuaRuntimeException($"{call}: '{key}' is required and must be a non-empty string.");
-		}
-
-		private static string? OptionalString(Dictionary<string, LuaValue> options, string key, string call)
-		{
-			if (!options.TryGetValue(key, out var value) || value is LuaNil)
+			var text = options.Optional<string>("execution_flow");
+			if (text is null)
 				return null;
 
-			if (value is LuaString text)
-				return string.IsNullOrWhiteSpace(text.Value) ? null : text.Value;
-
-			throw new LuaRuntimeException($"{call}: '{key}' must be a string.");
-		}
-
-		private static int? OptionalInt(Dictionary<string, LuaValue> options, string key, string call)
-		{
-			if (!options.TryGetValue(key, out var value) || value is LuaNil)
-				return null;
-
-			if (value is LuaNumber number)
-				return (int)number.Value;
-
-			throw new LuaRuntimeException($"{call}: '{key}' must be a number.");
-		}
-
-		private static bool? OptionalBool(Dictionary<string, LuaValue> options, string key, string call)
-		{
-			if (!options.TryGetValue(key, out var value) || value is LuaNil)
-				return null;
-
-			if (value is LuaBoolean flag)
-				return flag.Value;
-
-			throw new LuaRuntimeException($"{call}: '{key}' must be a boolean.");
-		}
-
-		private static HookExecutionFlow? OptionalFlow(Dictionary<string, LuaValue> options, string call)
-		{
-			if (!options.TryGetValue("execution_flow", out var value) || value is LuaNil)
-				return null;
-
-			if (value is not LuaString text)
-				throw new LuaRuntimeException($"{call}: 'execution_flow' must be a string.");
-
-			var normalized = text.Value.Trim().ToLowerInvariant().Replace('_', '-');
-			var flow = KebabEnumNames<HookExecutionFlow>.Deserialize(text.Value);
+			var normalized = text.Trim().ToLowerInvariant().Replace('_', '-');
+			var flow = KebabEnumNames<HookExecutionFlow>.Deserialize(text);
 
 			// Deserialize falls back to the default on an unknown name, which would silently turn a typo into
 			// fire-and-forget; the round-trip is what makes an unknown name an error.
@@ -334,14 +278,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				return flow;
 
 			var names = string.Join(", ", KebabEnumNames<HookExecutionFlow>.Names.Values.Order());
-			throw new LuaRuntimeException($"{call}: 'execution_flow' must be one of: {names}.");
-		}
-
-		private static string GetString(string function, LuaValue[] args, int index, string name)
-		{
-			if (args[index] is not LuaString value)
-				throw new LuaRuntimeException($"{function}: argument {index + 1} must be a string ({name}).");
-			return value.Value;
+			throw options.Error($"'execution_flow' must be one of: {names}.");
 		}
 	}
 }

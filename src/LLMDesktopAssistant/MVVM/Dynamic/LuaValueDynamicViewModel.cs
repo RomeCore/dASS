@@ -75,8 +75,12 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		{
 			foreach (var key in Data.Keys)
 			{
-				if (key is LuaString text && !ServiceKeys.Contains(text.Value))
-					yield return text.Value;
+				if (key.Type != LuaType.String)
+					continue;
+
+				var text = key.AsStringUnsafe();
+				if (!ServiceKeys.Contains(text))
+					yield return text;
 			}
 		}
 
@@ -88,7 +92,7 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 			var count = Data.Count;
 			foreach (var hidden in ServiceKeys)
 			{
-				if (Data.ContainsKey(new LuaString(hidden)))
+				if (Data.ContainsKey(new LuaValue(hidden)))
 					count--;
 			}
 
@@ -99,7 +103,7 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		protected override bool TryGetRawValue(string key, out object? raw)
 		{
 			var value = TryParseIndex(key, out var index) ? Data.Get(index + 1) : Data.Get(key);
-			if (value is LuaNil)
+			if (value.IsNil)
 			{
 				raw = null;
 				return false;
@@ -112,7 +116,7 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		/// <inheritdoc/>
 		protected override void SetRawValue(string key, object? raw)
 		{
-			var value = raw as LuaValue ?? LuaNil.Instance;
+			var value = raw is LuaValue lua ? lua : LuaValue.Nil;
 			if (TryParseIndex(key, out var index))
 				Data.Set(index + 1, value);
 			else
@@ -122,14 +126,16 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		/// <inheritdoc/>
 		protected override object? RawToClr(Or<int, string> key, object? raw)
 		{
-			return raw switch
+			if (raw is not LuaValue value)
+				return raw;
+
+			return value.Type switch
 			{
-				null or LuaNil => null,
-				LuaTable table => new LuaValueDynamicViewModel(table, Context),
-				LuaFunction function => _commandCache.GetValue(function, CreateCommand),
-				LuaUserData { Target: LuaImage image } => LuaImageBitmap.FromImage(image),
-				LuaValue value => value.ToClrObject<object>(),
-				_ => raw
+				LuaType.Nil => null,
+				LuaType.Table => new LuaValueDynamicViewModel(value.AsTableUnsafe(), Context),
+				LuaType.Function => _commandCache.GetValue(value.AsFunctionUnsafe(), CreateCommand),
+				LuaType.UserData when value.AsUserDataUnsafe().Target is LuaImage image => LuaImageBitmap.FromImage(image),
+				_ => value.ToClrObject<object>()
 			};
 		}
 
@@ -143,9 +149,9 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		protected override bool RawEquals(object? left, object? right)
 		{
 			if (left is null)
-				return right is null or LuaNil;
+				return right is null || right is LuaValue rightValue && rightValue.IsNil;
 			if (right is null)
-				return left is LuaNil;
+				return left is LuaValue leftValue && leftValue.IsNil;
 			return Equals(left, right);
 		}
 
@@ -159,7 +165,7 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 			}
 
 			var value = Data.Get(index + 1);
-			if (value is LuaNil)
+			if (value.IsNil)
 			{
 				raw = null;
 				return false;
@@ -176,14 +182,14 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 		protected override void OnMemberWritten(string key, object? oldRaw, object? newRaw)
 		{
 			var handler = Data.Get(ChangedKey);
-			if (handler is not LuaFunction function)
+			if (handler.Type != LuaType.Function)
 				return;
 
 			_ = InvokeChangedAsync(
-				function,
+				handler.AsFunctionUnsafe(),
 				KeyToLua(key),
-				oldRaw as LuaValue ?? LuaNil.Instance,
-				newRaw as LuaValue ?? LuaNil.Instance);
+				oldRaw is LuaValue oldValue ? oldValue : LuaValue.Nil,
+				newRaw is LuaValue newValue ? newValue : LuaValue.Nil);
 		}
 
 		private void InjectHelpers()
@@ -198,14 +204,14 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 			{
 				if (args.Length >= 3)
 					SetDynamicMember(NameToKey(args[1]), args[2]);
-				return LuaTuple.Empty;
+				return [];
 			}, SetKey));
 
 			Data.Set(NotifyKey, new LuaCallbackFunction((_, args) =>
 			{
 				if (args.Length >= 2)
 					NotifyMemberChanged(NameToKey(args[1]));
-				return LuaTuple.Empty;
+				return [];
 			}, NotifyKey));
 		}
 
@@ -247,20 +253,25 @@ namespace LLMDesktopAssistant.MVVM.Dynamic
 
 		private static string NameToKey(LuaValue name)
 		{
-			return name switch
+			switch (name.Type)
 			{
-				LuaString text => text.Value,
-				LuaNumber number when number.Value >= 1 && number.Value == Math.Truncate(number.Value)
-					=> ((int)number.Value - 1).ToString(CultureInfo.InvariantCulture),
-				_ => name.ToString(),
-			};
+				case LuaType.String:
+					return name.AsStringUnsafe();
+				case LuaType.Number:
+					var number = name.AsNumberUnsafe();
+					return number >= 1 && number == Math.Truncate(number)
+						? ((int)number - 1).ToString(CultureInfo.InvariantCulture)
+						: name.ToString();
+				default:
+					return name.ToString();
+			}
 		}
 
 		private static LuaValue KeyToLua(string key)
 		{
 			return TryParseIndex(key, out var index)
-				? new LuaNumber(index + 1)
-				: new LuaString(key);
+				? new LuaValue(index + 1)
+				: new LuaValue(key);
 		}
 	}
 }

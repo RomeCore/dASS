@@ -43,7 +43,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 				if (parameters is not null)
 				{
 					globals["params"] = context.PromptContext.InputMode is ScriptInputMode.Json
-						? new LuaString(parameters.ToJsonNode()?.ToJsonString() ?? "null")
+						? new LuaValue(parameters.ToJsonNode()?.ToJsonString() ?? "null")
 						: parameters.ToLuaValue();
 				}
 			};
@@ -64,11 +64,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 		private LuaValue ToPreviousValue(string? previous)
 		{
 			if (previous is null)
-				return LuaNil.Instance;
+				return LuaValue.Nil;
 
 			return Addon.InputMode is ScriptInputMode.Json
-				? new LuaString(JsonValue.Create(previous)!.ToJsonString())
-				: new LuaString(previous);
+				? new LuaValue(JsonValue.Create(previous)!.ToJsonString())
+				: new LuaValue(previous);
 		}
 	}
 }

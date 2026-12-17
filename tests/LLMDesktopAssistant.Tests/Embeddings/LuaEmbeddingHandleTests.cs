@@ -16,8 +16,8 @@ namespace LLMDesktopAssistant.Tests.Embeddings
 			var result = await state.ExecuteAsync(
 				"return a.dimensions, a.length, tostring(a.is_normalized), tostring(a.is_zero)");
 
-			Assert.Equal(2.0, Assert.IsType<LuaNumber>(result[0]).Value);
-			Assert.Equal(5.0, Assert.IsType<LuaNumber>(result[1]).Value, 5);
+			Assert.Equal(2.0, result[0].Number());
+			Assert.Equal(5.0, result[1].Number(), 5);
 			Assert.Equal("false", result[2].ToString());
 			Assert.Equal("false", result[3].ToString());
 		}
@@ -52,10 +52,10 @@ namespace LLMDesktopAssistant.Tests.Embeddings
 				return #values, values[1], values[2], values[3]
 				""");
 
-			Assert.Equal(3.0, Assert.IsType<LuaNumber>(result[0]).Value);
-			Assert.Equal(1.5, Assert.IsType<LuaNumber>(result[1]).Value, 5);
-			Assert.Equal(-2.0, Assert.IsType<LuaNumber>(result[2]).Value, 5);
-			Assert.Equal(0.0, Assert.IsType<LuaNumber>(result[3]).Value, 5);
+			Assert.Equal(3.0, result[0].Number());
+			Assert.Equal(1.5, result[1].Number(), 5);
+			Assert.Equal(-2.0, result[2].Number(), 5);
+			Assert.Equal(0.0, result[3].Number(), 5);
 		}
 
 		[Fact]
@@ -65,7 +65,7 @@ namespace LLMDesktopAssistant.Tests.Embeddings
 
 			var result = await state.ExecuteAsync("return a:cosine(b)");
 
-			Assert.Equal(1.0, Assert.IsType<LuaNumber>(result[0]).Value, 5);
+			Assert.Equal(1.0, result[0].Number(), 5);
 		}
 
 		[Fact]
@@ -75,7 +75,7 @@ namespace LLMDesktopAssistant.Tests.Embeddings
 
 			var result = await state.ExecuteAsync("return a:cosine(b)");
 
-			Assert.Equal(0.0, Assert.IsType<LuaNumber>(result[0]).Value, 5);
+			Assert.Equal(0.0, result[0].Number(), 5);
 		}
 
 		[Fact]
@@ -87,9 +87,9 @@ namespace LLMDesktopAssistant.Tests.Embeddings
 			var result = await state.ExecuteAsync(
 				"return a:dot(b), a:euclidean(b), a:manhattan(b)");
 
-			Assert.Equal(16.0, Assert.IsType<LuaNumber>(result[0]).Value, 5);
-			Assert.Equal(5.0, Assert.IsType<LuaNumber>(result[1]).Value, 5);
-			Assert.Equal(7.0, Assert.IsType<LuaNumber>(result[2]).Value, 5);
+			Assert.Equal(16.0, result[0].Number(), 5);
+			Assert.Equal(5.0, result[1].Number(), 5);
+			Assert.Equal(7.0, result[2].Number(), 5);
 		}
 
 		[Fact]
@@ -164,9 +164,9 @@ namespace LLMDesktopAssistant.Tests.Embeddings
 				return normalized.length, tostring(normalized.is_normalized), normalized.dimensions
 				""");
 
-			Assert.Equal(1.0, Assert.IsType<LuaNumber>(result[0]).Value, 5);
+			Assert.Equal(1.0, result[0].Number(), 5);
 			Assert.Equal("true", result[1].ToString());
-			Assert.Equal(2.0, Assert.IsType<LuaNumber>(result[2]).Value);
+			Assert.Equal(2.0, result[2].Number());
 		}
 
 		private static LuaState CreateState(float[] vector, LLModelDescriptor? sourceModel = null)

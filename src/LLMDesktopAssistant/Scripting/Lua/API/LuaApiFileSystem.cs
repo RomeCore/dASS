@@ -396,164 +396,139 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Workdir(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Workdir(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(new LuaString(_fileAccess.GetWorkingDirectory()));
+			return [new LuaValue(_fileAccess.GetWorkingDirectory())];
 		}
 
-		private LuaTuple Read(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Read(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.read(path): at least 1 argument expected.");
-			var path = GetPath("fs.read()", args, 0);
-			return new LuaTuple(new LuaString(File.ReadAllText(path)));
+			var args = new LuaApiArgs(rawArgs, "fs.read", "path");
+			return [new LuaValue(File.ReadAllText(GetPath(args, 0)))];
 		}
 
-		private LuaTuple ReadLines(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ReadLines(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.read_lines(path): at least 1 argument expected.");
-			var path = GetPath("fs.read_lines()", args, 0);
-			var lines = File.ReadAllLines(path);
+			var args = new LuaApiArgs(rawArgs, "fs.read_lines", "path");
+			var lines = File.ReadAllLines(GetPath(args, 0));
 			var result = new LuaTable();
 			for (int i = 0; i < lines.Length; i++)
-				result[i + 1] = new LuaString(lines[i]);
-			return new LuaTuple(result);
+				result[i + 1] = new LuaValue(lines[i]);
+			return [result];
 		}
 
-		private LuaTuple ReadBinary(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ReadBinary(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.read_binary(path): at least 1 argument expected.");
-			var path = GetPath("fs.read_binary()", args, 0);
-			var bytes = File.ReadAllBytes(path);
+			var args = new LuaApiArgs(rawArgs, "fs.read_binary", "path");
+			var bytes = File.ReadAllBytes(GetPath(args, 0));
 			var result = new LuaTable();
 			for (int i = 0; i < bytes.Length; i++)
-				result[i + 1] = new LuaNumber(bytes[i]);
-			return new LuaTuple(result);
+				result[i + 1] = new LuaValue(bytes[i]);
+			return [result];
 		}
 
-		private LuaTuple IsText(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] IsText(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.is_text(path): at least 1 argument expected.");
-			var path = GetPath("fs.is_text()", args, 0);
+			var args = new LuaApiArgs(rawArgs, "fs.is_text", "path");
+			var path = GetPath(args, 0);
 			if (!File.Exists(path))
-				return new LuaTuple(LuaBoolean.FromBoolean(false));
-			return new LuaTuple(LuaBoolean.FromBoolean(!FileUtils.IsBinaryFile(path)));
+				return [LuaValue.FromBoolean(false)];
+			return [LuaValue.FromBoolean(!FileUtils.IsBinaryFile(path))];
 		}
 
-		private LuaTuple IsBinary(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] IsBinary(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.is_binary(path): at least 1 argument expected.");
-			var path = GetPath("fs.is_binary()", args, 0);
+			var args = new LuaApiArgs(rawArgs, "fs.is_binary", "path");
+			var path = GetPath(args, 0);
 			if (!File.Exists(path))
-				return new LuaTuple(LuaBoolean.FromBoolean(false));
-			return new LuaTuple(LuaBoolean.FromBoolean(FileUtils.IsBinaryFile(path)));
+				return [LuaValue.FromBoolean(false)];
+			return [LuaValue.FromBoolean(FileUtils.IsBinaryFile(path))];
 		}
 
-		private LuaTuple Write(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Write(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("fs.write(path, content): at least 2 arguments expected.");
-			var path = GetPath("fs.write()", args, 0);
-			if (args[1] is not LuaString contentVal)
-				throw new LuaRuntimeException("fs.write(): second argument must be a string.");
-			File.WriteAllText(path, contentVal.Value);
-			return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "fs.write", "path", "content");
+			var path = GetPath(args, 0);
+			File.WriteAllText(path, args.Require<string>(1));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple WriteBinary(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] WriteBinary(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("fs.write_binary(path, bytes): at least 2 arguments expected.");
-			var path = GetPath("fs.write_binary()", args, 0);
-			if (args[1] is not LuaTable bytesTable)
-				throw new LuaRuntimeException("fs.write_binary(): second argument must be a table of bytes.");
+			var args = new LuaApiArgs(rawArgs, "fs.write_binary", "path", "bytes");
+			var path = GetPath(args, 0);
+			var bytesTable = args.Require<LuaTable>(1);
 			var bytes = new byte[bytesTable.Length];
 			for (int i = 0; i < bytesTable.Length; i++)
 			{
-				if (bytesTable.Get(i + 1) is LuaNumber num)
-					bytes[i] = (byte)num.Value;
+				if (bytesTable.Get(i + 1).TryRead(out double num))
+					bytes[i] = (byte)num;
 			}
 			File.WriteAllBytes(path, bytes);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Append(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Append(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("fs.append(path, content): at least 2 arguments expected.");
-			var path = GetPath("fs.append()", args, 0);
-			if (args[1] is not LuaString contentVal)
-				throw new LuaRuntimeException("fs.append(): second argument must be a string.");
-			File.AppendAllText(path, contentVal.Value);
-			return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "fs.append", "path", "content");
+			var path = GetPath(args, 0);
+			File.AppendAllText(path, args.Require<string>(1));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Exists(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Exists(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.exists(path): at least 1 argument expected.");
-			var path = GetPath("fs.exists()", args, 0);
-			return new LuaTuple(LuaBoolean.FromBoolean((File.Exists(path) || Directory.Exists(path))));
+			var args = new LuaApiArgs(rawArgs, "fs.exists", "path");
+			var path = GetPath(args, 0);
+			return [LuaValue.FromBoolean((File.Exists(path) || Directory.Exists(path)))];
 		}
 
-		private LuaTuple IsFile(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] IsFile(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.is_file(path): at least 1 argument expected.");
-			var path = GetPath("fs.is_file()", args, 0);
-			return new LuaTuple(LuaBoolean.FromBoolean(File.Exists(path)));
+			var args = new LuaApiArgs(rawArgs, "fs.is_file", "path");
+			return [LuaValue.FromBoolean(File.Exists(GetPath(args, 0)))];
 		}
 
-		private LuaTuple IsDir(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] IsDir(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.is_dir(path): at least 1 argument expected.");
-			var path = GetPath("fs.is_dir()", args, 0);
-			return new LuaTuple(LuaBoolean.FromBoolean(Directory.Exists(path)));
+			var args = new LuaApiArgs(rawArgs, "fs.is_dir", "path");
+			return [LuaValue.FromBoolean(Directory.Exists(GetPath(args, 0)))];
 		}
 
-		private LuaTuple List(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] List(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var path = args.Length > 0 ? GetPath("fs.list()", args, 0) : _fileAccess.GetWorkingDirectory();
+			var args = new LuaApiArgs(rawArgs, "fs.list", "[path]");
+			var path = args.Count > 0 && !args[0].IsNil ? GetPath(args, 0) : _fileAccess.GetWorkingDirectory();
 			if (!Directory.Exists(path))
-				throw new LuaRuntimeException($"fs.list(): directory '{path}' does not exist.");
+				throw args.Error($"directory '{path}' does not exist.");
 
 			var entries = Directory.GetFileSystemEntries(path);
 			var result = new LuaTable();
 			for (int i = 0; i < entries.Length; i++)
-				result[i + 1] = new LuaString(Path.GetFileName(entries[i]));
-			return new LuaTuple(result);
+				result[i + 1] = new LuaValue(Path.GetFileName(entries[i]));
+			return [result];
 		}
 
-		private LuaTuple Info(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Info(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return InfoOrDetail(ctx, args, false);
+			return InfoOrDetail(rawArgs, "fs.info", false);
 		}
 
-		private LuaTuple Detail(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Detail(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return InfoOrDetail(ctx, args, true);
+			return InfoOrDetail(rawArgs, "fs.detail", true);
 		}
 
-		private LuaTuple InfoOrDetail(LuaCallingContext ctx, LuaValue[] args, bool detail)
+		private LuaValue[] InfoOrDetail(LuaValue[] rawArgs, string call, bool detail)
 		{
-			string call = detail ? "fs.detail(path)" : "fs.info(path)";
-
-			if (args.Length < 1)
-				throw new LuaRuntimeException($"{call}: at least 1 argument expected.");
-			var path = GetPath(call, args, 0);
-			if (path == null)
-				return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, call, "path");
+			var path = GetPath(args, 0);
 
 			var t = new LuaTable();
-			t["name"] = new LuaString(Path.GetFileName(path));
-			t["path"] = new LuaString(path);
-			t["is_file"] = LuaBoolean.FromBoolean(File.Exists(path));
-			t["is_dir"] = LuaBoolean.FromBoolean(Directory.Exists(path));
+			t["name"] = new LuaValue(Path.GetFileName(path));
+			t["path"] = new LuaValue(path);
+			t["is_file"] = LuaValue.FromBoolean(File.Exists(path));
+			t["is_dir"] = LuaValue.FromBoolean(Directory.Exists(path));
 
 			try
 			{
@@ -564,12 +539,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					if (detail)
 					{
 						var fileMetrics = FileUtils.GetFileMetrics(path);
-						t["is_binary"] = LuaBoolean.FromBoolean(fileMetrics.IsBinary);
+						t["is_binary"] = LuaValue.FromBoolean(fileMetrics.IsBinary);
 						t["line_count"] = fileMetrics.LineCount is not null
-							? new LuaNumber(fileMetrics.LineCount.Value)
-							: LuaNil.Instance;
+							? new LuaValue(fileMetrics.LineCount.Value)
+							: LuaValue.Nil;
 					}
-					t["size"] = new LuaNumber(info.Length);
+					t["size"] = new LuaValue(info.Length);
 				}
 				else
 				{
@@ -577,219 +552,164 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					fsInfo = dirInfo;
 					if (dirInfo.Exists)
 					{
-						t["size"] = LuaNil.Instance;
+						t["size"] = LuaValue.Nil;
 					}
 				}
 				if (fsInfo.Exists)
 				{
-					t["created"] = new LuaNumber(((DateTimeOffset)fsInfo.CreationTimeUtc).ToUnixTimeSeconds());
-					t["modified"] = new LuaNumber(((DateTimeOffset)fsInfo.LastWriteTimeUtc).ToUnixTimeSeconds());
-					t["accessed"] = new LuaNumber(((DateTimeOffset)fsInfo.LastAccessTimeUtc).ToUnixTimeSeconds());
+					t["created"] = new LuaValue(((DateTimeOffset)fsInfo.CreationTimeUtc).ToUnixTimeSeconds());
+					t["modified"] = new LuaValue(((DateTimeOffset)fsInfo.LastWriteTimeUtc).ToUnixTimeSeconds());
+					t["accessed"] = new LuaValue(((DateTimeOffset)fsInfo.LastAccessTimeUtc).ToUnixTimeSeconds());
 				}
 			}
 			catch
 			{
 			}
 
-			return new LuaTuple(t);
+			return [t];
 		}
 
-		private LuaTuple Size(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Size(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.size(path): at least 1 argument expected.");
-			var path = GetPath("fs.size()", args, 0);
-			if (path == null || !File.Exists(path))
-				return new LuaTuple(LuaNil.Instance);
-			return new LuaTuple(new LuaNumber(new FileInfo(path).Length));
+			var args = new LuaApiArgs(rawArgs, "fs.size", "path");
+			var path = GetPath(args, 0);
+			if (!File.Exists(path))
+				return [LuaValue.Nil];
+			return [new LuaValue(new FileInfo(path).Length)];
 		}
 
-		private LuaTuple Copy(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Copy(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("fs.copy(src, dest): at least 2 arguments expected.");
-			var src = GetPath("fs.copy()", args, 0);
-			var dest = GetPath("fs.copy()", args, 1);
+			var args = new LuaApiArgs(rawArgs, "fs.copy", "src", "dest");
+			var src = GetPath(args, 0);
+			var dest = GetPath(args, 1);
 
 			if (Directory.Exists(src))
 				CopyDirectoryRecursive(src, dest);
 			else
 				File.Copy(src, dest, overwrite: true);
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Move(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Move(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("fs.move(src, dest): at least 2 arguments expected.");
-			var src = GetPath("fs.move()", args, 0);
-			var dest = GetPath("fs.move()", args, 1);
+			var args = new LuaApiArgs(rawArgs, "fs.move", "src", "dest");
+			var src = GetPath(args, 0);
+			var dest = GetPath(args, 1);
 
 			if (Directory.Exists(src))
 				Directory.Move(src, dest);
 			else
 				File.Move(src, dest, overwrite: true);
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Delete(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Delete(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.delete(path): at least 1 argument expected.");
-			var path = GetPath("fs.delete()", args, 0);
-			File.Delete(path);
-			return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "fs.delete", "path");
+			File.Delete(GetPath(args, 0));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple DeleteDir(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] DeleteDir(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.delete_dir(path): at least 1 argument expected.");
-			var path = GetPath("fs.delete_dir()", args, 0);
-			Directory.Delete(path, recursive: true);
-			return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "fs.delete_dir", "path");
+			Directory.Delete(GetPath(args, 0), recursive: true);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple CreateDir(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] CreateDir(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.create_dir(path): at least 1 argument expected.");
-			var path = GetPath("fs.create_dir()", args, 0);
-			Directory.CreateDirectory(path);
-			return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "fs.create_dir", "path");
+			Directory.CreateDirectory(GetPath(args, 0));
+			return [LuaValue.Nil];
 		}
 
-		private static LuaTuple Join(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Join(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.join(...): at least 1 argument expected.");
-			var parts = new string[args.Length];
-			for (int i = 0; i < args.Length; i++)
-			{
-				if (args[i] is not LuaString s)
-					throw new LuaRuntimeException($"fs.join(): argument {i + 1} must be a string or number.");
-				parts[i] = s.Value;
-			}
-			return new LuaTuple(new LuaString(Path.Combine(parts)));
+			var args = new LuaApiArgs(rawArgs, "fs.join", "path");
+			if (args.Count < 1)
+				throw args.Error("at least 1 argument is expected.");
+
+			var parts = new string[args.Count];
+			for (int i = 0; i < args.Count; i++)
+				parts[i] = args.Require<string>(i);
+
+			return [new LuaValue(Path.Combine(parts))];
 		}
 
-		private static LuaTuple DirName(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] DirName(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.dirname(path): at least 1 argument expected.");
-			if (args[0] is not LuaString pathVal)
-				throw new LuaRuntimeException("fs.dirname(): first argument must be a string.");
-			return new LuaTuple(new LuaString(Path.GetDirectoryName(pathVal.Value) ?? ""));
+			var args = new LuaApiArgs(rawArgs, "fs.dirname", "path");
+			return [new LuaValue(Path.GetDirectoryName(args.Require<string>(0)) ?? "")];
 		}
 
-		private static LuaTuple BaseName(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] BaseName(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.basename(path): at least 1 argument expected.");
-			if (args[0] is not LuaString pathVal)
-				throw new LuaRuntimeException("fs.basename(): first argument must be a string.");
-			return new LuaTuple(new LuaString(Path.GetFileName(pathVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "fs.basename", "path");
+			return [new LuaValue(Path.GetFileName(args.Require<string>(0)))];
 		}
 
-		private static LuaTuple ExtName(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] ExtName(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.extname(path): at least 1 argument expected.");
-			if (args[0] is not LuaString pathVal)
-				throw new LuaRuntimeException("fs.extname(): first argument must be a string.");
-			return new LuaTuple(new LuaString(Path.GetExtension(pathVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "fs.extname", "path");
+			return [new LuaValue(Path.GetExtension(args.Require<string>(0)))];
 		}
 
-		private LuaTuple Abs(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Abs(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.abs(path): at least 1 argument expected.");
-			var full = GetPath("fs.abs()", args, 0);
-			if (full == null)
-				return new LuaTuple(LuaNil.Instance);
-			return new LuaTuple(new LuaString(full));
+			var args = new LuaApiArgs(rawArgs, "fs.abs", "path");
+			return [new LuaValue(GetPath(args, 0))];
 		}
 
-		private static LuaTuple ReplaceSeparators(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] ReplaceSeparators(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.replace_separators(path, [separator]): at least 1 argument expected.");
-			if (args[0] is not LuaString pathVal)
-				throw new LuaRuntimeException("fs.replace_separators(): first argument must be a string (path).");
+			var args = new LuaApiArgs(rawArgs, "fs.replace_separators", "path", "[separator]");
+			var path = args.Require<string>(0);
+			var separator = args.Optional(1, Path.DirectorySeparatorChar.ToString());
 
-			var separator = Path.DirectorySeparatorChar.ToString();
-
-			if (args.Length > 1 && args[1] is not LuaNil)
-			{
-				if (args[1] is not LuaString separatorVal)
-					throw new LuaRuntimeException("fs.replace_separators(): second argument must be a string (separator).");
-
-				separator = separatorVal.Value;
-			}
-
-			return new LuaTuple(new LuaString(
-				pathVal.Value.Replace("/", separator).Replace("\\", separator)));
+			return [new LuaValue(path.Replace("/", separator).Replace("\\", separator))];
 		}
 
-		private LuaTuple Glob(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Glob(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.glob(pattern, [path], [opts]): at least 1 argument expected.");
-
-			var pattern = GetString("fs.glob()", args, 0, "pattern");
-			var path = args.Length > 1 && args[1] is not LuaNil
-				? GetString("fs.glob()", args, 1, "path")
-				: ".";
+			var args = new LuaApiArgs(rawArgs, "fs.glob", "pattern", "[path]", "[opts]");
+			var pattern = args.Require<string>(0);
+			var path = args.Optional(1, ".");
+			var options = args.OptionalOptions(2);
 
 			var limit = 100;
 			var files = true;
 			var directories = false;
 			var ignore = GlobTextSet.DefaultIgnore;
 
-			if (args.Length > 2 && args[2] is not LuaNil)
+			if (options is { } opts)
 			{
-				if (args[2] is not LuaTable options)
-					throw new LuaRuntimeException("fs.glob(): third argument must be a table (options).");
+				if (opts.Optional<double>("limit") is { } limitNumber)
+					limit = (int)limitNumber;
 
-				var limitValue = options.Get("limit");
-				if (limitValue is LuaNumber limitNumber)
-					limit = (int)limitNumber.Value;
-				else if (limitValue is not LuaNil)
-					throw new LuaRuntimeException("fs.glob(): 'limit' must be a number.");
+				if (opts.Optional<bool>("files") is { } filesBoolean)
+					files = filesBoolean;
 
-				var filesValue = options.Get("files");
-				if (filesValue is LuaBoolean filesBoolean)
-					files = filesBoolean.Value;
-				else if (filesValue is not LuaNil)
-					throw new LuaRuntimeException("fs.glob(): 'files' must be a boolean.");
+				if (opts.Optional<bool>("directories") is { } directoriesBoolean)
+					directories = directoriesBoolean;
 
-				var directoriesValue = options.Get("directories");
-				if (directoriesValue is LuaBoolean directoriesBoolean)
-					directories = directoriesBoolean.Value;
-				else if (directoriesValue is not LuaNil)
-					throw new LuaRuntimeException("fs.glob(): 'directories' must be a boolean.");
-
-				var ignoreValue = options.Get("ignore");
-				if (ignoreValue is LuaTable ignoreTable)
+				if (opts.Optional<LuaTable>("ignore") is { } ignoreTable)
 				{
 					var patterns = new List<string>(ignoreTable.Length);
 
 					for (var i = 1; i <= ignoreTable.Length; i++)
 					{
-						var value = ignoreTable.Get(i);
+						if (!ignoreTable.Get(i).TryRead(out string ignorePattern))
+							throw opts.Error("'ignore' must be a table of strings.");
 
-						if (value is LuaString ignorePattern)
-							patterns.Add(ignorePattern.Value);
-						else if (value is not LuaNil)
-							throw new LuaRuntimeException("fs.glob(): 'ignore' must be a table of strings.");
+						patterns.Add(ignorePattern);
 					}
 
 					ignore = GlobTextSet.ParseNames(patterns, GlobCase.PlatformDefault);
 				}
-				else if (ignoreValue is not LuaNil)
-					throw new LuaRuntimeException("fs.glob(): 'ignore' must be a table of strings.");
 			}
 
 			var start = _fileAccess.GetFullPath(path);
@@ -797,9 +717,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (!Directory.Exists(start))
 			{
 				if (File.Exists(start))
-					throw new LuaRuntimeException($"fs.glob(): not a directory: {path}");
+					throw args.Error($"not a directory: {path}");
 
-				throw new LuaRuntimeException($"fs.glob(): directory does not exist: {path}");
+				throw args.Error($"directory does not exist: {path}");
 			}
 
 			try
@@ -819,16 +739,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				foreach (var entry in GlobWalker.Enumerate(search, walkOptions))
 				{
 					var item = new LuaTable();
-					item["path"] = new LuaString(entry.FullPath);
-					item["relative"] = new LuaString(
+					item["path"] = new LuaValue(entry.FullPath);
+					item["relative"] = new LuaValue(
 						Path.GetRelativePath(search.StartingPath, entry.FullPath));
-					item["name"] = new LuaString(entry.Name);
-					item["is_dir"] = LuaBoolean.FromBoolean(entry.IsDirectory);
+					item["name"] = new LuaValue(entry.Name);
+					item["is_dir"] = LuaValue.FromBoolean(entry.IsDirectory);
 
 					result[index++] = item;
 				}
 
-				return new LuaTuple(result);
+				return [result];
 			}
 			catch (GlobException exception)
 			{
@@ -836,17 +756,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple Grep(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Grep(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("fs.grep(pattern, [path], [opts]): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "fs.grep", "pattern", "[path]", "[opts]");
+			const string function = "fs.grep";
 
-			const string function = "fs.grep()";
-
-			var pattern = GetString(function, args, 0, "pattern");
-			var path = args.Length > 1 && args[1] is not LuaNil
-				? GetString(function, args, 1, "path")
-				: ".";
+			var pattern = args.Require<string>(0);
+			var path = args.Optional(1, ".");
 
 			var include = "**/*";
 			string[]? exclude = null;
@@ -863,31 +779,27 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var limitLinesPerFile = 0;
 			var timeout = 0;
 
-			if (args.Length > 2 && args[2] is not LuaNil)
+			if (args.OptionalOptions(2) is { } options)
 			{
-				if (args[2] is not LuaTable options)
-					throw new LuaRuntimeException($"{function}: third argument must be a table (options).");
-
-				include = GetOptionString(function, options, "include", include);
-				exclude = GetOptionStrings(function, options, "exclude");
-				ignore = GetOptionStrings(function, options, "ignore");
-				ignoreCase = GetOptionBoolean(function, options, "ignore_case", ignoreCase);
-				fixedStrings = GetOptionBoolean(function, options, "fixed", fixedStrings);
-				wholeWord = GetOptionBoolean(function, options, "whole_word", wholeWord);
-				onlyMatching = GetOptionBoolean(function, options, "only_matching", onlyMatching);
-				beforeContext = GetOptionInteger(function, options, "before_context", beforeContext);
-				afterContext = GetOptionInteger(function, options, "after_context", afterContext);
-				maxLineLength = GetOptionInteger(function, options, "max_line_length", maxLineLength);
-				maxFileSize = GetOptionInteger(function, options, "max_file_size", maxFileSize);
-				limitFiles = GetOptionInteger(function, options, "limit_files", limitFiles);
-				limitLinesPerFile = GetOptionInteger(function, options, "limit_lines_per_file",
-					limitLinesPerFile);
-				timeout = GetOptionInteger(function, options, "timeout", timeout);
+				include = options.Optional("include", include);
+				exclude = GetOptionStrings(options, "exclude");
+				ignore = GetOptionStrings(options, "ignore");
+				ignoreCase = options.Optional("ignore_case", ignoreCase);
+				fixedStrings = options.Optional("fixed", fixedStrings);
+				wholeWord = options.Optional("whole_word", wholeWord);
+				onlyMatching = options.Optional("only_matching", onlyMatching);
+				beforeContext = GetOptionInteger(options, "before_context", beforeContext);
+				afterContext = GetOptionInteger(options, "after_context", afterContext);
+				maxLineLength = GetOptionInteger(options, "max_line_length", maxLineLength);
+				maxFileSize = GetOptionInteger(options, "max_file_size", maxFileSize);
+				limitFiles = GetOptionInteger(options, "limit_files", limitFiles);
+				limitLinesPerFile = GetOptionInteger(options, "limit_lines_per_file", limitLinesPerFile);
+				timeout = GetOptionInteger(options, "timeout", timeout);
 			}
 
 			try
 			{
-				var options = new GrepOptions
+				var grepOptions = new GrepOptions
 				{
 					Pattern = pattern,
 					FixedStrings = fixedStrings,
@@ -922,12 +834,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				var token = timeoutSource?.Token ?? CancellationToken.None;
 
 				var result = File.Exists(fullPath)
-					? GrepSearch.SearchFile(fullPath, workingDirectory, options, cancellationToken: token)
+					? GrepSearch.SearchFile(fullPath, workingDirectory, grepOptions, cancellationToken: token)
 					: GrepSearch.Search(
 						GlobSearch.From(include, fullPath, GlobPathMatcher.DefaultOptions),
-						options, workingDirectory, cancellationToken: token);
+						grepOptions, workingDirectory, cancellationToken: token);
 
-				return new LuaTuple(BuildGrepFiles(result), BuildGrepStats(result));
+				return [BuildGrepFiles(result), BuildGrepStats(result)];
 			}
 			catch (OperationCanceledException) when (timeout > 0)
 			{
@@ -960,28 +872,28 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				foreach (var line in file.Lines)
 				{
 					var entry = new LuaTable();
-					entry["line"] = new LuaNumber(line.Number);
-					entry["text"] = new LuaString(line.Text);
-					entry["is_context"] = LuaBoolean.FromBoolean(line.IsContext);
-					entry["is_truncated"] = LuaBoolean.FromBoolean(line.IsTruncated);
+					entry["line"] = new LuaValue(line.Number);
+					entry["text"] = new LuaValue(line.Text);
+					entry["is_context"] = LuaValue.FromBoolean(line.IsContext);
+					entry["is_truncated"] = LuaValue.FromBoolean(line.IsTruncated);
 
 					if (!line.IsContext)
 					{
 						if (line.Column is { } column)
-							entry["column"] = new LuaNumber(column);
+							entry["column"] = new LuaValue(column);
 
 						if (line.Match is { } match)
-							entry["match"] = new LuaString(match);
+							entry["match"] = new LuaValue(match);
 					}
 
 					lines[lineIndex++] = entry;
 				}
 
 				var fileTable = new LuaTable();
-				fileTable["path"] = new LuaString(file.FullPath);
-				fileTable["relative"] = new LuaString(file.RelativePath);
-				fileTable["matches"] = new LuaNumber(file.MatchCount);
-				fileTable["truncated"] = LuaBoolean.FromBoolean(file.Truncated);
+				fileTable["path"] = new LuaValue(file.FullPath);
+				fileTable["relative"] = new LuaValue(file.RelativePath);
+				fileTable["matches"] = new LuaValue(file.MatchCount);
+				fileTable["truncated"] = LuaValue.FromBoolean(file.Truncated);
 				fileTable["lines"] = lines;
 
 				files[fileIndex++] = fileTable;
@@ -993,73 +905,36 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static LuaTable BuildGrepStats(GrepResult result)
 		{
 			var stats = new LuaTable();
-			stats["files"] = new LuaNumber(result.Files.Count);
-			stats["scanned_files"] = new LuaNumber(result.ScannedFiles);
-			stats["matches"] = new LuaNumber(result.MatchCount);
-			stats["context_lines"] = new LuaNumber(result.ContextLineCount);
-			stats["truncated"] = LuaBoolean.FromBoolean(result.Truncated);
-			stats["skipped_binary"] = new LuaNumber(result.SkippedBinaryFiles);
-			stats["skipped_large"] = new LuaNumber(result.SkippedLargeFiles);
-			stats["skipped_unreadable"] = new LuaNumber(result.UnreadableFiles);
+			stats["files"] = new LuaValue(result.Files.Count);
+			stats["scanned_files"] = new LuaValue(result.ScannedFiles);
+			stats["matches"] = new LuaValue(result.MatchCount);
+			stats["context_lines"] = new LuaValue(result.ContextLineCount);
+			stats["truncated"] = LuaValue.FromBoolean(result.Truncated);
+			stats["skipped_binary"] = new LuaValue(result.SkippedBinaryFiles);
+			stats["skipped_large"] = new LuaValue(result.SkippedLargeFiles);
+			stats["skipped_unreadable"] = new LuaValue(result.UnreadableFiles);
 			return stats;
 		}
 
-		private static string GetOptionString(string function, LuaTable options, string name, string fallback)
+		private static int GetOptionInteger(LuaApiOptions options, string name, int fallback)
 		{
-			var value = options.Get(name);
-
-			return value switch
-			{
-				LuaNil => fallback,
-				LuaString text => text.Value,
-				_ => throw new LuaRuntimeException($"{function}: '{name}' must be a string."),
-			};
+			var number = options.Optional<double>(name);
+			return number is null ? fallback : (int)number.Value;
 		}
 
-		private static bool GetOptionBoolean(string function, LuaTable options, string name, bool fallback)
+		private static string[]? GetOptionStrings(LuaApiOptions options, string name)
 		{
-			var value = options.Get(name);
-
-			return value switch
-			{
-				LuaNil => fallback,
-				LuaBoolean flag => flag.Value,
-				_ => throw new LuaRuntimeException($"{function}: '{name}' must be a boolean."),
-			};
-		}
-
-		private static int GetOptionInteger(string function, LuaTable options, string name, int fallback)
-		{
-			var value = options.Get(name);
-
-			return value switch
-			{
-				LuaNil => fallback,
-				LuaNumber number => (int)number.Value,
-				_ => throw new LuaRuntimeException($"{function}: '{name}' must be a number."),
-			};
-		}
-
-		private static string[]? GetOptionStrings(string function, LuaTable options, string name)
-		{
-			var value = options.Get(name);
-
-			if (value is LuaNil)
+			if (options.Optional<LuaTable>(name) is not { } table)
 				return null;
-
-			if (value is not LuaTable table)
-				throw new LuaRuntimeException($"{function}: '{name}' must be a table of strings.");
 
 			var items = new List<string>(table.Length);
 
 			for (var i = 1; i <= table.Length; i++)
 			{
-				var item = table.Get(i);
+				if (!table.Get(i).TryRead(out string text))
+					throw options.Error($"'{name}' must be a table of strings.");
 
-				if (item is LuaString text)
-					items.Add(text.Value);
-				else if (item is not LuaNil)
-					throw new LuaRuntimeException($"{function}: '{name}' must be a table of strings.");
+				items.Add(text);
 			}
 
 			return [.. items];
@@ -1067,20 +942,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		// --- Helpers ---
 
-		private static string GetString(string function, LuaValue[] args, int index, string name)
+		private string GetPath(LuaApiArgs args, int index)
 		{
-			if (args[index] is not LuaString value)
-				throw new LuaRuntimeException($"{function}: argument {index + 1} must be a string ({name}).");
-
-			return value.Value;
-		}
-
-		private string GetPath(string function, LuaValue[] args, int index)
-		{
-			if (args[index] is not LuaString pathVal)
-				throw new LuaRuntimeException($"{function}: argument {index + 1} must be a string (path).");
 			// Unsafe - ignore the fact that path is outside the working directory.
-			return _fileAccess.GetFullPath(pathVal.Value);
+			return _fileAccess.GetFullPath(args.Require<string>(index));
 		}
 
 		private static void CopyDirectoryRecursive(string source, string dest)

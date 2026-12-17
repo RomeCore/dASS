@@ -17,7 +17,7 @@ public class LuaApiTokenizerTests
 
 		var result = await lua.ExecuteAsync("""return tokenizer.heuristic_count("Hello, world!")""");
 
-		Assert.Equal(3, Assert.IsType<LuaNumber>(result[0]).Value);
+		Assert.Equal(3, result[0].Number());
 	}
 
 	[Fact]
@@ -27,7 +27,7 @@ public class LuaApiTokenizerTests
 
 		var result = await lua.ExecuteAsync("""return tokenizer.heuristic_count("Привет, мир!")""");
 
-		Assert.Equal(4, Assert.IsType<LuaNumber>(result[0]).Value);
+		Assert.Equal(4, result[0].Number());
 	}
 
 	[Fact]
@@ -37,7 +37,7 @@ public class LuaApiTokenizerTests
 
 		var result = await lua.ExecuteAsync("""return tokenizer.heuristic_count("")""");
 
-		Assert.Equal(0, Assert.IsType<LuaNumber>(result[0]).Value);
+		Assert.Equal(0, result[0].Number());
 	}
 
 	[Fact]
@@ -50,8 +50,8 @@ public class LuaApiTokenizerTests
 			return ok, tostring(err)
 			""");
 
-		Assert.False(Assert.IsType<LuaBoolean>(result[0]).Value);
-		Assert.Contains("must be a string", Assert.IsType<LuaString>(result[1]).Value, StringComparison.Ordinal);
+		Assert.False(result[0].Bool());
+		Assert.Contains("must be a string", result[1].Str(), StringComparison.Ordinal);
 	}
 
 	private static LuaState CreateRuntime()

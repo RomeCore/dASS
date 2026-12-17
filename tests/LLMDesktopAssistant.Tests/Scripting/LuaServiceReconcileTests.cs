@@ -38,7 +38,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				Loader = (globals, table, lua) =>
 					{
 						log.Add($"load:{name}");
-						globals["_NS"] = (LuaValue?)table ?? LuaNil.Instance;
+						globals["_NS"] = (LuaValue?)table ?? LuaValue.Nil;
 						try
 						{
 							lua.Execute(body);

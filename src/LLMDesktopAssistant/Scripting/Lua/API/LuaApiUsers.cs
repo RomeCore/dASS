@@ -107,11 +107,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple List(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] List(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var scope = args.Length > 0 && args[0] is LuaString value
-				? value.Value.Trim().ToLowerInvariant()
-				: "all";
+			var args = new LuaApiArgs(rawArgs, "dass.user.list", "[scope]");
+			var scope = args.Optional(0, "all").Trim().ToLowerInvariant();
 
 			IEnumerable<UserInformation> users = scope switch
 			{
@@ -123,8 +122,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				"online" => _users.GetAvailableLocalUsers()
 					.Concat(_users.GetOnlineRemoteUsers())
 					.DistinctBy(user => user.Login),
-				_ => throw new LuaRuntimeException(
-					"dass.user.list([scope]): unknown scope '" + scope + "'. Expected one of: " +
+				_ => throw args.Error(
+					"unknown scope '" + scope + "'. Expected one of: " +
 					"all, local, remote, local-available, remote-online, online.")
 			};
 
@@ -138,30 +137,28 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				table.Set(index++, ToTable(user, isLocal));
 			}
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private LuaTuple Get(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Get(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is not LuaString login)
-				throw new LuaRuntimeException("dass.user.get(login): a login string is expected.");
-
-			var user = _users.FindByLogin(login.Value);
-			return new LuaTuple(user is null
-				? LuaNil.Instance
-				: ToTable(user, _users.IsLocalUser(user.Login)));
+			var args = new LuaApiArgs(rawArgs, "dass.user.get", "login");
+			var user = _users.FindByLogin(args.Require<string>(0));
+			return [user is null
+				? LuaValue.Nil
+				: ToTable(user, _users.IsLocalUser(user.Login))];
 		}
 
 		private LuaTable ToTable(UserInformation user, bool isLocal)
 		{
 			var table = new LuaTable();
-			table["login"] = new LuaString(user.Login);
-			table["name"] = new LuaString(user.Name);
-			table["agent_shown_name"] = new LuaString(user.GetAgentShownName());
-			table["description"] = new LuaString(user.Description);
-			table["is_local"] = LuaBoolean.FromBoolean(isLocal);
-			table["is_available"] = LuaBoolean.FromBoolean(isLocal ? user.IsAvailable : true);
-			table["is_online"] = LuaBoolean.FromBoolean(!isLocal && _users.IsOnline(user.Login));
+			table["login"] = new LuaValue(user.Login);
+			table["name"] = new LuaValue(user.Name);
+			table["agent_shown_name"] = new LuaValue(user.GetAgentShownName());
+			table["description"] = new LuaValue(user.Description);
+			table["is_local"] = LuaValue.FromBoolean(isLocal);
+			table["is_available"] = LuaValue.FromBoolean(isLocal ? user.IsAvailable : true);
+			table["is_online"] = LuaValue.FromBoolean(!isLocal && _users.IsOnline(user.Login));
 			return table;
 		}
 	}

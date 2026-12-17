@@ -42,19 +42,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 						// json-input: true hands the arguments over as JSON text the body decodes itself; auto and
 						// false keep the native table, which is what a Lua script usually wants.
 						g["tool_args"] = effectiveTool.InputMode is ScriptInputMode.Json
-							? new LuaString(args?.ToJsonString() ?? "null")
+							? new LuaValue(args?.ToJsonString() ?? "null")
 							: args.ToConstNodeValue().ToLuaValue();
 
 						if (parameters is not null)
 						{
 							g["params"] = effectiveTool.InputMode is ScriptInputMode.Json
-								? new LuaString(parameters.ToJsonNode()?.ToJsonString() ?? "null")
+								? new LuaValue(parameters.ToJsonNode()?.ToJsonString() ?? "null")
 								: parameters.ToLuaValue();
 						}
 					}, cancellationToken);
 					if (ctx.Call.StructuredResult is null)
-						ctx.Call.SetStructuredResult(scriptResult.ToConstNodeValue(tolerant: true).ToJsonNode());
-					result.Write("Script returned: " + scriptResult.ToString());
+					{
+						var returned = scriptResult.Length > 0 ? scriptResult[0] : LuaValue.Nil;
+						ctx.Call.SetStructuredResult(returned.ToConstNodeValue(tolerant: true).ToJsonNode());
+					}
+					result.Write("Script returned: " + string.Join(", ", scriptResult.Select(v => v.ToString())));
 					result.Complete(success: true);
 				}
 				catch (LuaRuntimeException srex)

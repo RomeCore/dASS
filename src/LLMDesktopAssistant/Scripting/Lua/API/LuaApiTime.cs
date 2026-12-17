@@ -142,29 +142,25 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Now(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Now(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(new LuaNumber(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0));
+			return [new LuaValue(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0)];
 		}
 
-		private static LuaTuple NowMs(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] NowMs(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(new LuaNumber(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+			return [new LuaValue(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())];
 		}
 
-		private static LuaTuple NowNs(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] NowNs(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(new LuaNumber(Stopwatch.GetTimestamp() * 1_000_000_000.0 / Stopwatch.Frequency));
+			return [new LuaValue(Stopwatch.GetTimestamp() * 1_000_000_000.0 / Stopwatch.Frequency)];
 		}
 
-		private static LuaTuple Sleep(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Sleep(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("time.sleep(ms): at least 1 argument expected.");
-			if (args[0] is not LuaNumber msVal)
-				throw new LuaRuntimeException("time.sleep(): argument must be a number (milliseconds).");
-
-			var ms = msVal.Value;
+			var args = new LuaApiArgs(rawArgs, "time.sleep", "ms");
+			var ms = args.Require<double>(0);
 			if (ms > 0)
 			{
 				var delayMs = (int)Math.Round(ms);
@@ -173,67 +169,55 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				else
 					Thread.SpinWait(1);
 			}
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private static LuaTuple SleepUntil(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] SleepUntil(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("time.sleep_until(timestamp): at least 1 argument expected.");
-			if (args[0] is not LuaNumber tsVal)
-				throw new LuaRuntimeException("time.sleep_until(): argument must be a number (Unix timestamp).");
+			var args = new LuaApiArgs(rawArgs, "time.sleep_until", "timestamp");
+			var timestamp = args.Require<double>(0);
 
 			var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
-			var diff = tsVal.Value - now;
+			var diff = timestamp - now;
 			if (diff > 0)
 			{
 				var delayMs = (int)Math.Round(diff * 1000);
 				if (delayMs > 0)
 					Thread.Sleep(delayMs);
 			}
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private static LuaTuple Convert(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Convert(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-				throw new LuaRuntimeException("time.convert(value, from, to): at least 3 arguments expected.");
-			if (args[0] is not LuaNumber valueVal)
-				throw new LuaRuntimeException("time.convert(): first argument must be a number.");
-			if (args[1] is not LuaString fromVal)
-				throw new LuaRuntimeException("time.convert(): second argument must be a string (source unit).");
-			if (args[2] is not LuaString toVal)
-				throw new LuaRuntimeException("time.convert(): third argument must be a string (target unit).");
+			var args = new LuaApiArgs(rawArgs, "time.convert", "value", "from", "to");
+			var value = args.Require<double>(0);
+			var from = args.Require<string>(1).ToLowerInvariant();
+			var to = args.Require<string>(2).ToLowerInvariant();
 
-			var result = FromNanoseconds(ToNanoseconds(valueVal.Value, fromVal.Value.ToLowerInvariant()), toVal.Value.ToLowerInvariant());
-			return new LuaTuple(new LuaNumber(result));
+			var result = FromNanoseconds(ToNanoseconds(value, from), to);
+			return [new LuaValue(result)];
 		}
 
-		private static LuaTuple Format(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Format(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("time.format(ms, [style]): at least 1 argument expected.");
-			if (args[0] is not LuaNumber msVal)
-				throw new LuaRuntimeException("time.format(): first argument must be a number (milliseconds).");
+			var args = new LuaApiArgs(rawArgs, "time.format", "ms", "[style]");
+			var ms = args.Require<double>(0);
+			var style = args.Optional<string>(1)?.ToLowerInvariant() ?? "auto";
 
-			var style = "auto";
-			if (args.Length > 1 && args[1] is not LuaNil)
-			{
-				if (args[1] is LuaString sVal)
-					style = sVal.Value.ToLowerInvariant();
-			}
-
-			return new LuaTuple(new LuaString(FormatDuration(msVal.Value, style)));
+			return [new LuaValue(FormatDuration(ms, style))];
 		}
 
-		private static LuaTuple Measure(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Measure(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("time.measure(func): first argument must be a function.");
+			var args = new LuaApiArgs(rawArgs, "time.measure", "func");
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (func) must be a function.");
 
+			var func = args[0].AsFunctionUnsafe();
 			var sw = Stopwatch.StartNew();
 
-			LuaTuple result;
+			LuaValue[] result;
 			try { result = func.Invoke(ctx); }
 			catch (Exception ex)
 			{
@@ -243,27 +227,27 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			sw.Stop();
 			var elapsedMs = sw.Elapsed.TotalMilliseconds;
-			var elapsedValue = new LuaNumber(elapsedMs);
+			var elapsedValue = new LuaValue(elapsedMs);
 
 			// Return elapsed_ms as first value, then unpack the original function's returns
-			if (result.Count > 1) // multiple return values (tuple)
+			if (result.Length > 1) // multiple return values
 			{
-				var returns = new LuaValue[result.Count + 1];
+				var returns = new LuaValue[result.Length + 1];
 				returns[0] = elapsedValue;
-				for (int i = 0; i < result.Count; i++)
+				for (int i = 0; i < result.Length; i++)
 					returns[i + 1] = result[i];
-				return new LuaTuple(returns);
+				return returns;
 			}
-			if (result.Count == 1 && result[0] is not LuaNil) // single non-nil value
-				return new LuaTuple(elapsedValue, result[0]);
+			if (result.Length == 1 && !result[0].IsNil) // single non-nil value
+				return [elapsedValue, result[0]];
 
 			// nil or empty - return just elapsed time
-			return new LuaTuple(elapsedValue);
+			return [elapsedValue];
 		}
 
-		private static LuaTuple NewStopwatch(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] NewStopwatch(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(LuaValueConverter.ToLuaValue(new LuaStopwatch()));
+			return [LuaValueConverter.ToLuaValue(new LuaStopwatch())];
 		}
 
 		// --- Helpers ---
@@ -413,16 +397,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return $"{totalSeconds / 3600:D2}:{(totalSeconds % 3600) / 60:D2}:{totalSeconds % 60:D2}.{remainingMs:D3}";
 		}
 
-		private static async Task<LuaTuple> WithTimeoutAsync(LuaCallingContext ctx, LuaValue[] args)
+		private static async Task<LuaValue[]> WithTimeoutAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("time.with_timeout(func, timeout_ms): at least 2 arguments expected.");
-			if (args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("time.with_timeout(): first argument must be a function.");
-			if (args[1] is not LuaNumber timeoutVal)
-				throw new LuaRuntimeException("time.with_timeout(): second argument must be a positive number (timeout in ms).");
+			var args = new LuaApiArgs(rawArgs, "time.with_timeout", "func", "timeout_ms");
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (func) must be a function.");
 
-			var timeoutMs = (int)timeoutVal.Value;
+			var func = args[0].AsFunctionUnsafe();
+			var timeoutMs = (int)args.Require<double>(1);
 			var sw = Stopwatch.StartNew();
 
 			var invokeTask = func.InvokeAsync(ctx);
@@ -435,53 +417,50 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			{
 				var result = await invokeTask;
 
-				if (result.Count > 1)
+				if (result.Length > 1)
 				{
-					var returns = new LuaValue[result.Count + 2];
-					returns[0] = LuaBoolean.True;
-					returns[1] = new LuaNumber(elapsedMs);
-					for (int i = 0; i < result.Count; i++)
+					var returns = new LuaValue[result.Length + 2];
+					returns[0] = LuaValue.True;
+					returns[1] = new LuaValue(elapsedMs);
+					for (int i = 0; i < result.Length; i++)
 						returns[i + 2] = result[i];
-					return new LuaTuple(returns);
+					return returns;
 				}
-				if (result.Count == 1 && result[0] is not LuaNil)
-					return new LuaTuple(LuaBoolean.True, new LuaNumber(elapsedMs), result[0]);
+				if (result.Length == 1 && !result[0].IsNil)
+					return [LuaValue.True, new LuaValue(elapsedMs), result[0]];
 
-				return new LuaTuple(LuaBoolean.True, new LuaNumber(elapsedMs));
+				return [LuaValue.True, new LuaValue(elapsedMs)];
 			}
 			else
 			{
-				return new LuaTuple(
-					LuaBoolean.False,
-					new LuaNumber(elapsedMs),
-					new LuaString($"Timeout exceeded (limit was {timeoutMs}ms)"));
+				return [LuaValue.False, new LuaValue(elapsedMs), new LuaValue($"Timeout exceeded (limit was {timeoutMs}ms)")];
 			}
 		}
 
-		private static LuaTuple SetTimeout(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] SetTimeout(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("time.set_timeout(ms, callback): at least 2 arguments expected.");
-			if (args[0] is not LuaNumber msVal)
-				throw new LuaRuntimeException("time.set_timeout(): first argument must be a number (milliseconds).");
-			if (args[1] is not LuaFunction callback)
-				throw new LuaRuntimeException("time.set_timeout(): second argument must be a function (callback).");
+			var args = new LuaApiArgs(rawArgs, "time.set_timeout", "ms", "callback");
+			var callback = ReadCallback(args, 1);
 
-			var timer = new LuaTimer((int)msVal.Value, callback, ctx, isRepeating: false);
-			return new LuaTuple(LuaValueConverter.ToLuaValue(timer));
+			var timer = new LuaTimer((int)args.Require<double>(0), callback, ctx, isRepeating: false);
+			return [LuaValueConverter.ToLuaValue(timer)];
 		}
 
-		private static LuaTuple SetInterval(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] SetInterval(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("time.set_interval(ms, callback): at least 2 arguments expected.");
-			if (args[0] is not LuaNumber msVal)
-				throw new LuaRuntimeException("time.set_interval(): first argument must be a number (milliseconds).");
-			if (args[1] is not LuaFunction callback)
-				throw new LuaRuntimeException("time.set_interval(): second argument must be a function (callback).");
+			var args = new LuaApiArgs(rawArgs, "time.set_interval", "ms", "callback");
+			var callback = ReadCallback(args, 1);
 
-			var timer = new LuaTimer((int)msVal.Value, callback, ctx, isRepeating: true);
-			return new LuaTuple(LuaValueConverter.ToLuaValue(timer));
+			var timer = new LuaTimer((int)args.Require<double>(0), callback, ctx, isRepeating: true);
+			return [LuaValueConverter.ToLuaValue(timer)];
+		}
+
+		private static LuaFunction ReadCallback(LuaApiArgs args, int index)
+		{
+			if (args[index].Type != LuaType.Function)
+				throw args.Error($"argument {index + 1} (callback) must be a function.");
+
+			return args[index].AsFunctionUnsafe();
 		}
 	}
 }

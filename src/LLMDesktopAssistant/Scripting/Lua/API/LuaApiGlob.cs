@@ -80,19 +80,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Test(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Test(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("glob.test(pattern, input, [flags]): at least 2 arguments expected.");
-
-			var pattern = GetString("glob.test(pattern, input, [flags])", args, 0, "pattern");
-			var input = GetString("glob.test(pattern, input, [flags])", args, 1, "input");
-			var options = ParseFlags("glob.test(pattern, input, [flags])", args, 2, allowArgumentTail: true);
+			var args = new LuaApiArgs(rawArgs, "glob.test", "pattern", "input", "[flags]");
+			var pattern = args.Require<string>(0);
+			var input = args.Require<string>(1);
+			var options = ParseFlags(args, 2, allowArgumentTail: true);
 
 			try
 			{
 				var compiled = GlobTextPattern.Parse(pattern, options);
-				return new LuaTuple(LuaBoolean.FromBoolean(compiled.Matches(input)));
+				return [LuaValue.FromBoolean(compiled.Matches(input))];
 			}
 			catch (GlobException exception)
 			{
@@ -100,19 +98,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple TestPath(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] TestPath(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("glob.test_path(pattern, path, [flags]): at least 2 arguments expected.");
-
-			var pattern = GetString("glob.test_path(pattern, path, [flags])", args, 0, "pattern");
-			var path = GetString("glob.test_path(pattern, path, [flags])", args, 1, "path");
-			var options = ParseFlags("glob.test_path(pattern, path, [flags])", args, 2, allowArgumentTail: false);
+			var args = new LuaApiArgs(rawArgs, "glob.test_path", "pattern", "path", "[flags]");
+			var pattern = args.Require<string>(0);
+			var path = args.Require<string>(1);
+			var options = ParseFlags(args, 2, allowArgumentTail: false);
 
 			try
 			{
 				var compiled = GlobPattern.Parse(pattern, options);
-				return new LuaTuple(LuaBoolean.FromBoolean(GlobPathMatcher.Matches(compiled, path)));
+				return [LuaValue.FromBoolean(GlobPathMatcher.Matches(compiled, path))];
 			}
 			catch (GlobException exception)
 			{
@@ -120,32 +116,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static string GetString(string function, LuaValue[] args, int index, string name)
+		private static GlobOptions ParseFlags(LuaApiArgs args, int index, bool allowArgumentTail)
 		{
-			if (args[index] is not LuaString value)
-				throw new LuaRuntimeException($"{function}: argument {index + 1} must be a string ({name}).");
-
-			return value.Value;
-		}
-
-		private static GlobOptions ParseFlags(string function, LuaValue[] args, int index,
-			bool allowArgumentTail)
-		{
-			if (args.Length <= index || args[index] is LuaNil)
+			var value = args[index];
+			if (value.IsNil)
 				return GlobOptions.None;
 
-			if (args[index] is not LuaString flags)
-				throw new LuaRuntimeException($"{function}: flags must be a string.");
+			if (!value.TryRead(out string flags))
+				throw args.Error($"argument {index + 1} (flags) must be a string or nil.");
 
 			var options = GlobOptions.None;
 
-			foreach (var flag in flags.Value)
+			foreach (var flag in flags)
 			{
 				options |= flag switch
 				{
 					'i' => GlobOptions.IgnoreCase,
 					't' when allowArgumentTail => GlobOptions.ArgumentTail,
-					_ => throw new LuaRuntimeException($"{function}: unknown flag '{flag}'."),
+					_ => throw args.Error($"unknown flag '{flag}'."),
 				};
 			}
 

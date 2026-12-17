@@ -97,9 +97,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				?? "unknown";
 
 			var result = new LuaTable();
-			result["width"] = new LuaNumber(info.Width);
-			result["height"] = new LuaNumber(info.Height);
-			result["format"] = new LuaString(format);
+			result["width"] = new LuaValue(info.Width);
+			result["height"] = new LuaValue(info.Height);
+			result["format"] = new LuaValue(format);
 			return result;
 		}
 
@@ -111,7 +111,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var result = new LuaTable();
 			var formats = new[] { "png", "jpg", "jpeg", "bmp", "gif", "webp" };
 			for (int i = 0; i < formats.Length; i++)
-				result.Set(i + 1, new LuaString(formats[i]));
+				result.Set(i + 1, new LuaValue(formats[i]));
 			return result;
 		}
 

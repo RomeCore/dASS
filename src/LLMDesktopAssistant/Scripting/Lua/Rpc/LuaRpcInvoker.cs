@@ -61,36 +61,36 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// Returns a function rather than the result: the index metamethod cannot await, and Lua calls the
 		/// value it returns with the proxy as its first argument.
 		/// </remarks>
-		private static LuaTuple Index(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Index(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (args.Length < 2 ||
-				args[0] is not LuaUserData { Target: LuaRpcInvoker invoker } ||
-				args[1] is not LuaString methodValue)
+				args[0].TryUnwrapUserData() is not LuaRpcInvoker invoker ||
+				args[1].Type != LuaType.String)
 			{
-				return LuaTuple.Empty;
+				return [];
 			}
 
-			var method = methodValue.Value;
+			var method = args[1].AsStringUnsafe();
 
-			return new LuaTuple(new LuaCallbackFunction(
-				(callCtx, callArgs) => InvokeAsync(invoker, method, 1, callArgs, callCtx)));
+			return [new LuaCallbackFunction(
+				(callCtx, callArgs) => InvokeAsync(invoker, method, 1, callArgs, callCtx))];
 		}
 
 		/// <summary>
 		/// Handles <c>h.invoke("a.b", x)</c>.
 		/// </summary>
-		private static Task<LuaTuple> CallAsync(LuaCallingContext ctx, LuaValue[] args)
+		private static Task<LuaValue[]> CallAsync(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (args.Length < 2 ||
-				args[0] is not LuaUserData { Target: LuaRpcInvoker invoker } ||
-				args[1] is not LuaString methodValue)
+				args[0].TryUnwrapUserData() is not LuaRpcInvoker invoker ||
+				args[1].Type != LuaType.String)
 			{
 				throw new LuaRuntimeException(
 					"rpc invoke(method, [params]): the first argument must be a string (method name).");
 			}
 
 			// The proxy sits at 1, the method name at 2, the parameters at 3.
-			return InvokeAsync(invoker, methodValue.Value, 2, args, ctx);
+			return InvokeAsync(invoker, args[1].AsStringUnsafe(), 2, args, ctx);
 		}
 
 		/// <summary>
@@ -101,14 +101,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// <param name="parametersIndex">Where the parameters sit: 1 for the indexed closure form, 2 for the call form.</param>
 		/// <param name="args">The call arguments, always starting with the proxy.</param>
 		/// <param name="ctx">The calling context, whose token cancels the call.</param>
-		private static async Task<LuaTuple> InvokeAsync(
+		private static async Task<LuaValue[]> InvokeAsync(
 			LuaRpcInvoker invoker,
 			string method,
 			int parametersIndex,
 			LuaValue[] args,
 			LuaCallingContext ctx)
 		{
-			var parameters = args.Length > parametersIndex && args[parametersIndex] is not LuaNil
+			var parameters = args.Length > parametersIndex && !args[parametersIndex].IsNil
 				? args[parametersIndex].ToConstNodeValue(tolerant: true)?.ToJsonNode()
 				: null;
 
@@ -120,14 +120,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 						.NotifyAsync(method, parameters, ctx.CancellationToken)
 						.ConfigureAwait(false);
 
-					return LuaTuple.Empty;
+					return [];
 				}
 
 				var result = await invoker.Handle
 					.InvokeAsync(method, parameters, ctx.CancellationToken)
 					.ConfigureAwait(false);
 
-				return new LuaTuple(result.ToConstNodeValue().ToLuaValue());
+				return [result.ToConstNodeValue().ToLuaValue()];
 			}
 			catch (JsonRpcException ex)
 			{
@@ -156,8 +156,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		{
 			var table = new LuaTable
 			{
-				["code"] = new LuaNumber(exception.Code),
-				["message"] = new LuaString(exception.Message)
+				["code"] = new LuaValue(exception.Code),
+				["message"] = new LuaValue(exception.Message)
 			};
 
 			if (exception.Data is { } data)

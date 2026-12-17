@@ -41,7 +41,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				Loader = (globals, table, lua) =>
 					{
 						log.Add($"load:{name}");
-						globals["_NS"] = (LuaValue?)table ?? LuaNil.Instance;
+						globals["_NS"] = (LuaValue?)table ?? LuaValue.Nil;
 						try
 						{
 							lua.Execute(body);
@@ -85,7 +85,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			using var service = CreateService(set);
 
 			Assert.True(log.IndexOf("load:tree-base") < log.IndexOf("load:tree-uses"));
-			Assert.Equal(42.0, Assert.IsType<LuaNumber>(Run(service, "return treeuses.answer")).Value);
+			Assert.Equal(42.0, Run(service, "return treeuses.answer").Number());
 		}
 
 		[Fact]
@@ -96,7 +96,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			using var service = CreateService(set);
 
 			Assert.True(log.IndexOf("load:tree-base") < log.IndexOf("load:tree-optional"));
-			Assert.Equal(41.0, Assert.IsType<LuaNumber>(Run(service, "return treeoptional.present and treebase.value or 0")).Value);
+			Assert.Equal(41.0, Run(service, "return treeoptional.present and treebase.value or 0").Number());
 		}
 
 		[Fact]
@@ -119,7 +119,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			using var service = CreateService(set);
 
 			Assert.DoesNotContain("load:tree-blocked", log);
-			Assert.Same(LuaNil.Instance, Run(service, "return treeblocked"));
+			Run(service, "return treeblocked").IsNilValue();
 		}
 
 		[Fact]
@@ -130,9 +130,9 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			using var service = CreateService(set);
 
 			var values = service.GetState().Execute("return treeshared.alpha, treeshared.beta, #treeshared");
-			Assert.Equal("x", Assert.IsType<LuaString>(values[0]).Value);
-			Assert.Equal("y", Assert.IsType<LuaString>(values[1]).Value);
-			Assert.Equal(2.0, Assert.IsType<LuaNumber>(values[2]).Value);
+			Assert.Equal("x", values[0].Str());
+			Assert.Equal("y", values[1].Str());
+			Assert.Equal(2.0, values[2].Number());
 		}
 
 		[Fact]
@@ -147,8 +147,8 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			service.Scripts.ReconcileNow();
 
 			Assert.Equal(new[] { "disable:tree-shared-x" }, log);
-			Assert.Same(LuaNil.Instance, Run(service, "return treeshared.alpha"));
-			Assert.Equal("y", Assert.IsType<LuaString>(Run(service, "return treeshared.beta")).Value);
+			Run(service, "return treeshared.alpha").IsNilValue();
+			Assert.Equal("y", Run(service, "return treeshared.beta").Str());
 		}
 
 		[Fact]
@@ -165,7 +165,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			service.Scripts.ReconcileNow();
 
 			Assert.Empty(log);
-			Assert.Equal(1.0, Assert.IsType<LuaNumber>(Run(service, "return moverns.value")).Value);
+			Assert.Equal(1.0, Run(service, "return moverns.value").Number());
 		}
 
 		[Fact]
@@ -182,7 +182,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			Assert.Equal(
 				new[] { "update:tree-uses", "update:tree-optional", "update:tree-base", "load:tree-base", "load:tree-optional", "load:tree-uses" },
 				log);
-			Assert.Equal(101.0, Assert.IsType<LuaNumber>(Run(service, "return treeuses.answer")).Value);
+			Assert.Equal(101.0, Run(service, "return treeuses.answer").Number());
 		}
 	}
 }

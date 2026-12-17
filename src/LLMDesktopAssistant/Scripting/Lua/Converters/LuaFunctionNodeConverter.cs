@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using AsyncLua;
 using AsyncLua.Interpreting;
 using AsyncLua.Values;
 using LLMDesktopAssistant.StructuredValues;
@@ -15,9 +16,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.Converters
 		public const string FunctionMarker = "\u0000dass:lua-fn:v1:";
 		private static readonly ConditionalWeakTable<LuaNativeFunction, string> FunctionDumps = [];
 
-		public override INodeValue? TryConvertFromLua(LuaValue? value, bool isConst)
+		public override INodeValue? TryConvertFromLua(LuaValue value, bool isConst)
 		{
-			if (value is not LuaNativeFunction function)
+			if (value.Type != LuaType.Function || value.AsFunctionUnsafe() is not LuaNativeFunction function)
 				return null;
 
 			if (isConst)
@@ -25,12 +26,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.Converters
 			return new ReactiveNodeStringValue { Value = DumpFunction(function) };
 		}
 
-		public override LuaValue? TryConvertToLua(INodeValue? value)
+		public override bool TryConvertToLua(INodeValue? value, out LuaValue result)
 		{
 			if (value is INodeStringValue stringValue && !string.IsNullOrEmpty(stringValue.Value) &&
 				TryReviveFunction(stringValue.Value, out var function))
-				return function;
-			return null;
+			{
+				result = new LuaValue(function);
+				return true;
+			}
+
+			result = LuaValue.Nil;
+			return false;
 		}
 
 		/// <summary>
@@ -72,7 +78,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Converters
 				// A dumped prototype keeps its upvalue count but not their values: every captured variable
 				// comes back nil, which is the price of a function outliving the frame that created it.
 				var upvalues = prototype.UpvalueDescriptions.Length > 0
-					? Array.ConvertAll(prototype.UpvalueDescriptions, _ => Upvalue.CreateClosed(LuaNil.Instance))
+					? Array.ConvertAll(prototype.UpvalueDescriptions, _ => Upvalue.CreateClosed(LuaValue.Nil))
 					: [];
 
 				function = new LuaNativeFunction(prototype, upvalues);

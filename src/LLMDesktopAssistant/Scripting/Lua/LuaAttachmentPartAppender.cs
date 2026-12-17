@@ -1,4 +1,5 @@
 using AsyncLua;
+using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Utils.Attachments;
 
@@ -23,7 +24,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="call">The Lua call being executed, for the error message.</param>
 		/// <returns>The part that is now attached to the host.</returns>
 		/// <exception cref="LuaRuntimeException">The spec is not a table or the table is malformed.</exception>
-		public static AdditionalChatData Append(IChatAttachmentHost host, object? spec, string call)
+		public static AdditionalChatData Append(IChatAttachmentHost host, LuaValue spec, string call)
 		{
 			var options = LuaAttachmentPartOptions.Parse(spec, call);
 

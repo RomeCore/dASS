@@ -16,7 +16,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public void Clear(string? color = null)
 		{
 			var pixels = Pixels;
-			var fill = color is null ? new Rgba32(0, 0, 0, 0) : ReadColor(new LuaString(color), "image:clear(color)");
+			var fill = color is null ? new Rgba32(0, 0, 0, 0) : ReadColor(new LuaValue(color), "image:clear(color)");
 
 			pixels.ProcessPixelRows(accessor =>
 			{
@@ -48,7 +48,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var pixels = Pixels;
 			ValidatePoint(pixels, x, y, "image:set_pixel(x, y, color)");
-			pixels[x, y] = ReadColor(new LuaString(color), "image:set_pixel(x, y, color)");
+			pixels[x, y] = ReadColor(new LuaValue(color), "image:set_pixel(x, y, color)");
 			Revision++;
 		}
 
@@ -66,14 +66,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// Reads one pixel as "#rrggbbaa".
 		/// </summary>
-		public LuaTuple GetPixel(int x, int y, string mode = "hex")
+		public LuaValue[] GetPixel(int x, int y, string mode = "hex")
 		{
 			var pixels = Pixels;
 			ValidatePoint(pixels, x, y, "image:get_pixel(x, y)");
 			var pixel = pixels[x, y];
 			if (mode == "tuple")
-				return new LuaTuple(new LuaNumber(pixel.R), new LuaNumber(pixel.G), new LuaNumber(pixel.B), new LuaNumber(pixel.A));
-			return new LuaTuple(new LuaString(ToHex(pixels[x, y])));
+				return [new LuaValue(pixel.R), new LuaValue(pixel.G), new LuaValue(pixel.B), new LuaValue(pixel.A)];
+			return [new LuaValue(ToHex(pixels[x, y]))];
 		}
 
 		/// <summary>
@@ -101,10 +101,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 						{
 							var current = row[x];
 							var returned = function.Invoke(context,
-								new LuaNumber(x), new LuaNumber(y),
-								new LuaNumber(current.R), new LuaNumber(current.G),
-								new LuaNumber(current.B), new LuaNumber(current.A));
-							if (returned.Count == 0 || returned[0] is LuaNil)
+								new LuaValue(x), new LuaValue(y),
+								new LuaValue(current.R), new LuaValue(current.G),
+								new LuaValue(current.B), new LuaValue(current.A));
+							if (returned.Length == 0 || returned[0].IsNil)
 								continue;
 
 							row[x] = ReadChannels(returned, call);
@@ -120,8 +120,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 						var row = accessor.GetRowSpan(y);
 						for (var x = region.Left; x < region.Right; x++)
 						{
-							var returned = function.Invoke(context, new LuaNumber(x), new LuaNumber(y), new LuaString(ToHex(row[x])));
-							if (returned.Count == 0 || returned[0] is LuaNil)
+							var returned = function.Invoke(context, new LuaValue(x), new LuaValue(y), new LuaValue(ToHex(row[x])));
+							if (returned.Length == 0 || returned[0].IsNil)
 								continue;
 
 							row[x] = ReadColor(returned[0], call);
@@ -139,8 +139,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		private static Rectangle ReadPixelRegion(LuaTable? options, int width, int height, string call)
 		{
-			if (options?.Get("rect") is not LuaTable rect)
+			var rectValue = options?.Get("rect") ?? LuaValue.Nil;
+			if (rectValue.Type != LuaType.Table)
 				return new Rectangle(0, 0, width, height);
+
+			var rect = rectValue.AsTableUnsafe();
 
 			var x = ReadOption(rect, "x", 0);
 			var y = ReadOption(rect, "y", 0);
@@ -160,38 +163,48 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// Reads the RGBA channels a <c>map</c> callback returned, one byte each, three values meaning an opaque pixel.
 		/// </summary>
-		private static Rgba32 ReadChannels(LuaTuple returned, string call)
+		private static Rgba32 ReadChannels(LuaValue[] returned, string call)
 		{
-			if (returned.Count < 3
-				|| returned[0] is not LuaNumber red
-				|| returned[1] is not LuaNumber green
-				|| returned[2] is not LuaNumber blue)
+			if (returned.Length < 3
+				|| returned[0].Type != LuaType.Number
+				|| returned[1].Type != LuaType.Number
+				|| returned[2].Type != LuaType.Number)
 			{
 				throw new LuaRuntimeException(
 					$"{call}: fn must return r, g, b[, a] as numbers in 0..255, or nothing to keep the pixel.");
 			}
 
-			var alpha = returned.Count > 3 && returned[3] is LuaNumber alphaValue ? alphaValue : new LuaNumber(255);
-			return new Rgba32(ReadChannel(red), ReadChannel(green), ReadChannel(blue), ReadChannel(alpha));
+			var alpha = returned.Length > 3 && returned[3].Type == LuaType.Number ? returned[3].AsNumber() : 255.0;
+			return new Rgba32(
+				ReadChannel(returned[0].AsNumber()),
+				ReadChannel(returned[1].AsNumber()),
+				ReadChannel(returned[2].AsNumber()),
+				ReadChannel(alpha));
 		}
 
 		/// <summary>
 		/// Rounds a channel into one byte.
 		/// </summary>
-		private static byte ReadChannel(LuaNumber value)
-			=> (byte)Math.Clamp(Math.Round(value.Value), 0.0, 255.0);
+		private static byte ReadChannel(double value)
+			=> (byte)Math.Clamp(Math.Round(value), 0.0, 255.0);
 
 		/// <summary>
 		/// Reads an integer option of a rectangle, truncating a fractional value.
 		/// </summary>
 		private static int ReadOption(LuaTable? table, string key, int fallback)
-			=> table?.Get(key) is LuaNumber number ? (int)number.Value : fallback;
+		{
+			var value = table?.Get(key) ?? LuaValue.Nil;
+			return value.TryRead(out double number) ? (int)number : fallback;
+		}
 
 		/// <summary>
 		/// Reads a floating point option, defaulting to the given fallback.
 		/// </summary>
 		private static double ReadDouble(LuaTable? table, string key, double fallback)
-			=> table?.Get(key) is LuaNumber number ? number.Value : fallback;
+		{
+			var value = table?.Get(key) ?? LuaValue.Nil;
+			return value.TryRead(out double number) ? number : fallback;
+		}
 
 		/// <summary>
 		/// Rejects a coordinate outside the image instead of silently clamping it.

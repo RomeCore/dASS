@@ -257,7 +257,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				var width = ReadInt(options, "width", DefaultRenderSide);
 				var height = ReadInt(options, "height", DefaultRenderSide);
 				var region = ReadRegion(options, width, height);
-				var normalize = options?.Get("normalize") is LuaBoolean { Value: true };
+				var normalizeValue = options?.Get("normalize") ?? LuaValue.Nil;
+				var normalize = normalizeValue.TryRead(out bool normalizeFlag) && normalizeFlag;
 				var palette = ReadPalette(options);
 
 				var image = NoiseRenderer.Render(noise, width, height, region, normalize, palette);
@@ -278,10 +279,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		private static int ReadInt(LuaTable? options, string key, int fallback)
 		{
-			if (options?.Get(key) is not LuaNumber number)
-				return fallback;
-
-			return (int)Math.Clamp(number.Value, 1.0, MaxRenderSide);
+			var value = options?.Get(key) ?? LuaValue.Nil;
+			return value.TryRead(out double number) ? (int)Math.Clamp(number, 1.0, MaxRenderSide) : fallback;
 		}
 
 		/// <summary>
@@ -290,8 +289,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		private static NoiseRenderRegion? ReadRegion(LuaTable? options, int width, int height)
 		{
-			if (options?.Get("rect") is LuaTable rect)
+			var rectValue = options?.Get("rect") ?? LuaValue.Nil;
+			if (rectValue.Type == LuaType.Table)
 			{
+				var rect = rectValue.AsTableUnsafe();
 				return new NoiseRenderRegion(
 					ReadDouble(rect, "x"),
 					ReadDouble(rect, "y"),
@@ -299,7 +300,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 					ReadDouble(rect, "height", height));
 			}
 
-			if (options?.Get("x") is not LuaNumber && options?.Get("y") is not LuaNumber)
+			var xValue = options?.Get("x") ?? LuaValue.Nil;
+			var yValue = options?.Get("y") ?? LuaValue.Nil;
+			if (xValue.Type != LuaType.Number && yValue.Type != LuaType.Number)
 				return null;
 
 			return new NoiseRenderRegion(ReadDouble(options, "x"), ReadDouble(options, "y"), width, height);
@@ -309,23 +312,29 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Reads a floating point option, defaulting to the given fallback.
 		/// </summary>
 		private static double ReadDouble(LuaTable? options, string key, double fallback = 0.0)
-			=> options?.Get(key) is LuaNumber number ? number.Value : fallback;
+		{
+			var value = options?.Get(key) ?? LuaValue.Nil;
+			return value.TryRead(out double number) ? number : fallback;
+		}
 
 		/// <summary>
 		/// Reads the optional gradient stops, aborting on a colour that cannot be parsed.
 		/// </summary>
 		private static Rgba32[]? ReadPalette(LuaTable? options)
 		{
-			if (options?.Get("palette") is not LuaTable colors)
+			var paletteValue = options?.Get("palette") ?? LuaValue.Nil;
+			if (paletteValue.Type != LuaType.Table)
 				return null;
 
+			var colors = paletteValue.AsTableUnsafe();
 			var palette = new List<Rgba32>(colors.Length);
 			for (var index = 1; index <= colors.Length; index++)
 			{
-				if (colors.Get(index) is not LuaString color)
+				var value = colors.Get(index);
+				if (!value.TryRead(out string text))
 					continue;
 
-				palette.Add(ParseColor(color.Value));
+				palette.Add(ParseColor(text));
 			}
 
 			return palette.Count == 0 ? null : [.. palette];

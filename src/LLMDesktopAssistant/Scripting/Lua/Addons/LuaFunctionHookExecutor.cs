@@ -28,8 +28,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 				[
 					payload.ToLuaValue(),
 					previous.ToLuaValue(),
-					new LuaString(hookType),
-					string.IsNullOrEmpty(hookTarget) ? LuaNil.Instance : new LuaString(hookTarget)
+					new LuaValue(hookType),
+					string.IsNullOrEmpty(hookTarget) ? LuaValue.Nil : new LuaValue(hookTarget)
 				]);
 
 				return result.ToHookResult(hookType, hookTarget);

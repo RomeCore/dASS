@@ -92,19 +92,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Encode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Encode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("bson.encode(value, [format]): at least 1 argument expected.");
-
-				var format = GetFormat("bson.encode", args);
+				var args = new LuaApiArgs(rawArgs, "bson.encode", "value", "[format]");
+				var format = GetFormat(args);
 				var value = args[0].ToConstNodeValue(tolerant: true);
 				if (value is null)
-					throw new LuaRuntimeException($"bson.encode(value): value of type '{args[0].TypeName}' cannot be encoded.");
+					throw args.Error($"argument 1 (value) of type '{args[0].TypeName}' cannot be encoded.");
 
-				return new LuaTuple(FormatBytes(value.ToBsonBytes(), format));
+				return [FormatBytes(value.ToBsonBytes(), format)];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -116,16 +114,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Decode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Decode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("bson.decode(data, [format]): at least 1 argument expected.");
-
-				var format = GetFormat("bson.decode", args);
-				var node = ReadBytes(args[0], format).ToConstNodeValue();
-				return new LuaTuple(node.ToLuaValue());
+				var args = new LuaApiArgs(rawArgs, "bson.decode", "data", "[format]");
+				var format = GetFormat(args);
+				var node = ReadBytes(args, format).ToConstNodeValue();
+				return [node.ToLuaValue()];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -137,65 +133,65 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static string GetFormat(string function, LuaValue[] args)
+		private static string GetFormat(LuaApiArgs args)
 		{
-			if (args.Length < 2)
+			var requested = args.Optional<string>(1);
+			if (requested is null)
 				return formatBase64;
 
-			if (args[1] is not LuaString formatValue)
-				throw new LuaRuntimeException($"{function}(): format must be a string: \"{formatBase64}\", \"{formatHex}\" or \"{formatBytes}\".");
-
-			var format = formatValue.Value.ToLowerInvariant();
+			var format = requested.ToLowerInvariant();
 			return format is formatBase64 or formatHex or formatBytes
 				? format
-				: throw new LuaRuntimeException($"{function}(): unknown format '{formatValue.Value}'. Supported: {formatBase64}, {formatHex}, {formatBytes}.");
+				: throw args.Error($"unknown format '{requested}'. Supported: {formatBase64}, {formatHex}, {formatBytes}.");
 		}
 
 		private static LuaValue FormatBytes(byte[] bytes, string format) => format switch
 		{
-			formatHex => new LuaString(Convert.ToHexStringLower(bytes)),
+			formatHex => new LuaValue(Convert.ToHexStringLower(bytes)),
 			formatBytes => ToByteTable(bytes),
-			_ => new LuaString(Convert.ToBase64String(bytes)),
+			_ => new LuaValue(Convert.ToBase64String(bytes)),
 		};
 
 		private static LuaTable ToByteTable(byte[] bytes)
 		{
 			var table = LuaExtensions.CreateArrayTable();
 			for (int i = 0; i < bytes.Length; i++)
-				table[i + 1] = new LuaNumber(bytes[i]);
+				table[i + 1] = new LuaValue(bytes[i]);
 			return table;
 		}
 
-		private static byte[] ReadBytes(LuaValue value, string format)
+		private static byte[] ReadBytes(LuaApiArgs args, string format)
 		{
-			if (value is LuaTable table)
-				return FromByteTable(table);
+			var value = args[0];
+			if (value.Type == LuaType.Table)
+				return FromByteTable(value.AsTableUnsafe(), args);
 
-			if (value is not LuaString text)
-				throw new LuaRuntimeException("bson.decode(data): data must be a string or a table of bytes.");
+			if (value.Type != LuaType.String)
+				throw args.Error("argument 1 (data) must be a string or a table of bytes.");
 
 			if (format == formatBytes)
-				throw new LuaRuntimeException("bson.decode(data, \"bytes\"): raw bytes must be passed as a table of integers, not as a string.");
+				throw args.Error("raw bytes must be passed as a table of integers, not as a string.");
 
+			var text = value.AsStringUnsafe();
 			return format == formatHex
-				? Convert.FromHexString(text.Value)
-				: Convert.FromBase64String(text.Value);
+				? Convert.FromHexString(text)
+				: Convert.FromBase64String(text);
 		}
 
-		private static byte[] FromByteTable(LuaTable table)
+		private static byte[] FromByteTable(LuaTable table, LuaApiArgs args)
 		{
 			var bytes = new byte[table.Length];
 			for (int i = 0; i < bytes.Length; i++)
 			{
-				if (table.Get(i + 1) is not LuaNumber number ||
-					number.Value < byte.MinValue ||
-					number.Value > byte.MaxValue ||
-					number.Value != Math.Truncate(number.Value))
+				if (!table.Get(i + 1).TryRead(out double number) ||
+					number < byte.MinValue ||
+					number > byte.MaxValue ||
+					number != Math.Truncate(number))
 				{
-					throw new LuaRuntimeException($"bson.decode(data): item {i + 1} of the byte table must be an integer 0-255.");
+					throw args.Error($"item {i + 1} of the byte table must be an integer 0-255.");
 				}
 
-				bytes[i] = (byte)number.Value;
+				bytes[i] = (byte)number;
 			}
 
 			return bytes;

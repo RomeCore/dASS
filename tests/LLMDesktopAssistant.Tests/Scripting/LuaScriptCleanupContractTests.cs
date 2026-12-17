@@ -31,7 +31,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		}
 
 		private static string Probe(LuaService service) =>
-			Assert.IsType<LuaString>(service.GetState().Execute("return probe")[0]).Value;
+			service.GetState().Execute("return probe")[0].Str();
 
 		[Fact]
 		public void NothingReturned_MeansNoHandlers()

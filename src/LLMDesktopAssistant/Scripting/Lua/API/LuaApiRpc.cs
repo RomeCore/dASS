@@ -316,63 +316,57 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Transports(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Transports(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = new LuaTable();
 			var index = 1;
 
 			foreach (var provider in providers)
-				result[index++] = new LuaString(provider.Name);
+				result[index++] = new LuaValue(provider.Name);
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private LuaTuple ListenTransports(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ListenTransports(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = new LuaTable();
 			var index = 1;
 
 			foreach (var provider in listenerProviders)
-				result[index++] = new LuaString(provider.Name);
+				result[index++] = new LuaValue(provider.Name);
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private async Task<LuaTuple> ConnectAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> ConnectAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-				throw new LuaRuntimeException(
-					"rpc.connect(transport, target, routing, [options]): at least 3 arguments expected.");
-
-			if (args[0] is not LuaString transportName)
-				throw new LuaRuntimeException("rpc.connect(): the first argument must be a string (transport name).");
+			var args = new LuaApiArgs(rawArgs, "rpc.connect", "transport", "target", "routing", "[options]");
+			var transportName = args.Require<string>(0);
 
 			var provider = providers.FirstOrDefault(p =>
-				string.Equals(p.Name, transportName.Value, StringComparison.OrdinalIgnoreCase));
+				string.Equals(p.Name, transportName, StringComparison.OrdinalIgnoreCase));
 
 			if (provider is null)
 			{
 				var available = string.Join(", ", providers.Select(p => p.Name));
-				throw new LuaRuntimeException(
-					$"rpc.connect('{transportName.Value}'): no such transport. Available: {(available.Length == 0 ? "none" : available)}.");
+				throw args.Error(
+					$"no such transport '{transportName}'. Available: {(available.Length == 0 ? "none" : available)}.");
 			}
 
 			var (target, arguments, commandLine) = ParseTarget(args[1]);
 
-			if (args[2] is not LuaTable routing)
-				throw new LuaRuntimeException("rpc.connect(): the third argument must be a table (method routing).");
-
-			var options = args.Length > 3 && args[3] is LuaTable optionTable ? optionTable : null;
+			var routing = args.Require<LuaTable>(2);
+			var options = args.OptionalOptions(3);
 
 			var directory = ReadDirectory(options);
-			var environment = ReadEnvironment(options);
-			var framing = ReadFraming(options);
+			var environment = ReadEnvironment(options, args.Call);
+			var framing = ReadFraming(options, args.Call);
 			var stderrLimit = ReadStderrLimit(options);
-			var timeout = ReadTimeout(options);
-			var concurrency = ReadConcurrency(options, "rpc.connect");
+			var timeout = ReadTimeout(options, args.Call);
+			var concurrency = ReadConcurrency(options, args.Call);
 
 			// Built before connecting: a sink that cannot be created must not leave a process behind.
-			var standardError = LuaRpcStandardError.Create(options?.Get("stderr"), stderrLimit, workingDirectory);
+			var standardError = LuaRpcStandardError.Create(options?.Get("stderr") ?? LuaValue.Nil, stderrLimit, workingDirectory);
 
 			var request = new RpcTransportRequest
 			{
@@ -404,7 +398,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 					Log.Information("Lua rpc.connect: successfully connected '{File}' with ID {Id}", target, handle.Id);
 
-					return new LuaTuple(LuaRpcHandle.Wrap(handle));
+					return [LuaRpcHandle.Wrap(handle)];
 				}
 				catch
 				{
@@ -423,50 +417,43 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
-		private LuaTuple Listen(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Listen(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-			{
-				throw new LuaRuntimeException(
-					"rpc.listen(transport, target, routing, [options]): at least 3 arguments expected.");
-			}
-
-			if (args[0] is not LuaString transportName)
-				throw new LuaRuntimeException("rpc.listen(): the first argument must be a string (listener name).");
+			var args = new LuaApiArgs(rawArgs, "rpc.listen", "transport", "target", "routing", "[options]");
+			var transportName = args.Require<string>(0);
 
 			var provider = listenerProviders.FirstOrDefault(p =>
-				string.Equals(p.Name, transportName.Value, StringComparison.OrdinalIgnoreCase));
+				string.Equals(p.Name, transportName, StringComparison.OrdinalIgnoreCase));
 
 			if (provider is null)
 			{
 				var available = string.Join(", ", listenerProviders.Select(p => p.Name));
-				throw new LuaRuntimeException(
-					$"rpc.listen('{transportName.Value}'): no such listener. Available: {(available.Length == 0 ? "none" : available)}.");
+				throw args.Error(
+					$"no such listener '{transportName}'. Available: {(available.Length == 0 ? "none" : available)}.");
 			}
 
-			if (args[1] is not LuaString target)
+			if (args[1].Type != LuaType.String)
 			{
-				throw new LuaRuntimeException(
-					"rpc.listen(): the second argument must be a string (host:port); a listener starts no process, so there is no argument array.");
+				throw args.Error(
+					"argument 2 (target) must be a string (host:port); a listener starts no process, so there is no argument array.");
 			}
 
-			if (args[2] is not LuaTable routing)
-				throw new LuaRuntimeException("rpc.listen(): the third argument must be a table (method routing).");
+			var target = args[1].AsStringUnsafe();
+			var routing = args.Require<LuaTable>(2);
+			var options = args.OptionalOptions(3);
 
-			var options = args.Length > 3 && args[3] is LuaTable optionTable ? optionTable : null;
-
-			var framing = ReadFraming(options);
-			var timeout = ReadTimeout(options);
+			var framing = ReadFraming(options, args.Call);
+			var timeout = ReadTimeout(options, args.Call);
 			var backlog = ReadBacklog(options);
-			var concurrency = ReadConcurrency(options, "rpc.listen");
+			var concurrency = ReadConcurrency(options, args.Call);
 
 			try
 			{
-				var listener = provider.Listen(new RpcListenRequest { Target = target.Value, Backlog = backlog });
+				var listener = provider.Listen(new RpcListenRequest { Target = target, Backlog = backlog });
 
 				var server = new LuaRpcServer(
 					listener,
@@ -486,12 +473,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					Log.Information(
 						"Lua rpc.listen: {Listener} '{Target}' bound to {Address}:{Port}",
 						provider.Name,
-						target.Value,
+						target,
 						server.Address,
 						server.Port);
 				}
 
-				return new LuaTuple(LuaRpcServer.Wrap(server));
+				return [LuaRpcServer.Wrap(server)];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -499,7 +486,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
@@ -510,157 +497,157 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// <returns>The executable, the argument array and the raw command line of the string form.</returns>
 		private static (string Target, IReadOnlyList<string> Arguments, string? CommandLine) ParseTarget(LuaValue target)
 		{
-			if (target is LuaString commandLine)
+			if (target.Type == LuaType.String)
 			{
+				var commandLine = target.AsStringUnsafe();
 				string executable;
 				string arguments;
 
 				try
 				{
-					(executable, arguments) = RpcCommandLine.SplitExecutable(commandLine.Value);
+					(executable, arguments) = RpcCommandLine.SplitExecutable(commandLine);
 				}
 				catch (FormatException ex)
 				{
-					throw new LuaRuntimeException($"rpc.connect(): {ex.Message}");
+					throw new LuaRuntimeException($"rpc.connect: {ex.Message}");
 				}
 
 				if (executable.Length == 0)
-					throw new LuaRuntimeException("rpc.connect(): the target command line is empty.");
+					throw new LuaRuntimeException("rpc.connect: the target command line is empty.");
 
 				// Only the executable is parsed: the rest goes to the peer as the caller wrote it.
 				return (executable, [], string.IsNullOrWhiteSpace(arguments) ? null : arguments);
 			}
 
-			if (target is LuaTable table)
+			if (target.Type == LuaType.Table)
 			{
+				var table = target.AsTableUnsafe();
 				var parts = new List<string>((int)table.Length);
 
 				for (var i = 1; i <= table.Length; i++)
 				{
-					if (table.Get(i) is not LuaString part)
+					if (!table.Get(i).TryRead(out string part))
 					{
 						throw new LuaRuntimeException(
-							$"rpc.connect(): target[{i}] must be a string; use the array form only for arguments.");
+							$"rpc.connect: target[{i}] must be a string; use the array form only for arguments.");
 					}
 
-					parts.Add(part.Value);
+					parts.Add(part);
 				}
 
 				if (parts.Count == 0)
-					throw new LuaRuntimeException("rpc.connect(): the target array is empty.");
+					throw new LuaRuntimeException("rpc.connect: the target array is empty.");
 
 				return (parts[0], parts.Skip(1).ToArray(), null);
 			}
 
 			throw new LuaRuntimeException(
-				"rpc.connect(): the second argument must be a command line string or an array of arguments.");
+				"rpc.connect: the second argument must be a command line string or an array of arguments.");
 		}
 
-		private string ReadDirectory(LuaTable? options)
+		private string ReadDirectory(LuaApiOptions? options)
 		{
-			return options?.Get("cwd") is LuaString cwd
-				? workingDirectory.GetFullPath(cwd.Value)
+			return options?.Optional<string>("cwd") is { } cwd
+				? workingDirectory.GetFullPath(cwd)
 				: workingDirectory.GetWorkingDirectory();
 		}
 
-		private static Dictionary<string, string?> ReadEnvironment(LuaTable? options)
+		private static Dictionary<string, string?> ReadEnvironment(LuaApiOptions? options, string call)
 		{
 			var result = new Dictionary<string, string?>(StringComparer.Ordinal);
 
-			if (options?.Get("env") is not LuaTable environment)
+			if (options?.Optional<LuaTable>("env") is not { } environment)
 				return result;
 
 			foreach (var entry in environment.Entries)
 			{
-				if (entry.Key is not LuaString name || name.Value.Length == 0)
+				if (entry.Key.Type != LuaType.String)
 					continue;
 
-				result[name.Value] = entry.Value switch
+				var name = entry.Key.AsStringUnsafe();
+				if (name.Length == 0)
+					continue;
+
+				result[name] = entry.Value.Type switch
 				{
-					LuaString value => value.Value,
-					LuaNumber number when (number.Value == 0) => null,
-					LuaNumber number => number.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-					LuaBoolean flag => flag.Value ? "true" : "false",
+					LuaType.String => entry.Value.AsStringUnsafe(),
+					LuaType.Number when entry.Value.AsNumberUnsafe() == 0 => null,
+					LuaType.Number => entry.Value.AsNumberUnsafe().ToString(System.Globalization.CultureInfo.InvariantCulture),
+					LuaType.Boolean => entry.Value.AsBooleanUnsafe() ? "true" : "false",
 					_ => throw new LuaRuntimeException(
-						$"rpc.connect(): options.env['{name.Value}'] must be a string, a number, a boolean or nil.")
+						$"{call}: options.env['{name}'] must be a string, a number, a boolean or nil.")
 				};
 			}
 
 			return result;
 		}
 
-		private static RpcFraming ReadFraming(LuaTable? options)
+		private static RpcFraming ReadFraming(LuaApiOptions? options, string call)
 		{
-			if (options?.Get("framing") is not LuaString framing)
+			if (options?.Optional<string>("framing") is not { } framing)
 				return RpcFraming.Auto;
 
-			return framing.Value.ToLowerInvariant() switch
+			return framing.ToLowerInvariant() switch
 			{
 				"auto" => RpcFraming.Auto,
 				"content_length" or "content-length" => RpcFraming.ContentLength,
 				"lines" or "line" or "jsonl" => RpcFraming.Lines,
 				_ => throw new LuaRuntimeException(
-					$"rpc.connect(): options.framing must be 'auto', 'content_length' or 'lines', not '{framing.Value}'.")
+					$"{call}: options.framing must be 'auto', 'content_length' or 'lines', not '{framing}'.")
 			};
 		}
 
-		private static int ReadStderrLimit(LuaTable? options)
+		private static int ReadStderrLimit(LuaApiOptions? options)
 		{
-			if (options?.Get("stderr_limit") is not LuaNumber limit)
+			if (options?.Optional<double>("stderr_limit") is not { } limit)
 				return defaultStderrLimit;
 
-			return limit.Value <= 0 ? 0 : (int)Math.Min(limit.Value, int.MaxValue);
+			return limit <= 0 ? 0 : (int)Math.Min(limit, int.MaxValue);
 		}
 
 		/// <summary>
 		/// Reads the inbound and outbound limits.
 		/// </summary>
-		/// <param name="options">The options table of the call.</param>
-		/// <param name="call">The call name, for the error message.</param>
-		/// <returns>The limits, with no limit in a direction the script did not mention.</returns>
-		private static RpcConcurrencyLimits ReadConcurrency(LuaTable? options, string call)
+		private static RpcConcurrencyLimits ReadConcurrency(LuaApiOptions? options, string call)
 			=> new(ReadLimit(options, "parallel_in", call), ReadLimit(options, "parallel_out", call));
 
 		/// <summary>
 		/// Reads one limit: a whole number, zero or above, where zero means no limit.
 		/// </summary>
-		/// <param name="options">The options table of the call.</param>
-		/// <param name="name">The option name.</param>
-		/// <param name="call">The call name, for the error message.</param>
-		private static int ReadLimit(LuaTable? options, string name, string call)
+		private static int ReadLimit(LuaApiOptions? options, string name, string call)
 		{
-			if (options?.Get(name) is not LuaNumber limit)
+			if (options?.Optional<double>(name) is not { } limit)
 				return 0;
 
-			if (limit.Value < 0 || limit.Value != Math.Floor(limit.Value))
+			if (limit < 0 || limit != Math.Floor(limit))
 			{
 				throw new LuaRuntimeException(
-					$"{call}(): options.{name} must be a whole number; 0 means no limit.");
+					$"{call}: options.{name} must be a whole number; 0 means no limit.");
 			}
 
-			return (int)Math.Min(limit.Value, int.MaxValue);
+			return (int)Math.Min(limit, int.MaxValue);
 		}
 
-		private static int ReadBacklog(LuaTable? options)
+		private static int ReadBacklog(LuaApiOptions? options)
 		{
-			if (options?.Get("backlog") is not LuaNumber backlog)
+			if (options?.Optional<double>("backlog") is not { } backlog)
 				return 0;
 
-			return backlog.Value <= 0 ? 0 : (int)Math.Min(backlog.Value, int.MaxValue);
+			return backlog <= 0 ? 0 : (int)Math.Min(backlog, int.MaxValue);
 		}
 
-		private static TimeSpan? ReadTimeout(LuaTable? options)
+		private static TimeSpan? ReadTimeout(LuaApiOptions? options, string call)
 		{
-			if (options?.Get("invoke_timeout_ms") is not LuaNumber timeout)
+			if (options?.Optional<double>("invoke_timeout_ms") is not { } timeout)
 				return null;
 
-			if (timeout.Value <= 0)
+			if (timeout <= 0)
 			{
 				throw new LuaRuntimeException(
-					"rpc.connect(): options.invoke_timeout_ms must be positive; omit it for no timeout.");
+					$"{call}: options.invoke_timeout_ms must be positive; omit it for no timeout.");
 			}
 
-			return TimeSpan.FromMilliseconds(timeout.Value);
+			return TimeSpan.FromMilliseconds(timeout);
 		}
 	}
 }

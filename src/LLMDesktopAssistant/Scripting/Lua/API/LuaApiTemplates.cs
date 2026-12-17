@@ -148,17 +148,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Render(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Render(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("dass.template.render(filters, [context]): at least 1 argument expected.");
-
+			var args = new LuaApiArgs(rawArgs, "dass.template.render", "filters", "[context]");
 			var filters = args[0];
-			if (filters is not LuaString && filters is not LuaTable)
-				throw new LuaRuntimeException("dass.template.render(): first argument must be a string or a table.");
+			if (filters.Type != LuaType.String && filters.Type != LuaType.Table)
+				throw args.Error("argument 1 (filters) must be a string or a table.");
 
 			TemplateDataAccessor context = TemplateNullAccessor.Instance;
-			if (args.Length > 1)
+			if (args.Count > 1)
 				context = args[1].ToConstNodeValue(tolerant: true).ToTemplateDataAccessor() ?? TemplateNullAccessor.Instance;
 
 			try
@@ -166,32 +164,31 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				ITemplate template;
 				var functions = new TemplateFunctionSet(_promptTemplatePlugins.SelectMany(p => p.GetTemplateFunctions()));
 
-				if (filters is LuaString filterStr)
+				if (filters.Type == LuaType.String)
 				{
-					template = _chatTemplateImporter.Library.RetrieveAll(filterStr.Value).Last();
+					template = _chatTemplateImporter.Library.RetrieveAll(filters.AsStringUnsafe()).Last();
 				}
 				else
 				{
-					var filtersTable = (LuaTable)filters;
+					var filtersTable = filters.AsTableUnsafe();
 					string? id = null;
 					var metadatas = new List<IMetadata>();
 
 					foreach (var kvp in filtersTable.Entries)
 					{
-						if (kvp.Key is LuaNumber)
+						if (kvp.Key.Type == LuaType.Number)
 						{
-							if (kvp.Value is not LuaString)
-								throw new LuaRuntimeException("dass.template.render(): filter table values for number keys must be strings.");
+							if (!kvp.Value.TryRead(out string numberId))
+								throw args.Error("filter table values for number keys must be strings.");
 
-							id = ((LuaString)kvp.Value).Value;
+							id = numberId;
 						}
-						else if (kvp.Key is LuaString keyStr)
+						else if (kvp.Key.Type == LuaType.String)
 						{
-							if (kvp.Value is not LuaString valStr)
-								throw new LuaRuntimeException("dass.template.render(): filter table values for string keys must be strings.");
+							if (!kvp.Value.TryRead(out string value))
+								throw args.Error("filter table values for string keys must be strings.");
 
-							var key = keyStr.Value.ToLowerInvariant();
-							var value = valStr.Value;
+							var key = kvp.Key.AsStringUnsafe().ToLowerInvariant();
 							switch (key)
 							{
 								case "id":
@@ -216,7 +213,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 						}
 						else
 						{
-							throw new LuaRuntimeException("dass.template.render(): filter table keys must be numbers or strings.");
+							throw args.Error("filter table keys must be numbers or strings.");
 						}
 					}
 
@@ -228,7 +225,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				if (template is ITextTemplate textTemplate)
 				{
-					return new LuaTuple(new LuaString(textTemplate.Render(context, functions)));
+					return [new LuaValue(textTemplate.Render(context, functions))];
 				}
 				else if (template is IMessagesTemplate messagesTemplate)
 				{
@@ -237,14 +234,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					foreach (var m in messages)
 					{
 						var msgTable = new LuaTable();
-						msgTable["role"] = new LuaString(m.Role.ToString());
-						msgTable["content"] = new LuaString(m.Content);
+						msgTable["role"] = new LuaValue(m.Role.ToString());
+						msgTable["content"] = new LuaValue(m.Content);
 						messagesTable.Append(msgTable);
 					}
-					return new LuaTuple(messagesTable);
+					return [messagesTable];
 				}
 
-				throw new LuaRuntimeException($"dass.template.render(): not supported template type: {template?.GetType().FullName}.");
+				throw args.Error($"not supported template type: {template?.GetType().FullName}.");
 			}
 			catch (LuaRuntimeException)
 			{
@@ -256,31 +253,33 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple List(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] List(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "dass.template.list", "[filters]");
+
 			// Parse optional filter
 			Dictionary<string, string>? stringFilters = null;
 			string? typeFilter = null;
 			string? idFilter = null;
 
-			if (args.Length > 0 && args[0] is LuaTable filterTable)
+			if (args.Count > 0 && args[0].Type == LuaType.Table)
 			{
+				var filterTable = args[0].AsTableUnsafe();
 				stringFilters = new Dictionary<string, string>();
 				foreach (var kvp in filterTable.Entries)
 				{
-					if (kvp.Key is LuaNumber)
+					if (kvp.Key.Type == LuaType.Number)
 					{
-						if (kvp.Value is not LuaString)
-							throw new LuaRuntimeException("dass.template.list(): filter table values for number keys must be strings.");
-						idFilter = ((LuaString)kvp.Value).Value;
+						if (!kvp.Value.TryRead(out string numberId))
+							throw args.Error("filter table values for number keys must be strings.");
+						idFilter = numberId;
 					}
-					else if (kvp.Key is LuaString keyStr)
+					else if (kvp.Key.Type == LuaType.String)
 					{
-						if (kvp.Value is not LuaString valStr)
-							throw new LuaRuntimeException("dass.template.list(): filter table values for string keys must be strings.");
+						if (!kvp.Value.TryRead(out string value))
+							throw args.Error("filter table values for string keys must be strings.");
 
-						var key = keyStr.Value.ToLowerInvariant();
-						var value = valStr.Value;
+						var key = kvp.Key.AsStringUnsafe().ToLowerInvariant();
 
 						if (key == "id")
 							idFilter = value;
@@ -291,7 +290,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					}
 					else
 					{
-						throw new LuaRuntimeException("dass.template.list(): filter table keys must be numbers or strings.");
+						throw args.Error("filter table keys must be numbers or strings.");
 					}
 				}
 			}
@@ -327,32 +326,32 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				var idMeta = template.GetMetadata<TemplateIdentifierMetadata>();
 				if (idMeta != null)
-					entry["id"] = new LuaString(idMeta.Identifier);
+					entry["id"] = new LuaValue(idMeta.Identifier);
 
 				if (template is ITextTemplate)
-					entry["type"] = new LuaString("text");
+					entry["type"] = new LuaValue("text");
 				else if (template is IMessagesTemplate)
-					entry["type"] = new LuaString("messages");
+					entry["type"] = new LuaValue("messages");
 
 				var langMeta = template.GetMetadata<LanguageMetadata>();
 				if (langMeta != null)
-					entry["lang"] = new LuaString(langMeta.LanguageCode.ToString());
+					entry["lang"] = new LuaValue(langMeta.LanguageCode.ToString());
 
 				var modelMeta = template.GetMetadata<TargetModelMetadata>();
 				if (modelMeta != null)
-					entry["model"] = new LuaString(modelMeta.ModelName);
+					entry["model"] = new LuaValue(modelMeta.ModelName);
 
 				var familyMeta = template.GetMetadata<TargetModelFamilyMetadata>();
 				if (familyMeta != null)
-					entry["model_family"] = new LuaString(familyMeta.FamilyName);
+					entry["model_family"] = new LuaValue(familyMeta.FamilyName);
 
 				var versionMeta = template.GetMetadata<VersionMetadata>();
 				if (versionMeta != null)
-					entry["version"] = new LuaString(versionMeta.Version.ToString());
+					entry["version"] = new LuaValue(versionMeta.Version.ToString());
 
 				foreach (var additionalMeta in template.GetAllMetadata<AdditionalMetadata>())
 				{
-					if (entry.ContainsKey(new LuaString(additionalMeta.Key)))
+					if (entry.ContainsKey(new LuaValue(additionalMeta.Key)))
 						continue;
 
 					entry[additionalMeta.Key] = LuaValueConverter.ToLuaValue(additionalMeta.Value);
@@ -361,7 +360,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				result[index++] = entry;
 			}
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
 		private static bool TemplateMatchesFilters(ITemplate template, Dictionary<string, string> filters)

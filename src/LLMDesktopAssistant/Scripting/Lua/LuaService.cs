@@ -109,7 +109,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <see langword="null"/>, the body sees that copy and nothing it writes survives the call.
 		/// </param>
 		/// <returns>The result of the Lua execution.</returns>
-		public LuaTuple Execute(string lua, Action<LuaTable>? modifyGlobals = null,
+		public LuaValue[] Execute(string lua, Action<LuaTable>? modifyGlobals = null,
 			CancellationToken cancellationToken = default)
 		{
 			var globals = PrepareGlobals(modifyGlobals);
@@ -130,7 +130,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <see langword="null"/>, the body sees that copy and nothing it writes survives the call.
 		/// </param>
 		/// <returns>The result of the Lua execution.</returns>
-		public LuaTuple Execute(string lua, Action<string> printOutput, Action<LuaTable>? modifyGlobals = null,
+		public LuaValue[] Execute(string lua, Action<string> printOutput, Action<LuaTable>? modifyGlobals = null,
 			CancellationToken cancellationToken = default)
 		{
 			var globals = PrepareGlobals(modifyGlobals);
@@ -151,7 +151,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <see langword="null"/>, the body sees that copy and nothing it writes survives the call.
 		/// </param>
 		/// <returns>The result of the Lua execution.</returns>
-		public Task<LuaTuple> ExecuteAsync(string lua, Action<LuaTable>? modifyGlobals = null,
+		public Task<LuaValue[]> ExecuteAsync(string lua, Action<LuaTable>? modifyGlobals = null,
 			CancellationToken cancellationToken = default)
 		{
 			var globals = PrepareGlobals(modifyGlobals);
@@ -172,7 +172,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <see langword="null"/>, the body sees that copy and nothing it writes survives the call.
 		/// </param>
 		/// <returns>The result of the Lua execution.</returns>
-		public Task<LuaTuple> ExecuteAsync(string lua, Action<string> printOutput, Action<LuaTable>? modifyGlobals = null,
+		public Task<LuaValue[]> ExecuteAsync(string lua, Action<string> printOutput, Action<LuaTable>? modifyGlobals = null,
 			CancellationToken cancellationToken = default)
 		{
 			var globals = PrepareGlobals(modifyGlobals);

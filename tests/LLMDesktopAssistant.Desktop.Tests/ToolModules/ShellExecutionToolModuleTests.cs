@@ -108,7 +108,7 @@ public class ShellExecutionToolModuleTests
 
 		Assert.NotNull(tool.Specifier);
 		// The main argument is not in the named set: an unnamed literal already targets it.
-		Assert.Equal(["runTerminal", "wait"],
+		Assert.Equal(["callTitle", "runTerminal", "wait"],
 			tool.Arguments.SpecifierParameters.Select(argument => argument.Name));
 	}
 

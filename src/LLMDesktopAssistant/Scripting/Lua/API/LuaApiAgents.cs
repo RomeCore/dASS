@@ -103,19 +103,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple ListChat(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ListChat(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var scope = args.Length > 0 && args[0] is LuaString scopeValue
-				? scopeValue.Value.Trim().ToLowerInvariant()
-				: "all";
+			var args = new LuaApiArgs(rawArgs, "dass.agent.list_chat", "[scope]");
+			var scope = args.Optional(0, "all").Trim().ToLowerInvariant();
 
 			var agents = scope switch
 			{
 				"all" or "" => agentManager.ListAgents(),
 				"chat" => agentManager.ListAgents().Where(a => !a.IsGlobal),
 				"global" => agentManager.ListAgents().Where(a => a.IsGlobal),
-				_ => throw new LuaRuntimeException(
-					"dass.agent.list_chat([scope]): unknown scope '" + scope + "'. Expected one of: all, chat, global.")
+				_ => throw args.Error(
+					"unknown scope '" + scope + "'. Expected one of: all, chat, global.")
 			};
 
 			var table = LuaExtensions.CreateArrayTable();
@@ -123,15 +122,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			foreach (var (agent, isGlobal) in agents)
 				table.Set(index++, ToAgentTable(agent, isGlobal));
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private LuaTuple GetChat(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] GetChat(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is not LuaString identifier || string.IsNullOrWhiteSpace(identifier.Value))
-				throw new LuaRuntimeException("dass.agent.get_chat(name_or_id): a name or id string is expected.");
+			var args = new LuaApiArgs(rawArgs, "dass.agent.get_chat", "name_or_id");
+			var identifier = args.Require<string>(0);
+			if (string.IsNullOrWhiteSpace(identifier))
+				throw args.Error("argument 1 (name_or_id) must be a non-empty string.");
 
-			var value = identifier.Value.Trim();
+			var value = identifier.Trim();
 
 			// ListAgents() yields the chat's own agents first, so an equal name resolves to the chat agent over the global one.
 			var agents = agentManager.ListAgents().ToList();
@@ -139,17 +140,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				? agents.FirstOrDefault(a => a.Agent.Id == id)
 				: agents.FirstOrDefault(a => string.Equals(a.Agent.Info.Name, value, StringComparison.OrdinalIgnoreCase));
 
-			return new LuaTuple(match.Agent is null ? LuaNil.Instance : ToAgentTable(match.Agent, match.IsGlobal));
+			return [match.Agent is null ? LuaValue.Nil : ToAgentTable(match.Agent, match.IsGlobal)];
 		}
 
-		private LuaTuple Current(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Current(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var agent = LuaExecutionContext.Agent;
 			if (agent is null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var isGlobal = agentManager.ListAgents().Any(a => a.Agent.Id == agent.Id && a.IsGlobal);
-			return new LuaTuple(ToAgentTable(agent, isGlobal));
+			return [ToAgentTable(agent, isGlobal)];
 		}
 
 		/// <summary>
@@ -159,12 +160,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static LuaTable ToAgentTable(ChatAgentDescriptor agent, bool isGlobal)
 		{
 			var table = new LuaTable();
-			table["id"] = new LuaString(agent.Id.ToString());
-			table["name"] = new LuaString(agent.Info.Name);
-			table["description"] = new LuaString(agent.Info.Description);
-			table["is_global"] = LuaBoolean.FromBoolean(isGlobal);
-			table["custom_model"] = new LuaString(agent.Info.CustomModel);
-			table["identify_as_user"] = LuaBoolean.FromBoolean(agent.Info.IdentifyAsUser);
+			table["id"] = new LuaValue(agent.Id.ToString());
+			table["name"] = new LuaValue(agent.Info.Name);
+			table["description"] = new LuaValue(agent.Info.Description);
+			table["is_global"] = LuaValue.FromBoolean(isGlobal);
+			table["custom_model"] = new LuaValue(agent.Info.CustomModel);
+			table["identify_as_user"] = LuaValue.FromBoolean(agent.Info.IdentifyAsUser);
 			return table;
 		}
 	}

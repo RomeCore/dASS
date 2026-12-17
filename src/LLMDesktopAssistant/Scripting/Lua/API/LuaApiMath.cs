@@ -197,19 +197,19 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			// Constants table
 			var constants = new LuaTable();
-			constants["pi"] = new LuaNumber(Math.PI);
-			constants["e"] = new LuaNumber(double.E);
-			constants["phi"] = new LuaNumber(1.618033988749895);
-			constants["tau"] = new LuaNumber(6.283185307179586);
-			constants["gamma"] = new LuaNumber(0.5772156649015328);
-			constants["g"] = new LuaNumber(9.81);
-			constants["c"] = new LuaNumber(299792458.0);
-			constants["inf"] = new LuaNumber(double.PositiveInfinity);
-			constants["nan"] = new LuaNumber(double.NaN);
-			constants["halfpi"] = new LuaNumber(Math.PI / 2);
-			constants["sqrt2"] = new LuaNumber(1.4142135623730951);
-			constants["sqrt3"] = new LuaNumber(1.7320508075688772);
-			constants["ln2"] = new LuaNumber(0.6931471805599453);
+			constants["pi"] = new LuaValue(Math.PI);
+			constants["e"] = new LuaValue(double.E);
+			constants["phi"] = new LuaValue(1.618033988749895);
+			constants["tau"] = new LuaValue(6.283185307179586);
+			constants["gamma"] = new LuaValue(0.5772156649015328);
+			constants["g"] = new LuaValue(9.81);
+			constants["c"] = new LuaValue(299792458.0);
+			constants["inf"] = new LuaValue(double.PositiveInfinity);
+			constants["nan"] = new LuaValue(double.NaN);
+			constants["halfpi"] = new LuaValue(Math.PI / 2);
+			constants["sqrt2"] = new LuaValue(1.4142135623730951);
+			constants["sqrt3"] = new LuaValue(1.7320508075688772);
+			constants["ln2"] = new LuaValue(0.6931471805599453);
 			ns["constants"] = constants;
 
 			return null;
@@ -219,18 +219,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		//  math.parse(expression) → function(vars)
 		// ============================================================
 
-		private LuaTuple Parse(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Parse(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("math.parse(expression, [vars]): at least 1 argument expected.");
-
-			if (args[0] is not LuaString exprVal)
-				throw new LuaRuntimeException("math.parse(expression): expression must be a string.");
+			var args = new LuaApiArgs(rawArgs, "math.parse", "expression");
+			var expression = args.Require<string>(0);
 
 			MathEntity parsed;
 			try
 			{
-				parsed = MathExpressionParser.Parse(exprVal.Value);
+				parsed = MathExpressionParser.Parse(expression);
 			}
 			catch (Exception ex)
 			{
@@ -242,31 +239,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var closure = new LuaCallbackFunction((c, a) =>
 			{
 				var evalCtx = new MathEvaluationContext();
-
-				if (a.Length >= 1 && a[0] is LuaTable vars)
-				{
-					var scope = new Dictionary<string, MathEntity>();
-					foreach (var key in vars.Keys)
-					{
-						if (key is not LuaString keyStr) continue;
-
-						var val = vars.Get(key);
-						if (val is LuaNumber num)
-						{
-							scope[keyStr.Value] = new ConstantEntity(new Complex(num.Value, 0));
-							continue;
-						}
-
-						if (val is LuaTable t)
-						{
-							double re = t.Get("real") is LuaNumber reNum ? reNum.Value : 0;
-							double im = t.Get("imag") is LuaNumber imNum ? imNum.Value : 0;
-							scope[keyStr.Value] = new ConstantEntity(new Complex(re, im));
-							continue;
-						}
-					}
-					evalCtx.PushScope(scope);
-				}
+				var hasVars = a.Length >= 1 && a[0].Type == LuaType.Table;
+				if (hasVars)
+					evalCtx.PushScope(ReadVariables(a[0].AsTableUnsafe()));
 
 				try
 				{
@@ -274,12 +249,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					var complex = result.ToComplexOrThrow();
 
 					if (complex.Imaginary == 0)
-						return new LuaTuple(new LuaNumber(complex.Real));
+						return [new LuaValue(complex.Real)];
 
 					var tbl = new LuaTable();
-					tbl["real"] = new LuaNumber(complex.Real);
-					tbl["imag"] = new LuaNumber(complex.Imaginary);
-					return new LuaTuple(tbl);
+					tbl["real"] = new LuaValue(complex.Real);
+					tbl["imag"] = new LuaValue(complex.Imaginary);
+					return [tbl];
 				}
 				catch (Exception ex)
 				{
@@ -287,55 +262,31 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				}
 				finally
 				{
-					if (a.Length >= 1 && a[0] is LuaTable)
+					if (hasVars)
 						evalCtx.PopScope();
 				}
 			});
 
-			return new LuaTuple(closure);
+			return [closure];
 		}
 
 		// ============================================================
 		//  math.evaluate(expression, [vars])
 		// ============================================================
 
-		private LuaTuple Evaluate(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Evaluate(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("math.evaluate(expression, [vars]): at least 1 argument expected.");
-
-			if (args[0] is not LuaString exprVal)
-				throw new LuaRuntimeException("math.evaluate(expression, [vars]): expression must be a string.");
+			var args = new LuaApiArgs(rawArgs, "math.evaluate", "expression", "[vars]");
+			var expression = args.Require<string>(0);
+			var vars = args.Optional<LuaTable>(1);
 
 			try
 			{
-				var parsed = MathExpressionParser.Parse(exprVal.Value);
+				var parsed = MathExpressionParser.Parse(expression);
 				var evalCtx = new MathEvaluationContext();
 
-				if (args.Length >= 2 && args[1] is LuaTable vars)
-				{
-					var scope = new Dictionary<string, MathEntity>();
-					foreach (var key in vars.Keys)
-					{
-						if (key is not LuaString keyStr) continue;
-
-						var val = vars.Get(key);
-						if (val is LuaNumber num)
-						{
-							scope[keyStr.Value] = new ConstantEntity(new Complex(num.Value, 0));
-							continue;
-						}
-
-						if (val is LuaTable t)
-						{
-							double re = t.Get("real") is LuaNumber reNum ? reNum.Value : 0;
-							double im = t.Get("imag") is LuaNumber imNum ? imNum.Value : 0;
-							scope[keyStr.Value] = new ConstantEntity(new Complex(re, im));
-							continue;
-						}
-					}
-					evalCtx.PushScope(scope);
-				}
+				if (vars is not null)
+					evalCtx.PushScope(ReadVariables(vars));
 
 				MathEntity result;
 				try
@@ -344,19 +295,19 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				}
 				finally
 				{
-					if (args.Length >= 2 && args[1] is LuaTable)
+					if (vars is not null)
 						evalCtx.PopScope();
 				}
 
 				var complexNumber = result.ToComplexOrThrow();
 
 				if (complexNumber.Imaginary == 0)
-					return new LuaTuple(new LuaNumber(complexNumber.Real));
+					return [new LuaValue(complexNumber.Real)];
 
 				var tbl = new LuaTable();
-				tbl["real"] = new LuaNumber(complexNumber.Real);
-				tbl["imag"] = new LuaNumber(complexNumber.Imaginary);
-				return new LuaTuple(tbl);
+				tbl["real"] = new LuaValue(complexNumber.Real);
+				tbl["imag"] = new LuaValue(complexNumber.Imaginary);
+				return [tbl];
 			}
 			catch (Exception ex)
 			{
@@ -368,31 +319,19 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		//  math.solve(equation, [variable], [rangeStart], [rangeEnd], [scanStep])
 		// ============================================================
 
-		private LuaTuple Solve(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Solve(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("math.solve(equation, ...): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "math.solve", "equation", "[variable]", "[rangeStart]", "[rangeEnd]", "[scanStep]");
+			var equation = args.Require<string>(0);
 
-			if (args[0] is not LuaString equationVal)
-				throw new LuaRuntimeException("math.solve(equation, ...): equation must be a string.");
-
-			string variable = "x";
-			double rangeStart = -100.0;
-			double rangeEnd = 100.0;
-			double scanStep = 0.1;
-
-			if (args.Length >= 2 && args[1] is not LuaNil)
-				variable = args[1] is LuaString varStr ? varStr.Value : "x";
-			if (args.Length >= 3 && args[2] is not LuaNil)
-				rangeStart = args[2] is LuaNumber rs ? rs.Value : -100.0;
-			if (args.Length >= 4 && args[3] is not LuaNil)
-				rangeEnd = args[3] is LuaNumber re ? re.Value : 100.0;
-			if (args.Length >= 5 && args[4] is not LuaNil)
-				scanStep = args[4] is LuaNumber ss ? ss.Value : 0.1;
+			var variable = args.Optional(1, "x");
+			var rangeStart = args.Optional(2, -100.0);
+			var rangeEnd = args.Optional(3, 100.0);
+			var scanStep = args.Optional(4, 0.1);
 
 			try
 			{
-				string expressionStr = equationVal.Value;
+				string expressionStr = equation;
 				if (expressionStr.Contains('='))
 				{
 					var parts = expressionStr.Split('=', 2);
@@ -404,9 +343,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				var resultTable = new LuaTable();
 				for (int i = 0; i < roots.Length; i++)
-					resultTable[i + 1] = new LuaNumber(roots[i]);
+					resultTable[i + 1] = new LuaValue(roots[i]);
 
-				return new LuaTuple(resultTable);
+				return [resultTable];
 			}
 			catch (Exception ex)
 			{
@@ -418,24 +357,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		//  math.integral(f, a, b, [steps])
 		// ============================================================
 
-		private LuaTuple Integral(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Integral(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-				throw new LuaRuntimeException("math.integral(f, a, b, [steps]): at least 3 arguments expected.");
+			var args = new LuaApiArgs(rawArgs, "math.integral", "f", "a", "b", "[steps]");
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (f) must be a function.");
 
-			if (args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("math.integral(f, a, b, [steps]): first argument must be a function.");
-
-			if (args[1] is not LuaNumber aVal)
-				throw new LuaRuntimeException("math.integral(f, a, b, [steps]): a must be a number.");
-			if (args[2] is not LuaNumber bVal)
-				throw new LuaRuntimeException("math.integral(f, a, b, [steps]): b must be a number.");
-
-			double a = aVal.Value;
-			double b = bVal.Value;
-			int steps = NumericalIntegration.DefaultSteps;
-			if (args.Length >= 4 && args[3] is not LuaNil)
-				steps = (int)(args[3] is LuaNumber s ? s.Value : NumericalIntegration.DefaultSteps);
+			var func = args[0].AsFunctionUnsafe();
+			double a = args.Require<double>(1);
+			double b = args.Require<double>(2);
+			int steps = (int)args.Optional(3, (double)NumericalIntegration.DefaultSteps);
 
 			double h = (b - a) / steps;
 			double sum = 0;
@@ -453,178 +384,197 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				sum += h / 6 * (f0 + 4 * fm + f1);
 			}
 
-			return new LuaTuple(new LuaNumber(sum));
+			return [new LuaValue(sum)];
 		}
 
 		// ============================================================
 		//  math.derivative(f, x)
 		// ============================================================
 
-		private LuaTuple Derivative(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Derivative(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("math.derivative(f, x): at least 2 arguments expected.");
+			var args = new LuaApiArgs(rawArgs, "math.derivative", "f", "x");
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (f) must be a function.");
 
-			if (args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("math.derivative(f, x): first argument must be a function.");
-
-			if (args[1] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.derivative(f, x): x must be a number.");
-
-			double x = xVal.Value;
+			var func = args[0].AsFunctionUnsafe();
+			double x = args.Require<double>(1);
 			const double h = NumericalDifferentiation.DefaultStepSize;
 			double fp = CallFunction(func, ctx, x + h);
 			double fm = CallFunction(func, ctx, x - h);
 
-			return new LuaTuple(new LuaNumber((fp - fm) / (2 * h)));
+			return [new LuaValue((fp - fm) / (2 * h))];
 		}
 
 		// ============================================================
 		//  Complex number utilities
 		// ============================================================
 
-		private LuaTuple MakeComplex(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] MakeComplex(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("math.complex(real, imag): 2 arguments expected.");
-
-			if (args[0] is not LuaNumber realVal)
-				throw new LuaRuntimeException("math.complex(): real must be a number.");
-			if (args[1] is not LuaNumber imagVal)
-				throw new LuaRuntimeException("math.complex(): imag must be a number.");
+			var args = new LuaApiArgs(rawArgs, "math.complex", "real", "imag");
+			double real = args.Require<double>(0);
+			double imag = args.Require<double>(1);
 
 			var tbl = new LuaTable();
-			tbl["real"] = new LuaNumber(realVal.Value);
-			tbl["imag"] = new LuaNumber(imagVal.Value);
-			return new LuaTuple(tbl);
+			tbl["real"] = new LuaValue(real);
+			tbl["imag"] = new LuaValue(imag);
+			return [tbl];
 		}
 
-		private LuaTuple Mag(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Mag(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (re, im) = GetComplex(args, "math.mag");
-			return new LuaTuple(new LuaNumber(Math.Sqrt(re * re + im * im)));
+			var args = new LuaApiArgs(rawArgs, "math.mag", "z");
+			var (re, im) = GetComplex(args);
+			return [new LuaValue(Math.Sqrt(re * re + im * im))];
 		}
 
-		private LuaTuple Conj(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Conj(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (re, im) = GetComplex(args, "math.conj");
+			var args = new LuaApiArgs(rawArgs, "math.conj", "z");
+			var (re, im) = GetComplex(args);
 			var tbl = new LuaTable();
-			tbl["real"] = new LuaNumber(re);
-			tbl["imag"] = new LuaNumber(-im);
-			return new LuaTuple(tbl);
+			tbl["real"] = new LuaValue(re);
+			tbl["imag"] = new LuaValue(-im);
+			return [tbl];
 		}
 
-		private LuaTuple Real(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Real(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (re, _) = GetComplex(args, "math.real");
-			return new LuaTuple(new LuaNumber(re));
+			var args = new LuaApiArgs(rawArgs, "math.real", "z");
+			var (re, _) = GetComplex(args);
+			return [new LuaValue(re)];
 		}
 
-		private LuaTuple Imag(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Imag(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (_, im) = GetComplex(args, "math.imag");
-			return new LuaTuple(new LuaNumber(im));
+			var args = new LuaApiArgs(rawArgs, "math.imag", "z");
+			var (_, im) = GetComplex(args);
+			return [new LuaValue(im)];
 		}
 
 		// ============================================================
 		//  Extra math functions
 		// ============================================================
 
-		private LuaTuple Log2(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Log2(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.log2(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Log(xVal.Value, 2)));
+			var args = new LuaApiArgs(rawArgs, "math.log2", "x");
+			return [new LuaValue(Math.Log(args.Require<double>(0), 2))];
 		}
 
-		private LuaTuple LogB(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogB(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2 || args[0] is not LuaNumber xVal || args[1] is not LuaNumber baseVal)
-				throw new LuaRuntimeException("math.logb(x, base): 2 arguments expected (numbers).");
-			return new LuaTuple(new LuaNumber(Math.Log(xVal.Value, baseVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "math.logb", "x", "base");
+			double x = args.Require<double>(0);
+			double b = args.Require<double>(1);
+			return [new LuaValue(Math.Log(x, b))];
 		}
 
-		private LuaTuple Cbrt(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Cbrt(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.cbrt(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Cbrt(xVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "math.cbrt", "x");
+			return [new LuaValue(Math.Cbrt(args.Require<double>(0)))];
 		}
 
-		private LuaTuple Gamma(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Gamma(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (re, im) = GetComplex(args, "math.gamma");
-			return new LuaTuple(new LuaNumber(SpecialFunctions.Gamma(new Complex(re, im)).Real));
+			var args = new LuaApiArgs(rawArgs, "math.gamma", "z");
+			var (re, im) = GetComplex(args);
+			return [new LuaValue(SpecialFunctions.Gamma(new Complex(re, im)).Real)];
 		}
 
-		private LuaTuple Factorial(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Factorial(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (re, im) = GetComplex(args, "math.factorial");
-			return new LuaTuple(new LuaNumber(SpecialFunctions.Factorial(new Complex(re, im)).Real));
+			var args = new LuaApiArgs(rawArgs, "math.factorial", "z");
+			var (re, im) = GetComplex(args);
+			return [new LuaValue(SpecialFunctions.Factorial(new Complex(re, im)).Real)];
 		}
 
-		private LuaTuple Round(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Round(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.round(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Round(xVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "math.round", "x");
+			return [new LuaValue(Math.Round(args.Require<double>(0)))];
 		}
 
-		private LuaTuple Trunc(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Trunc(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.trunc(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Truncate(xVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "math.trunc", "x");
+			return [new LuaValue(Math.Truncate(args.Require<double>(0)))];
 		}
 
-		private LuaTuple Sind(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Sind(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.sind(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Sin(xVal.Value * Math.PI / 180.0)));
+			var args = new LuaApiArgs(rawArgs, "math.sind", "x");
+			return [new LuaValue(Math.Sin(args.Require<double>(0) * Math.PI / 180.0))];
 		}
 
-		private LuaTuple Cosd(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Cosd(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.cosd(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Cos(xVal.Value * Math.PI / 180.0)));
+			var args = new LuaApiArgs(rawArgs, "math.cosd", "x");
+			return [new LuaValue(Math.Cos(args.Require<double>(0) * Math.PI / 180.0))];
 		}
 
-		private LuaTuple Tand(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Tand(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaNumber xVal)
-				throw new LuaRuntimeException("math.tand(x): 1 argument expected (number).");
-			return new LuaTuple(new LuaNumber(Math.Tan(xVal.Value * Math.PI / 180.0)));
+			var args = new LuaApiArgs(rawArgs, "math.tand", "x");
+			return [new LuaValue(Math.Tan(args.Require<double>(0) * Math.PI / 180.0))];
 		}
 
 		// ============================================================
 		//  Helpers
 		// ============================================================
 
-		private static (double real, double imag) GetComplex(LuaValue[] args, string funcName)
+		private static Dictionary<string, MathEntity> ReadVariables(LuaTable vars)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException($"{funcName}(z): 1 argument expected.");
-
-			if (args[0] is LuaTable tbl)
+			var scope = new Dictionary<string, MathEntity>();
+			foreach (var key in vars.Keys)
 			{
-				double real = tbl.Get("real") is LuaNumber reNum ? reNum.Value : 0;
-				double imag = tbl.Get("imag") is LuaNumber imNum ? imNum.Value : 0;
+				if (key.Type != LuaType.String)
+					continue;
+
+				var name = key.AsStringUnsafe();
+				var val = vars.Get(key);
+				if (val.Type == LuaType.Number)
+				{
+					scope[name] = new ConstantEntity(new Complex(val.AsNumberUnsafe(), 0));
+					continue;
+				}
+
+				if (val.Type == LuaType.Table)
+				{
+					var t = val.AsTableUnsafe();
+					double re = t.Get("real").TryRead(out double reNum) ? reNum : 0;
+					double im = t.Get("imag").TryRead(out double imNum) ? imNum : 0;
+					scope[name] = new ConstantEntity(new Complex(re, im));
+				}
+			}
+
+			return scope;
+		}
+
+		private static (double real, double imag) GetComplex(LuaApiArgs args)
+		{
+			var value = args[0];
+			if (value.Type == LuaType.Table)
+			{
+				var tbl = value.AsTableUnsafe();
+				double real = tbl.Get("real").TryRead(out double reNum) ? reNum : 0;
+				double imag = tbl.Get("imag").TryRead(out double imNum) ? imNum : 0;
 				return (real, imag);
 			}
 
-			if (args[0] is LuaNumber num)
-				return (num.Value, 0);
+			if (value.Type == LuaType.Number)
+				return (value.AsNumberUnsafe(), 0);
 
-			throw new LuaRuntimeException($"{funcName}(z): argument must be a number or complex table.");
+			throw args.Error("argument 1 (z) must be a number or a complex table.");
 		}
 
 		private static double CallFunction(LuaFunction func, LuaCallingContext ctx, double x)
 		{
-			var result = func.Invoke(ctx, new LuaNumber(x));
-			if (result.Count > 0 && result[0] is LuaNumber num)
-				return num.Value;
+			var result = func.Invoke(ctx, new LuaValue(x));
+			if (result.Length > 0 && result[0].Type == LuaType.Number)
+				return result[0].AsNumberUnsafe();
 			throw new LuaRuntimeException("Function returned non-numeric value.");
 		}
 	}

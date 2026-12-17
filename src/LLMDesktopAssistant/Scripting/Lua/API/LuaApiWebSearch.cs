@@ -149,13 +149,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private async Task<LuaTuple> SearchAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> SearchAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0)
-				throw new LuaRuntimeException("web.search() requires at least a query string.");
-
-			if (args[0] is not LuaString queryVal)
-				throw new LuaRuntimeException("First argument must be a string (query).");
+			var args = new LuaApiArgs(rawArgs, "web.search", "query", "[options]");
+			var query = args.Require<string>(0);
+			var options = args.OptionalOptions(1);
 
 			// Defaults
 			int page = 1;
@@ -166,35 +164,34 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			string[]? engines = null;
 			int maxResults = 10;
 
-			// Parse optional options table
-			if (args.Length > 1 && args[1] is LuaTable opts)
+			if (options is { } opts)
 			{
-				if (opts.Get("page") is LuaNumber pageVal)
-					page = (int)pageVal.Value;
-				if (opts.Get("language") is LuaString langVal)
-					language = langVal.Value;
-				if (opts.Get("timeRange") is LuaString trVal)
-					timeRange = trVal.Value;
-				if (opts.Get("safeSearch") is LuaString ssVal)
-					safeSearch = ssVal.Value;
-				if (opts.Get("category") is LuaString catVal)
-					category = catVal.Value;
-				if (opts.Get("maxResults") is LuaNumber mrVal)
-					maxResults = (int)mrVal.Value;
-				if (opts.Get("engines") is LuaTable engVal)
+				if (opts.Optional<double>("page") is { } pageVal)
+					page = (int)pageVal;
+				if (opts.Optional<string>("language") is { } langVal)
+					language = langVal;
+				if (opts.Optional<string>("timeRange") is { } trVal)
+					timeRange = trVal;
+				if (opts.Optional<string>("safeSearch") is { } ssVal)
+					safeSearch = ssVal;
+				if (opts.Optional<string>("category") is { } catVal)
+					category = catVal;
+				if (opts.Optional<double>("maxResults") is { } mrVal)
+					maxResults = (int)mrVal;
+				if (opts.Optional<LuaTable>("engines") is { } engVal)
 				{
 					var engList = new List<string>();
 					foreach (var e in engVal.Values)
 					{
-						if (e is LuaString es)
-							engList.Add(es.Value);
+						if (e.TryRead(out string es))
+							engList.Add(es);
 					}
 					if (engList.Count > 0)
 						engines = engList.ToArray();
 				}
 			}
 
-			var searchQuery = BuildSearchQuery(queryVal.Value, page, language, timeRange, safeSearch, category, engines, maxResults);
+			var searchQuery = BuildSearchQuery(query, page, language, timeRange, safeSearch, category, engines, maxResults);
 
 			SearchResultList resultList;
 			try
@@ -217,18 +214,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			rootTable["results"] = resultsArray;
 
-			if (resultList.Suggestions is { Count: > 0 })
-				rootTable["suggestions"] = StringArrayToTable(resultList.Suggestions) as LuaValue ?? LuaNil.Instance;
-			if (resultList.Corrections is { Count: > 0 })
-				rootTable["corrections"] = StringArrayToTable(resultList.Corrections) as LuaValue ?? LuaNil.Instance;
+			if (resultList.Suggestions is { Count: > 0 } suggestions)
+				rootTable["suggestions"] = new LuaValue(StringArrayToTable(suggestions));
+			if (resultList.Corrections is { Count: > 0 } corrections)
+				rootTable["corrections"] = new LuaValue(StringArrayToTable(corrections));
 			if (resultList.TotalResults.HasValue)
-				rootTable["total_results"] = new LuaNumber(resultList.TotalResults.Value);
+				rootTable["total_results"] = new LuaValue(resultList.TotalResults.Value);
 
 			var timingsArray = new LuaTable();
 			for (int i = 0; i < resultList.EngineTimings.Count; i++)
 			{
 				var t = resultList.EngineTimings[i];
-				timingsArray[i + 1] = new LuaString($"{t.Engine} ({t.TotalTime}ms)");
+				timingsArray[i + 1] = new LuaValue($"{t.Engine} ({t.TotalTime}ms)");
 			}
 			rootTable["engine_timings"] = timingsArray;
 
@@ -236,13 +233,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			for (int i = 0; i < resultList.UnresponsiveEngines.Count; i++)
 			{
 				var u = resultList.UnresponsiveEngines[i];
-				unresponsiveArray[i + 1] = new LuaString($"{u.Engine}: {u.ErrorType}{(u.IsSuspended ? " (suspended)" : "")}");
+				unresponsiveArray[i + 1] = new LuaValue($"{u.Engine}: {u.ErrorType}{(u.IsSuspended ? " (suspended)" : "")}");
 			}
 			rootTable["unresponsive_engines"] = unresponsiveArray;
 
-			rootTable["supports_paging"] = LuaBoolean.FromBoolean(resultList.SupportsPaging);
+			rootTable["supports_paging"] = LuaValue.FromBoolean(resultList.SupportsPaging);
 
-			return new LuaTuple(rootTable);
+			return [rootTable];
 		}
 
 		private static LuaTable ResultToTable(SearchResult r)
@@ -254,7 +251,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			SetField(t, "content", r.Content);
 			SetField(t, "engine", r.Engine);
 			SetField(t, "template", r.Template);
-			t["score"] = new LuaNumber(r.Score);
+			t["score"] = new LuaValue(r.Score);
 			SetField(t, "type", r.Type.ToString());
 			SetField(t, "category", r.Category.ToString());
 
@@ -264,41 +261,41 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			SetField(t, "audio_src", r.AudioSrc);
 
 			if (r.PublishedDate.HasValue)
-				t["published_date"] = new LuaString(r.PublishedDate.Value.ToString("O", CultureInfo.InvariantCulture));
+				t["published_date"] = new LuaValue(r.PublishedDate.Value.ToString("O", CultureInfo.InvariantCulture));
 			if (r.Duration.HasValue && r.Duration.Value > TimeSpan.Zero)
-				t["duration"] = new LuaString(r.Duration.Value.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
+				t["duration"] = new LuaValue(r.Duration.Value.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
 
 			SetField(t, "author", r.Author);
 			SetField(t, "metadata", r.Metadata);
 			SetField(t, "source", r.Source);
 			if (r.Views.HasValue)
-				t["views"] = new LuaNumber(r.Views.Value);
+				t["views"] = new LuaValue(r.Views.Value);
 			SetField(t, "resolution", r.Resolution);
 
 			var engArr = new LuaTable();
 			int i = 1;
 			foreach (var e in r.Engines)
 			{
-				engArr[i] = new LuaString(e);
+				engArr[i] = new LuaValue(e);
 				i++;
 			}
 			if (i == 1)
-				engArr[i] = new LuaString(r.Engine);
+				engArr[i] = new LuaValue(r.Engine);
 			t["engines"] = engArr;
-			t["position"] = new LuaNumber(r.Position);
+			t["position"] = new LuaValue(r.Position);
 
-			t["seed"] = new LuaNumber(r.Seed);
-			t["leech"] = new LuaNumber(r.Leech);
+			t["seed"] = new LuaValue(r.Seed);
+			t["leech"] = new LuaValue(r.Leech);
 			SetField(t, "magnet_link", r.MagnetLink);
-			t["latitude"] = new LuaNumber(r.Latitude);
-			t["longitude"] = new LuaNumber(r.Longitude);
+			t["latitude"] = new LuaValue(r.Latitude);
+			t["longitude"] = new LuaValue(r.Longitude);
 
 			SetField(t, "doi", r.Doi);
-			if (r.Authors is { Count: > 0 })
-				t["authors"] = StringArrayToTable(r.Authors) as LuaValue ?? LuaNil.Instance;
+			if (r.Authors is { Count: > 0 } authors)
+				t["authors"] = new LuaValue(StringArrayToTable(authors));
 			SetField(t, "journal", r.Journal);
-			if (r.Tags is { Count: > 0 })
-				t["tags"] = StringArrayToTable(r.Tags) as LuaValue ?? LuaNil.Instance;
+			if (r.Tags is { Count: > 0 } tags)
+				t["tags"] = new LuaValue(StringArrayToTable(tags));
 			SetField(t, "comments", r.Comments);
 			SetField(t, "pdf_url", r.PdfUrl);
 			SetField(t, "pages", r.Pages);
@@ -311,16 +308,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static void SetField(LuaTable t, string key, string? value)
 		{
 			if (value != null)
-				t[key] = new LuaString(value);
+				t[key] = new LuaValue(value);
 		}
 
-		private static LuaTable? StringArrayToTable(IReadOnlyList<string>? list)
+		private static LuaTable StringArrayToTable(IReadOnlyList<string> list)
 		{
-			if (list == null || list.Count == 0)
-				return null;
 			var arr = new LuaTable();
 			for (int i = 0; i < list.Count; i++)
-				arr[i + 1] = new LuaString(list[i]);
+				arr[i + 1] = new LuaValue(list[i]);
 			return arr;
 		}
 

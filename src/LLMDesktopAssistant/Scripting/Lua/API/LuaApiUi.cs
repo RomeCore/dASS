@@ -144,54 +144,53 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple CreateControl(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] CreateControl(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaString xaml || string.IsNullOrWhiteSpace(xaml.Value))
-				throw new LuaRuntimeException("dass.ui.create_control(axaml, view_model): first argument must be a non-empty string (AXAML).");
+			var args = new LuaApiArgs(rawArgs, "dass.ui.create_control", "axaml", "[view_model]");
+			var xaml = args.Require<string>(0);
+			if (string.IsNullOrWhiteSpace(xaml))
+				throw args.Error("argument 1 (axaml) must be a non-empty string.");
 
 			DynamicViewModel viewModel;
-			var viewModelArg = args.Length > 1 ? args[1] : LuaNil.Instance;
-			switch (viewModelArg)
-			{
-				case LuaNil:
-					viewModel = new DictionaryDynamicViewModel();
-					break;
-				case LuaTable table:
-					// The control outlives the call that created it: by the time a button is clicked, the turn this
-					// context came from is over and its token belongs to a disposed source. A callback is not part of
-					// any turn, so it runs without one.
-					viewModel = new LuaValueDynamicViewModel(table, ctx.WithoutCancellation());
-					break;
-				default:
-					throw new LuaRuntimeException("dass.ui.create_control(axaml, view_model): second argument must be a Lua table or nil.");
-			}
+			var viewModelArg = args[1];
+			if (viewModelArg.IsNil)
+				viewModel = new DictionaryDynamicViewModel();
+			else if (viewModelArg.Type == LuaType.Table)
+				// The control outlives the call that created it: by the time a button is clicked, the turn this
+				// context came from is over and its token belongs to a disposed source. A callback is not part of
+				// any turn, so it runs without one.
+				viewModel = new LuaValueDynamicViewModel(viewModelArg.AsTableUnsafe(), ctx.WithoutCancellation());
+			else
+				throw args.Error("argument 2 (view_model) must be a table or nil.");
 
-			var control = new LuaUiControl(xaml.Value, viewModel);
+			var control = new LuaUiControl(xaml, viewModel);
 			var userData = new LuaUserData(control, "uicontrol")
 			{
 				Metatable = UserDataMetatableGenerator.GetOrCreate(typeof(LuaUiControl)),
 			};
-			return new LuaTuple(userData);
+			return [userData];
 		}
 
-		private static async Task<LuaTuple> ValidateAxaml(LuaCallingContext ctx, LuaValue[] args)
+		private static async Task<LuaValue[]> ValidateAxaml(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaString axaml || string.IsNullOrWhiteSpace(axaml.Value))
-				throw new LuaRuntimeException("dass.ui.validate_axaml(axaml): first argument must be a non-empty string (AXAML).");
+			var args = new LuaApiArgs(rawArgs, "dass.ui.validate_axaml", "axaml");
+			var axaml = args.Require<string>(0);
+			if (string.IsNullOrWhiteSpace(axaml))
+				throw args.Error("argument 1 (axaml) must be a non-empty string.");
 
 			string? result = null;
 			await UIDispatcher.InvokeAsync(() =>
 			{
 				try
 				{
-					_ = DynamicAxamlControl.CompileAxaml(axaml.Value);
+					_ = DynamicAxamlControl.CompileAxaml(axaml);
 				}
 				catch (Exception ex)
 				{
 					result = ex.Message;
 				}
 			});
-			return new LuaTuple(string.IsNullOrEmpty(result) ? LuaNil.Instance : new LuaString(result));
+			return [string.IsNullOrEmpty(result) ? LuaValue.Nil : new LuaValue(result)];
 		}
 	}
 }

@@ -182,17 +182,20 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple CreateCancellation(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] CreateCancellation(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "task.create_cancellation", "[cancellations]");
+
 			List<CancellationToken> tokens = [];
-			foreach (var arg in args)
+			for (int i = 0; i < args.Count; i++)
 			{
-				if (arg is LuaString str && str.Value == "linked")
+				var arg = args[i];
+				if (arg.Type == LuaType.String && arg.AsStringUnsafe() == "linked")
 					tokens.Add(ctx.CancellationToken);
-				else if (arg is LuaUserData userData && userData.Target is LuaCancellation linkedCancellation)
+				else if (arg.TryUnwrapUserData() is LuaCancellation linkedCancellation)
 					tokens.Add(linkedCancellation.Cts.Token);
 				else
-					throw new LuaRuntimeException("task.create_cancellation([cancellations...]): expected a 'linked' string or 'cancellation' handle.");
+					throw args.Error($"argument {i + 1} must be a 'linked' string or a 'cancellation' handle.");
 			}
 
 			// CreateLinkedTokenSource rejects an empty set, so an independent handle gets a plain source.
@@ -200,80 +203,87 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				? new CancellationTokenSource()
 				: CancellationTokenSource.CreateLinkedTokenSource(tokens.ToArray()));
 			_cancellations.Add(cancellation);
-			return new LuaTuple(LuaCancellation.Wrap(cancellation));
+			return [LuaCancellation.Wrap(cancellation)];
 		}
 
-		private static Task<LuaTuple> WithoutCancellation(LuaCallingContext ctx, LuaValue[] args)
+		private static Task<LuaValue[]> WithoutCancellation(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("task.without_cancellation(func, [args...]): at least 1 argument expected.");
-
-			if (args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("task.without_cancellation(func, [args...]): function expected.");
+			var args = new LuaApiArgs(rawArgs, "task.without_cancellation", "func");
+			var func = ReadFunction(args);
 
 			var newCtx = ctx.WithoutCancellation();
-			return func.InvokeAsync(newCtx, args[1..]);
+			return func.InvokeAsync(newCtx, args.Values[1..]);
 		}
 
-		private static Task<LuaTuple> WithCancellation(LuaCallingContext ctx, LuaValue[] args)
+		private static Task<LuaValue[]> WithCancellation(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("task.with_cancellation(func, cancellation, [args...]): at least 2 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "task.with_cancellation", "func", "cancellation");
+			var func = ReadFunction(args);
 
-			if (args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("task.with_cancellation(func, cancellation, [args...]): argument 1: function expected.");
-
-			if (args[1] is not LuaUserData cancellationUserData || cancellationUserData.Target is not LuaCancellation cancellation)
-				throw new LuaRuntimeException("task.with_cancellation(func, cancellation, [args...]): argument 2: cancellation expected.");
+			if (args[1].TryUnwrapUserData() is not LuaCancellation cancellation)
+				throw args.Error("argument 2 (cancellation) must be a cancellation handle.");
 
 			var newCtx = ctx.WithCancellation(cancellation.Cts.Token);
-			return func.InvokeAsync(newCtx, args[2..]);
+			return func.InvokeAsync(newCtx, args.Values[2..]);
 		}
 
-		private static Task<LuaTuple> WithContext(LuaCallingContext ctx, LuaValue[] args)
+		private static Task<LuaValue[]> WithContext(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("task.with_context(func, context, [args...]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaFunction func)
-				throw new LuaRuntimeException("task.with_context(func, context, [args...]): argument 1: function expected.");
-
-			if (args[1] is not LuaTable context)
-				throw new LuaRuntimeException("task.with_context(func, context, [args...]): argument 2: table expected.");
+			var args = new LuaApiArgs(rawArgs, "task.with_context", "func", "context");
+			var func = ReadFunction(args);
+			var context = args.Require<LuaTable>(1);
 
 			var newCtx = ctx.Clone();
 
 			// The sinks run in the caller's context, so a print inside a sink does not call itself.
-			if (context.Get("print") is LuaFunction printSink)
-				newCtx.Print = input => printSink.Invoke(ctx, new LuaString(input));
-
-			if (context.Get("warn") is LuaFunction warnSink)
-				newCtx.Warn = input => warnSink.Invoke(ctx, new LuaString(input));
-
-			if (context.Get("globals") is LuaTable globals)
+			var printValue = context.Get("print");
+			if (printValue.Type == LuaType.Function)
 			{
+				var printSink = printValue.AsFunctionUnsafe();
+				newCtx.Print = input => printSink.Invoke(ctx, new LuaValue(input));
+			}
+
+			var warnValue = context.Get("warn");
+			if (warnValue.Type == LuaType.Function)
+			{
+				var warnSink = warnValue.AsFunctionUnsafe();
+				newCtx.Warn = input => warnSink.Invoke(ctx, new LuaValue(input));
+			}
+
+			var globalsValue = context.Get("globals");
+			if (globalsValue.Type == LuaType.Table)
+			{
+				var globals = globalsValue.AsTableUnsafe();
 				// _G inside the isolated table points at itself, so `_G.x = 1` still works.
 				globals.Set(LuaVariables.GlobalTable, globals);
 				newCtx.Globals = globals;
 			}
 
 			var cancellation = context.Get("cancellation");
-			if (cancellation is LuaNumber number)
+			if (cancellation.Type == LuaType.Number)
 			{
-				if (number.Value != 0)
-					throw new LuaRuntimeException("task.with_context(func, context, [args...]): 'cancellation' must be a cancellation handle, or 0 to erase cancellation.");
+				if (cancellation.AsNumberUnsafe() != 0)
+					throw args.Error("'cancellation' must be a cancellation handle, or 0 to erase cancellation.");
 				newCtx.CancellationToken = default;
 			}
-			else if (cancellation is LuaUserData { Target: LuaCancellation cancellationHandle })
+			else if (cancellation.TryUnwrapUserData() is LuaCancellation cancellationHandle)
 			{
 				newCtx.CancellationToken = cancellationHandle.Cts.Token;
 			}
-			else if (cancellation is not LuaNil)
+			else if (!cancellation.IsNil)
 			{
-				throw new LuaRuntimeException("task.with_context(func, context, [args...]): 'cancellation' must be a cancellation handle, or 0 to erase cancellation.");
+				throw args.Error("'cancellation' must be a cancellation handle, or 0 to erase cancellation.");
 			}
 
-			return func.InvokeAsync(newCtx, args[2..]);
+			return func.InvokeAsync(newCtx, args.Values[2..]);
+		}
+
+		private static LuaFunction ReadFunction(LuaApiArgs args)
+		{
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (func) must be a function.");
+
+			return args[0].AsFunctionUnsafe();
 		}
 	}
 }

@@ -25,7 +25,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			var result = await lua.ExecuteAsync("local t = rpc.transports() return t[1]");
 
-			Assert.Equal("fake", Assert.IsType<LuaString>(result[0]).Value);
+			Assert.Equal("fake", result[0].Str());
 		}
 
 		[Fact]
@@ -38,7 +38,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				return await h.invoke:add({ a = 2, b = 3 })
 				""");
 
-			Assert.Equal(5, Assert.IsType<LuaNumber>(result[0]).Value);
+			Assert.Equal(5, result[0].Number());
 		}
 
 		[Fact]
@@ -51,7 +51,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				return await h.invoke("textDocument/hover")
 				""");
 
-			Assert.Equal("textDocument/hover", Assert.IsType<LuaString>(result[0]).Value);
+			Assert.Equal("textDocument/hover", result[0].Str());
 		}
 
 		[Fact]
@@ -68,8 +68,8 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				end
 				""");
 
-			Assert.Equal(RpcErrorCodes.MethodNotFound, (int)Assert.IsType<LuaNumber>(result[0]).Value);
-			Assert.Equal("nope", Assert.IsType<LuaString>(result[1]).Value);
+			Assert.Equal(RpcErrorCodes.MethodNotFound, (int)result[0].Number());
+			Assert.Equal("nope", result[1].Str());
 		}
 
 		[Fact]
@@ -141,7 +141,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				return srv.port
 				""");
 
-			var port = (int)Assert.IsType<LuaNumber>(bound[0]).Value;
+			var port = (int)bound[0].Number();
 
 			var accept = lua.ExecuteAsync("""
 				local h = await srv:accept()
@@ -151,7 +151,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			var transport = await new TcpRpcTransportProvider().ConnectAsync(
 				new RpcTransportRequest { Target = $"127.0.0.1:{port}" });
 
-			Assert.True(Assert.IsType<LuaBoolean>((await accept)[0]).Value);
+			Assert.True((await accept)[0].Bool());
 
 			await using (var connection = new JsonRpcConnection(
 				transport.Input,
@@ -172,7 +172,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			await transport.DisposeAsync();
 
 			var closed = await lua.ExecuteAsync("return srv:close()");
-			Assert.True(Assert.IsType<LuaBoolean>(closed[0]).Value);
+			Assert.True(closed[0].Bool());
 		}
 
 		[Fact]
@@ -193,7 +193,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 			feed.Write(ContentLengthFrame("{\"jsonrpc\":\"2.0\",\"id\":\"srv-1\",\"method\":\"named\"}"));
 			feed.Write(ContentLengthFrame("{\"jsonrpc\":\"2.0\",\"id\":\"srv-2\",\"method\":\"worker/do\"}"));
 
-			var connectionId = (int)Assert.IsType<LuaNumber>((await script)[0]).Value;
+			var connectionId = (int)(await script)[0].Number();
 
 			var named = JsonNode.Parse(await output.WaitForWrittenFrameAsync(0))!;
 			var fallback = JsonNode.Parse(await output.WaitForWrittenFrameAsync(1))!;

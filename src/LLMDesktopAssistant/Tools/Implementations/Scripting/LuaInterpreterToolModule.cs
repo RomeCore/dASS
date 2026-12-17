@@ -138,7 +138,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					? File.ReadAllText(_wdAccess.AccessPath(lua, DirectoryAccessMode.Execute))
 					: lua;
 
-				LuaTuple scriptResult;
+				LuaValue[] scriptResult;
 				if (isolatedExecution)
 				{
 					// A fresh clone of the global environment: mutations do not leak into the persistent state.
@@ -150,7 +150,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					scriptResult = await _lua.ExecuteAsync(source, print => result.Write(print), null, cancellationToken);
 				}
 
-				result.Write("Script returned: " + scriptResult.ToString());
+				if (scriptResult.Length > 0)
+					result.Write("Script returned: " + string.Join(", ", scriptResult.Select(r => r.ToString())));
 				result.Complete(true);
 			}
 			catch (LuaRuntimeException srex)

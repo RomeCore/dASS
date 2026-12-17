@@ -55,40 +55,40 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		public LuaValue Error =>
 			_task.BlockReason is null && _task.Exception is { } exception
-				? new LuaString(exception.Message)
-				: LuaNil.Instance;
+				? new LuaValue(exception.Message)
+				: LuaValue.Nil;
 
 		/// <summary>
 		/// The exception type behind <see cref="Error"/>, or <see langword="nil"/>.
 		/// </summary>
 		public LuaValue ErrorType =>
 			_task.BlockReason is null && _task.Exception is { } exception
-				? new LuaString(exception.GetType().Name)
-				: LuaNil.Instance;
+				? new LuaValue(exception.GetType().Name)
+				: LuaValue.Nil;
 
 		/// <summary>
 		/// Why a <c>task.start</c> hook refused the launch, or <see langword="nil"/>.
 		/// </summary>
 		public LuaValue BlockReason =>
-			_task.BlockReason is { } reason ? new LuaString(reason) : LuaNil.Instance;
+			_task.BlockReason is { } reason ? new LuaValue(reason) : LuaValue.Nil;
 
 		/// <summary>
 		/// The text of the last generated assistant message, or <see langword="nil"/> before the first response.
 		/// </summary>
 		public LuaValue LastContent =>
-			_task.LastGeneratedContent is { } content ? new LuaString(content) : LuaNil.Instance;
+			_task.LastGeneratedContent is { } content ? new LuaValue(content) : LuaValue.Nil;
 
 		/// <summary>
 		/// Usage totals for the whole task, or <see langword="nil"/> before the first response.
 		/// </summary>
 		public LuaValue Usage =>
-			_task.UsageStatistics is { } usage ? LuaAgentMessageConverter.UsageToLua(usage) : LuaNil.Instance;
+			_task.UsageStatistics is { } usage ? LuaAgentMessageConverter.UsageToLua(usage) : LuaValue.Nil;
 
 		/// <summary>
 		/// Usage totals for the last launch only, or <see langword="nil"/> before the first response.
 		/// </summary>
 		public LuaValue NewUsage =>
-			_task.NewUsageStatistics is { } usage ? LuaAgentMessageConverter.UsageToLua(usage) : LuaNil.Instance;
+			_task.NewUsageStatistics is { } usage ? LuaAgentMessageConverter.UsageToLua(usage) : LuaValue.Nil;
 
 		/// <summary>
 		/// The whole conversation, the messages passed to the launch included.
@@ -116,10 +116,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <returns>
 		/// The handle itself and whether the task stood still; <see langword="false"/> means the wait ran out of time.
 		/// </returns>
-		public async Task<LuaTuple> Wait(LuaCallingContext ctx, object? seconds = null)
+		public async Task<LuaValue[]> Wait(LuaCallingContext ctx, object? seconds = null)
 		{
 			var settled = await WaitCoreAsync(ctx, ReadSeconds(seconds));
-			return new LuaTuple(_self, LuaBoolean.FromBoolean(settled));
+			return [_self, LuaValue.FromBoolean(settled)];
 		}
 
 		/// <summary>
@@ -128,7 +128,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="ctx">The calling context, whose token the continuation inherits.</param>
 		/// <param name="messages">A string (a user message), a message table, or an array of message tables.</param>
 		/// <returns>The handle itself.</returns>
-		public LuaTuple Send(LuaCallingContext ctx, params LuaValue[] messages)
+		public LuaValue[] Send(LuaCallingContext ctx, params LuaValue[] messages)
 		{
 			var followUp = ReadMessages(messages);
 			var wasCompleted = Completed;
@@ -148,7 +148,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				}
 			}
 
-			return new LuaTuple(_self);
+			return [_self];
 		}
 
 		/// <summary>
@@ -157,11 +157,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="ctx">The calling context.</param>
 		/// <param name="cascade">Whether sub-tasks are cancelled too; <see langword="nil"/> keeps the default.</param>
 		/// <returns>Whether this very task was still cancellable.</returns>
-		public LuaTuple Cancel(LuaCallingContext ctx, object? cascade = null)
+		public LuaValue[] Cancel(LuaCallingContext ctx, object? cascade = null)
 		{
 			// nil keeps the default, and only a real `false` turns the cascade off.
 			var cancelSubTasks = cascade is not false;
-			return new LuaTuple(LuaBoolean.FromBoolean(CancelTask(_task, cancelSubTasks)));
+			return [LuaValue.FromBoolean(CancelTask(_task, cancelSubTasks))];
 		}
 
 		/// <summary>
@@ -193,15 +193,15 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			return metatable;
 		}
 
-		private static async Task<LuaTuple> AwaitAsync(LuaCallingContext ctx, LuaValue[] args)
+		private static async Task<LuaValue[]> AwaitAsync(LuaCallingContext ctx, LuaValue[] args)
 		{
-			if (args.Length == 0 || args[0] is not LuaUserData { Target: LuaAgentTask handle })
+			if (args.Length == 0 || args[0].TryUnwrapUserData() is not LuaAgentTask handle)
 				throw new LuaRuntimeException("agent_task: cannot await a detached handle.");
 
 			await handle.WaitCoreAsync(ctx, seconds: null);
 
 			// Awaiting a handle hands the handle itself back, so `await t` and `t:wait()` read the same way.
-			return new LuaTuple(args[0]);
+			return [args[0]];
 		}
 
 		/// <summary>
@@ -258,25 +258,32 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			foreach (var value in values)
 			{
-				switch (value)
+				switch (value.Type)
 				{
-					case LuaString text:
-						messages.Add(new AgentUserMessage { Content = text.Value });
+					case LuaType.String:
+						messages.Add(new AgentUserMessage { Content = value.AsStringUnsafe() });
 						break;
 
-					case LuaTable table when table.Length > 0 && table.IsArrayTable():
-						for (int i = 1; i <= table.Length; i++)
+					case LuaType.Table:
+					{
+						var table = value.AsTableUnsafe();
+						if (table.Length > 0 && table.IsArrayTable())
 						{
-							if (table.Get(i) is not LuaTable messageTable)
-								throw new LuaRuntimeException("agent_task:send(...): every entry of a message array must be a table.");
+							for (int i = 1; i <= table.Length; i++)
+							{
+								var item = table.Get(i);
+								if (item.Type != LuaType.Table)
+									throw new LuaRuntimeException("agent_task:send(...): every entry of a message array must be a table.");
 
-							messages.Add(LuaAgentMessageConverter.FromLua(messageTable));
+								messages.Add(LuaAgentMessageConverter.FromLua(item.AsTableUnsafe()));
+							}
+						}
+						else
+						{
+							messages.Add(LuaAgentMessageConverter.FromLua(table));
 						}
 						break;
-
-					case LuaTable table:
-						messages.Add(LuaAgentMessageConverter.FromLua(table));
-						break;
+					}
 
 					default:
 						throw new LuaRuntimeException("agent_task:send(...): expected a string, a message table or an array of message tables.");

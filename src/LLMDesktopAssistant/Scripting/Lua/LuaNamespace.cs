@@ -31,11 +31,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		public const string PlatformOwner = "%platform";
 
-		private static readonly LuaString GlobalKey = new(LuaVariables.GlobalTable);
-		private static readonly LuaString RawSetKey = new("rawset");
-		private static readonly LuaString RawGetKey = new("rawget");
-		private static readonly LuaString PairsKey = new("pairs");
-		private static readonly LuaString NextKey = new("next");
+		private static readonly LuaValue GlobalKey = new(LuaVariables.GlobalTable);
+		private static readonly LuaValue RawSetKey = new("rawset");
+		private static readonly LuaValue RawGetKey = new("rawget");
+		private static readonly LuaValue PairsKey = new("pairs");
+		private static readonly LuaValue NextKey = new("next");
 
 		private readonly Lock _gate = new();
 
@@ -184,20 +184,22 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var childTables = new List<(string Name, LuaTable Table)>();
 			foreach (var entry in _originalStore.Entries)
 			{
-				if (entry.Key is not LuaString key)
+				if (entry.Key.Type != LuaType.String)
 					continue;
 
-				if (parent is null && string.Equals(key.Value, LuaVariables.GlobalTable, StringComparison.Ordinal))
+				var key = entry.Key.AsStringUnsafe();
+				if (parent is null && string.Equals(key, LuaVariables.GlobalTable, StringComparison.Ordinal))
 				{
 					_originalStore.Remove(entry.Key);
 					continue;
 				}
 
-				if (entry.Value is not LuaTable subTable)
+				if (entry.Value.Type != LuaType.Table)
 					continue;
 
+				var subTable = entry.Value.AsTableUnsafe();
 				_originalStore.Remove(entry.Key);
-				childTables.Add((key.Value, subTable));
+				childTables.Add((key, subTable));
 			}
 
 			foreach (var entry in _originalStore.Entries)
@@ -283,7 +285,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		public LuaValue Read(LuaValue key)
 		{
-			if (key is LuaString text && _children.TryGetValue(text.Value, out var child))
+			if (key.Type == LuaType.String && _children.TryGetValue(key.AsStringUnsafe(), out var child))
 				return child.Table;
 
 			return Store.Get(key);
@@ -358,7 +360,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// Stores a value under an explicit owner, bypassing the seal for the platform's own bookkeeping.
 		/// </summary>
-		public void Publish(string key, LuaValue value, string owner) => Publish(new LuaString(key), value, owner);
+		public void Publish(string key, LuaValue value, string owner) => Publish(new LuaValue(key), value, owner);
 
 		/// <summary>
 		/// Stores a value under an explicit owner, bypassing the seal for the platform's own bookkeeping.
@@ -444,7 +446,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 					continue;
 
 				lock (_gate)
-					_owners.TryRemove(new LuaString(child.PathPart), out _);
+					_owners.TryRemove(new LuaValue(child.PathPart), out _);
 				removed.Detach();
 				pruned.Add(removed.DisplayName);
 			}
@@ -474,7 +476,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			foreach (var name in _originalNamespaces)
 			{
 				// The child name is a protected key of this namespace even though the table lives on the other axis.
-				_owners[new LuaString(name)] = PlatformOwner;
+				_owners[new LuaValue(name)] = PlatformOwner;
 
 				if (_children.TryGetValue(name, out var child))
 					child.ResetToDefaults();
@@ -504,10 +506,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				Table.Remove(entry.Key);
 
 				// A raw write under a child's name would otherwise steal the protection that name carries.
-				if (entry.Key is LuaString text && _children.ContainsKey(text.Value))
+				if (entry.Key.Type == LuaType.String && _children.ContainsKey(entry.Key.AsStringUnsafe()))
 				{
 					Log.Warning("Lua namespace '{Namespace}': raw write to '{Key}' ignored, the name is a child namespace",
-						DisplayName, text.Value);
+						DisplayName, entry.Key.AsStringUnsafe());
 					continue;
 				}
 
@@ -589,12 +591,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// Renders a Lua key as the name a namespace uses for it in a message or a log line.
 		/// </summary>
-		public static string KeyText(LuaValue key) => key is LuaString text ? text.Value : key.ToString();
+		public static string KeyText(LuaValue key) => key.Type == LuaType.String ? key.AsStringUnsafe() : key.ToString();
 
 		private string KeyPath(LuaValue key) => Path.Length == 0 ? KeyText(key) : Path + "." + KeyText(key);
 
 		private static bool IsPreludeKey(LuaValue key) =>
-			GlobalKey.Equals(key) || RawSetKey.Equals(key) || RawGetKey.Equals(key) || PairsKey.Equals(key);
+			key == GlobalKey || key == RawSetKey || key == RawGetKey || key == PairsKey;
 
 		/// <summary>
 		/// Cuts the link to the parent once the tree no longer holds the node.
@@ -615,7 +617,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				if (_children.TryGetValue(part, out existing))
 					return existing;
 
-				var key = new LuaString(part);
+				var key = new LuaValue(part);
 				if (_owners.TryRemove(key, out var displaced))
 					Log.Warning("Lua namespace '{Child}' displaced the value '{Parent}.{Key}' published by '{Owner}'",
 						Path.Length == 0 ? part : Path + "." + part, DisplayName, part, displaced);
@@ -648,43 +650,47 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			Publish(GlobalKey, Table, PlatformOwner);
 			Publish(RawSetKey, new LuaCallbackFunction((ctx, args) => RawSet(ctx, args)), PlatformOwner);
 			Publish(RawGetKey, new LuaCallbackFunction((ctx, args) => RawGet(args)), PlatformOwner);
-			if (Store.Get(NextKey) is LuaFunction next)
+			var nextValue = Store.Get(NextKey);
+			if (nextValue.Type == LuaType.Function)
+			{
+				var next = nextValue.AsFunctionUnsafe();
 				Publish(PairsKey, new LuaCallbackFunction((ctx, args) => PairsGlobal(ctx, args, next)), PlatformOwner);
+			}
 		}
 
 		private void InstallMetatable()
 		{
 			var metatable = new LuaTable();
 			metatable.Set(LuaMetatableEvent.Name,
-				new LuaString(Path.Length == 0 ? "namespace _G" : $"namespace {Path}"));
-			metatable.Set(LuaMetatableEvent.MetaTable, new LuaString("locked"));
+				new LuaValue(Path.Length == 0 ? "namespace _G" : $"namespace {Path}"));
+			metatable.Set(LuaMetatableEvent.MetaTable, new LuaValue("locked"));
 			metatable.Set(LuaMetatableEvent.Index, new LuaCallbackFunction((ctx, args) => Index(ctx, args)));
 			metatable.Set(LuaMetatableEvent.NewIndex, new LuaCallbackFunction((ctx, args) => NewIndex(ctx, args)));
 			metatable.Set(LuaMetatableEvent.Pairs, new LuaCallbackFunction((ctx, args) => MergedPairs()));
 			metatable.Set(LuaMetatableEvent.Len,
-				new LuaCallbackFunction((ctx, args) => new LuaTuple(new LuaNumber(Store.Count + _children.Count))));
+				new LuaCallbackFunction((ctx, args) => [new LuaValue(Store.Count + _children.Count)]));
 			Table.Metatable = metatable;
 		}
 
-		private LuaTuple Index(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Index(LuaCallingContext ctx, LuaValue[] args)
 		{
-			var key = args.Length > 1 ? args[1] : LuaNil.Instance;
+			var key = args.Length > 1 ? args[1] : LuaValue.Nil;
 			var value = Read(key);
 
 			// Only a load can have an undeclared dependency, so the hook is not even asked outside one.
 			if (value.Type != LuaType.Nil && Root._activeLoad is not null)
 				Root._valueRead?.Invoke(this, key, value, (ctx.Ambient as LuaAmbientContext)?.ScriptKey);
 
-			return new LuaTuple(value);
+			return [value];
 		}
 
-		private LuaTuple NewIndex(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] NewIndex(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (args.Length < 3)
 				throw new LuaRuntimeException($"namespace '{DisplayName}': an assignment needs a key and a value");
 
 			Assign(args[1], args[2], (ctx.Ambient as LuaAmbientContext)?.ScriptKey);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
 		/// <summary>
@@ -695,81 +701,88 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// A merged view cannot be handed to <c>next</c>, which walks one table, so the pairs are captured at the call
 		/// and the returned closure advances through them; a write during the loop cannot tear the iteration.
 		/// </remarks>
-		private LuaTuple MergedPairs()
+		private LuaValue[] MergedPairs()
 		{
 			var entries = new List<KeyValuePair<LuaValue, LuaValue>>(Store.Count + _children.Count);
 			entries.AddRange(Store.Entries);
 			foreach (var (name, child) in _children)
-				entries.Add(new(new LuaString(name), child.Table));
+				entries.Add(new(new LuaValue(name), child.Table));
 
 			var index = 0;
 			var iterator = new LuaCallbackFunction((ctx, args) =>
 			{
 				if (index >= entries.Count)
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 
 				var entry = entries[index++];
-				return new LuaTuple(entry.Key, entry.Value);
+				return [entry.Key, entry.Value];
 			});
 
-			return new LuaTuple(iterator, Table, LuaNil.Instance);
+			return [iterator, Table, LuaValue.Nil];
 		}
 
 		/// <summary>
 		/// The <c>pairs</c> the scripts see: the library's rules, except that the iterator is the stored <c>next</c>
 		/// instead of one looked up in the emptied global table.
 		/// </summary>
-		private static LuaTuple PairsGlobal(LuaCallingContext ctx, LuaValue[] args, LuaFunction next)
+		private static LuaValue[] PairsGlobal(LuaCallingContext ctx, LuaValue[] args, LuaFunction next)
 		{
 			if (args.Length == 0)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var target = args[0];
-			var metatable = target.Metatable;
+			var metatable = target.Type is LuaType.Table or LuaType.Function or LuaType.UserData or LuaType.Thread
+				? target.AsObjectUnsafe().Metatable
+				: null;
 
-			if (metatable?.Get(LuaMetatableEvent.Pairs) is LuaFunction handler)
-				return handler.Invoke(ctx, [target]);
+			if (metatable?.Get(LuaMetatableEvent.Pairs) is { } handlerValue && handlerValue.Type == LuaType.Function)
+				return handlerValue.AsFunctionUnsafe().Invoke(ctx, [target]);
 
-			if (metatable is null && ctx.State.TypeMetatables.TryGetValue(target.Type, out var typeMetatable) &&
-				typeMetatable.Get(LuaMetatableEvent.Pairs) is LuaFunction typeHandler)
-				return typeHandler.Invoke(ctx, [target]);
+			var typeMetatable = ctx.State.TypeMetatables[(int)target.Type];
+			if (metatable is null && typeMetatable is not null &&
+				typeMetatable.Get(LuaMetatableEvent.Pairs) is { } typeValue && typeValue.Type == LuaType.Function)
+				return typeValue.AsFunctionUnsafe().Invoke(ctx, [target]);
 
-			if (target is not LuaTable table)
-				return new LuaTuple(LuaNil.Instance);
+			if (target.Type != LuaType.Table)
+				return [LuaValue.Nil];
 
-			return new LuaTuple(next, table, LuaNil.Instance);
+			return [next, target.AsTableUnsafe(), LuaValue.Nil];
 		}
 
 		/// <summary>
 		/// The <c>rawset</c> the scripts see: on a namespace it writes through the seal, on ordinary data it stays raw.
 		/// </summary>
-		private LuaTuple RawSet(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] RawSet(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (args.Length < 3)
 				throw new LuaRuntimeException("rawset(table, key, value): 3 arguments expected.");
-			if (args[0] is not LuaTable table)
+			if (args[0].Type != LuaType.Table)
 				throw new LuaRuntimeException("rawset(table, key, value): argument 1 must be a table.");
+
+			var table = args[0].AsTableUnsafe();
 
 			if (Root.FindByTable(table) is { } ns)
 				ns.Assign(args[1], args[2], (ctx.Ambient as LuaAmbientContext)?.ScriptKey);
 			else
 				table.Set(args[1], args[2]);
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
 		/// <summary>
 		/// The <c>rawget</c> the scripts see: on a namespace it reads what Lua would read, on ordinary data it stays raw.
 		/// </summary>
-		private LuaTuple RawGet(LuaValue[] args)
+		private LuaValue[] RawGet(LuaValue[] args)
 		{
 			if (args.Length < 2)
 				throw new LuaRuntimeException("rawget(table, key): 2 arguments expected.");
-			if (args[0] is not LuaTable table)
+			if (args[0].Type != LuaType.Table)
 				throw new LuaRuntimeException("rawget(table, key): argument 1 must be a table.");
 
+			var table = args[0].AsTableUnsafe();
+
 			var value = Root.FindByTable(table) is { } ns ? ns.Read(args[1]) : table.Get(args[1]);
-			return new LuaTuple(value);
+			return [value];
 		}
 	}
 }

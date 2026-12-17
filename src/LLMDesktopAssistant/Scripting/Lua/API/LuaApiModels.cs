@@ -118,7 +118,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple ListModels(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ListModels(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var models = _modelManager.ListModels();
 			var resultTable = new LuaTable();
@@ -127,17 +127,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			foreach (var model in models)
 			{
 				var entry = new LuaTable();
-				entry["name"] = new LuaString(model.Descriptor.Name);
-				entry["display_name"] = new LuaString(model.Descriptor.DisplayName);
-				entry["provider_name"] = new LuaString(model.Provider.Name);
-				entry["full_name"] = new LuaString(model.FullName);
+				entry["name"] = new LuaValue(model.Descriptor.Name);
+				entry["display_name"] = new LuaValue(model.Descriptor.DisplayName);
+				entry["provider_name"] = new LuaValue(model.Provider.Name);
+				entry["full_name"] = new LuaValue(model.FullName);
 				resultTable.Set(i++, entry);
 			}
 
-			return new LuaTuple(resultTable);
+			return [resultTable];
 		}
 
-		private LuaTuple ListModifiers(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ListModifiers(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var modifiers = _modelManager.ListModifiers();
 			var resultTable = new LuaTable();
@@ -146,24 +146,21 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			foreach (var modifier in modifiers)
 			{
 				var entry = new LuaTable();
-				entry["name"] = new LuaString(modifier.Name);
-				entry["hint"] = string.IsNullOrEmpty(modifier.Hint) ? LuaNil.Instance : new LuaString(modifier.Hint);
+				entry["name"] = new LuaValue(modifier.Name);
+				entry["hint"] = string.IsNullOrEmpty(modifier.Hint) ? LuaValue.Nil : new LuaValue(modifier.Hint);
 				resultTable.Set(i++, entry);
 			}
 
-			return new LuaTuple(resultTable);
+			return [resultTable];
 		}
 
-		private LuaTuple Parse(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Parse(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("dass.model.parse(full_name): at least 1 argument expected");
+			var args = new LuaApiArgs(rawArgs, "dass.model.parse", "full_name");
+			var fullName = args.Require<string>(0);
 
-			if (args[0] is not LuaString fullName)
-				throw new LuaRuntimeException("dass.model.parse(full_name): full_name must be a string");
-
-			if (!ModelReference.TryParse(fullName.Value, out var model))
-				throw new LuaRuntimeException($"dass.model.parse(full_name): full_name ({fullName.Value}) has invalid format");
+			if (!ModelReference.TryParse(fullName, out var model))
+				throw args.Error($"full_name ({fullName}) has invalid format");
 
 			LuaTable? modifiers = null;
 
@@ -171,36 +168,40 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			{
 				modifiers = new LuaTable();
 				foreach (var modifier in parsedModifiers)
-					modifiers.Append(new LuaString(modifier));
+					modifiers.Append(new LuaValue(modifier));
 			}
 
-			return new LuaTuple(new LuaTable
+			return [new LuaTable
 			{
-				["provider"] = new LuaString(model.Provider),
-				["model"] = new LuaString(model.ModelId),
-				["modifiers"] = (LuaValue?)modifiers ?? LuaNil.Instance
-			});
+				["provider"] = new LuaValue(model.Provider),
+				["model"] = new LuaValue(model.ModelId),
+				["modifiers"] = modifiers is null ? LuaValue.Nil : new LuaValue(modifiers)
+			}];
 		}
 
-		private LuaTuple Compose(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Compose(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("dass.model.compose(provider, model, [modifiers...]): at least 2 arguments expected");
+			var args = new LuaApiArgs(rawArgs, "dass.model.compose", "provider", "model", "[modifiers]");
+			var provider = args.Require<string>(0);
+			if (provider.Contains('$'))
+				throw args.Error("provider must be a string that does not contain a '$'");
 
-			if (args[0] is not LuaString provider || provider.Value.Contains('$'))
-				throw new LuaRuntimeException("dass.model.compose(provider, model, [modifiers...]): provider must be a string that not contains a '$'");
-
-			if (args[1] is not LuaString model || model.Value.Contains('$'))
-				throw new LuaRuntimeException("dass.model.compose(provider, model, [modifiers...]): model must be a string that not contains a '$'");
+			var model = args.Require<string>(1);
+			if (model.Contains('$'))
+				throw args.Error("model must be a string that does not contain a '$'");
 
 			List<string> modifiers = [];
-			for (int i = 2; i < args.Length; i++)
-				if (args[i] is not LuaString modifier || modifier.Value.Contains('$') || modifier.Value.Contains(','))
-					throw new LuaRuntimeException("dass.model.compose(provider, model, [modifiers...]): all modifiers must be strings without '$' or ','");
-				else if (!string.IsNullOrEmpty(modifier.Value))
-					modifiers.Add(modifier.Value);
+			for (int i = 2; i < args.Count; i++)
+			{
+				var modifier = args.Require<string>(i);
+				if (modifier.Contains('$') || modifier.Contains(','))
+					throw args.Error("all modifiers must be strings without '$' or ','");
 
-			return new LuaTuple(new LuaString(new ModelReference(provider.Value, model.Value, modifiers).ToString()));
+				if (!string.IsNullOrEmpty(modifier))
+					modifiers.Add(modifier);
+			}
+
+			return [new LuaValue(new ModelReference(provider, model, modifiers).ToString())];
 		}
 	}
 }

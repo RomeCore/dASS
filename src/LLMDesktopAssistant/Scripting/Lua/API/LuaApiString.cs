@@ -134,107 +134,78 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Split(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Split(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.split(str, [delimiter], [plain]): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.split(): first argument must be a string.");
+			var args = new LuaApiArgs(rawArgs, "string.split", "str", "[delimiter]", "[plain]");
+			var str = args.Require<string>(0);
 
-			bool defaultDelimiter = args.Length < 2 || args[1] is LuaNil;
-			string delimiter = "%s+";
-			if (!defaultDelimiter)
-			{
-				if (args[1] is not LuaString dVal)
-					throw new LuaRuntimeException("string.split(): delimiter must be a string.");
-				delimiter = dVal.Value;
-			}
+			var delimiterValue = args.Optional<string>(1);
+			bool defaultDelimiter = delimiterValue is null;
+			string delimiter = delimiterValue ?? "%s+";
 
 			// A '%' makes the delimiter a pattern; without one every character is literal,
 			// which is what "split by ','" means to a caller.
 			bool plain = !delimiter.Contains('%');
-			if (args.Length > 2 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaBoolean plainVal)
-					throw new LuaRuntimeException("string.split(): plain must be a boolean.");
-				plain = plainVal.Value;
-			}
+			if (args.Optional<bool>(2) is { } plainValue)
+				plain = plainValue;
 
 			var result = new LuaTable();
 			int index = 0;
-			foreach (string part in SplitByPattern(strVal.Value, delimiter, plain))
+			foreach (string part in SplitByPattern(str, delimiter, plain))
 			{
 				// The default whitespace split drops empty fields; an explicit delimiter keeps them.
 				if (defaultDelimiter && part.Length == 0)
 					continue;
-				result[++index] = new LuaString(part);
+				result[++index] = new LuaValue(part);
 			}
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private static LuaTuple Trim(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Trim(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.trim(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.trim(): first argument must be a string.");
-			return new LuaTuple(new LuaString(strVal.Value.Trim()));
+			var args = new LuaApiArgs(rawArgs, "string.trim", "str");
+			return [new LuaValue(args.Require<string>(0).Trim())];
 		}
 
-		private static LuaTuple TrimLeft(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] TrimLeft(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.trim_left(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.trim_left(): first argument must be a string.");
-			return new LuaTuple(new LuaString(strVal.Value.TrimStart()));
+			var args = new LuaApiArgs(rawArgs, "string.trim_left", "str");
+			return [new LuaValue(args.Require<string>(0).TrimStart())];
 		}
 
-		private static LuaTuple TrimRight(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] TrimRight(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.trim_right(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.trim_right(): first argument must be a string.");
-			return new LuaTuple(new LuaString(strVal.Value.TrimEnd()));
+			var args = new LuaApiArgs(rawArgs, "string.trim_right", "str");
+			return [new LuaValue(args.Require<string>(0).TrimEnd())];
 		}
 
-		private static LuaTuple StartsWith(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] StartsWith(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("string.startswith(str, prefix): at least 2 arguments expected.");
-			if (args[0] is not LuaString strVal || args[1] is not LuaString prefixVal)
-				throw new LuaRuntimeException("string.startswith(): both arguments must be strings.");
-			return new LuaTuple(LuaBoolean.FromBoolean(strVal.Value.StartsWith(prefixVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "string.startswith", "str", "prefix");
+			return [LuaValue.FromBoolean(args.Require<string>(0).StartsWith(args.Require<string>(1)))];
 		}
 
-		private static LuaTuple EndsWith(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] EndsWith(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("string.endswith(str, suffix): at least 2 arguments expected.");
-			if (args[0] is not LuaString strVal || args[1] is not LuaString suffixVal)
-				throw new LuaRuntimeException("string.endswith(): both arguments must be strings.");
-			return new LuaTuple(LuaBoolean.FromBoolean(strVal.Value.EndsWith(suffixVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "string.endswith", "str", "suffix");
+			var str = args.Require<string>(0);
+			var suffix = args.Require<string>(1);
+			return [LuaValue.FromBoolean(str.EndsWith(suffix))];
 		}
 
-		private static LuaTuple Contains(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Contains(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("string.contains(str, substr): at least 2 arguments expected.");
-			if (args[0] is not LuaString strVal || args[1] is not LuaString substrVal)
-				throw new LuaRuntimeException("string.contains(): both arguments must be strings.");
-			return new LuaTuple(LuaBoolean.FromBoolean(strVal.Value.Contains(substrVal.Value)));
+			var args = new LuaApiArgs(rawArgs, "string.contains", "str", "substr");
+			var str = args.Require<string>(0);
+			var substr = args.Require<string>(1);
+			return [LuaValue.FromBoolean(str.Contains(substr))];
 		}
 
-		private static LuaTuple Slug(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Slug(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.slug(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.slug(): first argument must be a string.");
-
-			var slug = strVal.Value.ToLowerInvariant();
+			var args = new LuaApiArgs(rawArgs, "string.slug", "str");
+			var slug = args.Require<string>(0).ToLowerInvariant();
 			slug = RemoveDiacritics(slug);
 			var sb = new StringBuilder();
 			foreach (char c in slug)
@@ -246,35 +217,25 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			var result = System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-{2,}", "-");
 			result = result.Trim('-');
-			return new LuaTuple(new LuaString(result));
+			return [new LuaValue(result)];
 		}
 
-		private static LuaTuple Wrap(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Wrap(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.wrap(str, [width], [indent]): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.wrap(): first argument must be a string.");
+			var args = new LuaApiArgs(rawArgs, "string.wrap", "str", "[width]", "[indent]");
+			var str = args.Require<string>(0);
 
 			int width = 80;
-			if (args.Length > 1 && args[1] is not LuaNil)
+			if (args.Optional<double>(1) is { } widthValue)
 			{
-				if (args[1] is not LuaNumber wVal)
-					throw new LuaRuntimeException("string.wrap(): width must be a number.");
-				width = (int)wVal.Value;
+				width = (int)widthValue;
 				if (width < 1)
-					throw new LuaRuntimeException("string.wrap(): width must be positive.");
+					throw args.Error("argument 2 (width) must be positive.");
 			}
 
-			string indent = "";
-			if (args.Length > 2 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaString indVal)
-					throw new LuaRuntimeException("string.wrap(): indent must be a string.");
-				indent = indVal.Value;
-			}
+			var indent = args.Optional(2, string.Empty);
 
-			var words = strVal.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+			var words = str.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 			var result = new StringBuilder();
 			int lineLen = indent.Length;
 
@@ -296,97 +257,76 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				lineLen += word.Length;
 			}
 
-			return new LuaTuple(new LuaString(result.ToString()));
+			return [new LuaValue(result.ToString())];
 		}
 
-		private static LuaTuple Truncate(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Truncate(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("string.truncate(str, max_len, [suffix]): at least 2 arguments expected.");
-			if (args[0] is not LuaString strVal || args[1] is not LuaNumber maxLenVal)
-				throw new LuaRuntimeException("string.truncate(): first two arguments must be string and number.");
-			int maxLen = (int)maxLenVal.Value;
+			var args = new LuaApiArgs(rawArgs, "string.truncate", "str", "max_len", "[suffix]");
+			var str = args.Require<string>(0);
+			int maxLen = (int)args.Require<double>(1);
+			var suffix = args.Optional(2, "...");
 
-			string suffix = "...";
-			if (args.Length > 2 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaString sVal)
-					throw new LuaRuntimeException("string.truncate(): suffix must be a string.");
-				suffix = sVal.Value;
-			}
-
-			if (strVal.Value.Length <= maxLen)
-				return new LuaTuple(new LuaString(strVal.Value));
+			if (str.Length <= maxLen)
+				return [new LuaValue(str)];
 
 			if (maxLen <= suffix.Length)
-				return new LuaTuple(new LuaString(strVal.Value.Substring(0, maxLen)));
+				return [new LuaValue(str.Substring(0, maxLen))];
 
-			return new LuaTuple(new LuaString(strVal.Value.Substring(0, maxLen - suffix.Length) + suffix));
+			return [new LuaValue(str.Substring(0, maxLen - suffix.Length) + suffix)];
 		}
 
-		private static LuaTuple PadLeft(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] PadLeft(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("string.pad_left(str, total_width, [char]): at least 2 arguments expected.");
-			if (args[0] is not LuaString strVal || args[1] is not LuaNumber widthVal)
-				throw new LuaRuntimeException("string.pad_left(): first two arguments must be string and number.");
-			int width = (int)widthVal.Value;
+			var args = new LuaApiArgs(rawArgs, "string.pad_left", "str", "total_width", "[char]");
+			var str = args.Require<string>(0);
+			int width = (int)args.Require<double>(1);
+			char padChar = ReadPadChar(args);
 
-			char padChar = ' ';
-			if (args.Length > 2 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaString pcVal || string.IsNullOrEmpty(pcVal.Value))
-					throw new LuaRuntimeException("string.pad_left(): pad char must be a non-empty string.");
-				padChar = pcVal.Value[0];
-			}
-
-			return new LuaTuple(new LuaString(strVal.Value.PadLeft(width, padChar)));
+			return [new LuaValue(str.PadLeft(width, padChar))];
 		}
 
-		private static LuaTuple PadRight(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] PadRight(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("string.pad_right(str, total_width, [char]): at least 2 arguments expected.");
-			if (args[0] is not LuaString strVal || args[1] is not LuaNumber widthVal)
-				throw new LuaRuntimeException("string.pad_right(): first two arguments must be string and number.");
-			int width = (int)widthVal.Value;
+			var args = new LuaApiArgs(rawArgs, "string.pad_right", "str", "total_width", "[char]");
+			var str = args.Require<string>(0);
+			int width = (int)args.Require<double>(1);
+			char padChar = ReadPadChar(args);
 
-			char padChar = ' ';
-			if (args.Length > 2 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaString pcVal || string.IsNullOrEmpty(pcVal.Value))
-					throw new LuaRuntimeException("string.pad_right(): pad char must be a non-empty string.");
-				padChar = pcVal.Value[0];
-			}
-
-			return new LuaTuple(new LuaString(strVal.Value.PadRight(width, padChar)));
+			return [new LuaValue(str.PadRight(width, padChar))];
 		}
 
-		private static LuaTuple Lines(LuaCallingContext ctx, LuaValue[] args)
+		private static char ReadPadChar(LuaApiArgs args)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.lines(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.lines(): first argument must be a string.");
+			var padText = args.Optional<string>(2);
+			if (padText is null)
+				return ' ';
 
-			var lines = strVal.Value.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+			if (padText.Length == 0)
+				throw args.Error("argument 3 (char) must be a non-empty string.");
+
+			return padText[0];
+		}
+
+		private static LuaValue[] Lines(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var args = new LuaApiArgs(rawArgs, "string.lines", "str");
+			var lines = args.Require<string>(0).Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
 			var result = new LuaTable();
 			for (int i = 0; i < lines.Length; i++)
-				result[i + 1] = new LuaString(lines[i]);
-			return new LuaTuple(result);
+				result[i + 1] = new LuaValue(lines[i]);
+			return [result];
 		}
 
-		private static LuaTuple UpperFirst(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] UpperFirst(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("string.upper_first(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("string.upper_first(): first argument must be a string.");
+			var args = new LuaApiArgs(rawArgs, "string.upper_first", "str");
+			var str = args.Require<string>(0);
 
-			if (string.IsNullOrEmpty(strVal.Value))
-				return new LuaTuple(new LuaString(strVal.Value));
+			if (string.IsNullOrEmpty(str))
+				return [new LuaValue(str)];
 
-			return new LuaTuple(new LuaString(char.ToUpperInvariant(strVal.Value[0]) + strVal.Value.Substring(1)));
+			return [new LuaValue(char.ToUpperInvariant(str[0]) + str.Substring(1))];
 		}
 
 		// --- Helpers ---

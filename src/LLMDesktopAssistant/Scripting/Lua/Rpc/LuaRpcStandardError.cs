@@ -53,19 +53,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// <param name="stderrLimit">The number of lines the sink keeps, or <c>0</c> for unlimited.</param>
 		/// <param name="workingDirectory">Resolves a relative file path.</param>
 		/// <returns>The sink.</returns>
-		public static LuaRpcStandardError Create(LuaValue? option, int stderrLimit, IWorkingDirectoryAccessService workingDirectory)
+		public static LuaRpcStandardError Create(LuaValue option, int stderrLimit, IWorkingDirectoryAccessService workingDirectory)
 		{
 			var limit = stderrLimit <= 0 ? int.MaxValue : stderrLimit;
 
-			return option switch
+			switch (option.Type)
 			{
-				LuaNil or null => new LuaRpcStandardError(limit, null, null, null),
-				LuaString path => new LuaRpcStandardError(limit, workingDirectory.GetFullPath(path.Value), null, null),
-				LuaTable table => new LuaRpcStandardError(limit, null, table, null),
-				LuaFunction callback => new LuaRpcStandardError(limit, null, null, callback),
-				_ => throw new LuaRuntimeException(
-					"rpc.connect(): options.stderr must be nil, a file path, a table or a function.")
-			};
+				case LuaType.Nil:
+					return new LuaRpcStandardError(limit, null, null, null);
+				case LuaType.String:
+					return new LuaRpcStandardError(limit, workingDirectory.GetFullPath(option.AsStringUnsafe()), null, null);
+				case LuaType.Table:
+					return new LuaRpcStandardError(limit, null, option.AsTableUnsafe(), null);
+				case LuaType.Function:
+					return new LuaRpcStandardError(limit, null, null, option.AsFunctionUnsafe());
+				default:
+					throw new LuaRuntimeException(
+						"rpc.connect(): options.stderr must be nil, a file path, a table or a function.");
+			}
 		}
 
 		/// <summary>
@@ -92,7 +97,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 						return;
 					}
 
-					_table.Append(new LuaString(line));
+					_table.Append(new LuaValue(line));
 				}
 
 				return;
@@ -102,7 +107,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			{
 				try
 				{
-					await context.CallAsync(_callback, new LuaString(line)).ConfigureAwait(false);
+					await context.CallAsync(_callback, new LuaValue(line)).ConfigureAwait(false);
 				}
 				catch (Exception ex)
 				{
@@ -129,15 +134,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// </summary>
 		/// <returns>The buffered text and the number of dropped lines, or <see langword="nil"/> plus the
 		/// reason when the lines were redirected elsewhere.</returns>
-		public LuaTuple Read()
+		public LuaValue[] Read()
 		{
 			if (IsRedirected)
-				return new LuaTuple(LuaNil.Instance, new LuaString("stderr is redirected"));
+				return [LuaValue.Nil, new LuaValue("stderr is redirected")];
 
 			lock (_lock)
 			{
 				var text = string.Join("\n", _buffer);
-				return new LuaTuple(new LuaString(text), new LuaNumber(_dropped));
+				return [new LuaValue(text), new LuaValue(_dropped)];
 			}
 		}
 

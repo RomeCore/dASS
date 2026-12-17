@@ -179,18 +179,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Connectors(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Connectors(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = new LuaTable();
 			int i = 1;
 
 			foreach (var type in cache.SupportedConnectors)
-				result[i++] = new LuaString(TypeName(type));
+				result[i++] = new LuaValue(TypeName(type));
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private LuaTuple List(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] List(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var settings = chatSettings.Settings.Databases.GetEffectiveDatabaseConnection();
 			var open = cache.ActiveConnections.ToHashSet();
@@ -243,13 +243,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					isOpen: true);
 			}
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private LuaTuple Active(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Active(LuaCallingContext ctx, LuaValue[] args)
 		{
 			if (connectionManager.ActiveConnection is not { } active)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var open = cache.ActiveConnections.ToHashSet();
 			var table = Describe(
@@ -260,34 +260,25 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				isActive: true,
 				isOpen: open.Contains((active.Type, active.ConnectionString)));
 
-			table["description"] = new LuaString(active.Description);
-			return new LuaTuple(table);
+			table["description"] = new LuaValue(active.Description);
+			return [table];
 		}
 
-		private async Task<LuaTuple> ConnectAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> ConnectAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0)
-				throw new LuaRuntimeException("db.connect(name) or db.connect(type, connection_string): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "db.connect", "type", "[connection_string]");
 
 			DatabaseConnectorType type;
 			string connectionString;
 
-			if (args.Length >= 2)
+			if (args.Count >= 2)
 			{
-				if (args[0] is not LuaString typeValue)
-					throw new LuaRuntimeException("db.connect(type, connection_string): the first argument must be a string (connector type).");
-				if (args[1] is not LuaString connectionStringValue)
-					throw new LuaRuntimeException("db.connect(type, connection_string): the second argument must be a string (connection string).");
-
-				type = ParseConnectorType(typeValue.Value);
-				connectionString = ResolveConnectionString(type, connectionStringValue.Value);
+				type = ParseConnectorType(args.Require<string>(0));
+				connectionString = ResolveConnectionString(type, args.Require<string>(1));
 			}
 			else
 			{
-				if (args[0] is not LuaString nameValue)
-					throw new LuaRuntimeException("db.connect(name): the argument must be a string (connection name).");
-
-				(type, connectionString) = ResolveNamed(nameValue.Value);
+				(type, connectionString) = ResolveNamed(args.Require<string>(0));
 			}
 
 			try
@@ -308,7 +299,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				var handle = new LuaDatabaseHandle(lease, registry);
 				registry.Register(handle);
-				return new LuaTuple(LuaDatabaseHandle.Wrap(handle));
+				return [LuaDatabaseHandle.Wrap(handle)];
 			}
 			catch (OperationCanceledException)
 			{
@@ -316,7 +307,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
@@ -385,12 +376,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			return new LuaTable
 			{
-				["source"] = new LuaString(source),
-				["name"] = name is null ? LuaNil.Instance : new LuaString(name),
-				["type"] = new LuaString(TypeName(type)),
-				["connection_string"] = new LuaString(Mask(connectionString)),
-				["is_active"] = LuaBoolean.FromBoolean(isActive),
-				["is_open"] = LuaBoolean.FromBoolean(isOpen),
+				["source"] = new LuaValue(source),
+				["name"] = name is null ? LuaValue.Nil : new LuaValue(name),
+				["type"] = new LuaValue(TypeName(type)),
+				["connection_string"] = new LuaValue(Mask(connectionString)),
+				["is_active"] = LuaValue.FromBoolean(isActive),
+				["is_open"] = LuaValue.FromBoolean(isOpen),
 			};
 		}
 

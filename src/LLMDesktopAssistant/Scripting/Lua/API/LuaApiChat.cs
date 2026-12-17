@@ -274,52 +274,52 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple OnClose(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] OnClose(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is not LuaFunction function)
-				throw new LuaRuntimeException("dass.chat.on_close(func): a function is expected.");
-
-			return new LuaTuple(LuaCallbackRegistration.Wrap(_closingHandler.Register(function, ctx)));
+			var args = new LuaApiArgs(rawArgs, "dass.chat.on_close", "func");
+			var function = args.Require<LuaFunction>(0);
+			return [LuaCallbackRegistration.Wrap(_closingHandler.Register(function, ctx))];
 		}
 
-		private LuaTuple GetMessages(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] GetMessages(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var table = new LuaTable();
 			var index = 1;
 			foreach (var message in _chat.Messages)
 				table.Set(index++, LuaChatMessage.Wrap(message, _dispatcher));
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private LuaTuple GetTitle(LuaCallingContext ctx, LuaValue[] args)
-			=> new(new LuaString(_chat.Title));
+		private LuaValue[] GetTitle(LuaCallingContext ctx, LuaValue[] args)
+			=> [new LuaValue(_chat.Title)];
 
-		private LuaTuple GetTopic(LuaCallingContext ctx, LuaValue[] args)
-			=> new(new LuaString(_chat.Topic));
+		private LuaValue[] GetTopic(LuaCallingContext ctx, LuaValue[] args)
+			=> [new LuaValue(_chat.Topic)];
 
-		private LuaTuple CurrentMessage(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] CurrentMessage(LuaCallingContext ctx, LuaValue[] args)
 		{
 			LuaValue message = LuaExecutionContext.Message is { } current
 				? LuaChatMessage.Wrap(current, _dispatcher)
-				: LuaNil.Instance;
+				: LuaValue.Nil;
 
-			return new LuaTuple(message);
+			return [message];
 		}
 
-		private LuaTuple AppendPart(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] AppendPart(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var part = LuaAttachmentPartAppender.Append(_chat, args.Length > 0 ? args[0] : null,
-				"dass.chat.append_part(spec)");
+			var args = new LuaApiArgs(rawArgs, "dass.chat.append_part", "spec");
+			var part = LuaAttachmentPartAppender.Append(_chat, args[0], "dass.chat.append_part(spec)");
 
-			return new LuaTuple(LuaChatPart.Wrap(new LuaChatPart(_chat, part)));
+			return [LuaChatPart.Wrap(new LuaChatPart(_chat, part))];
 		}
 
-		private LuaTuple AppendData(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] AppendData(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			const string call = "dass.chat.append_data(handle, options)";
 
-			var handle = args.Length > 0 ? Unwrap(args[0]) : null;
-			var options = LuaAttachmentDataOptions.Parse(args.Length > 1 ? args[1] : null, call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.append_data", "handle", "[options]");
+			var handle = args[0].TryUnwrapUserData() ?? args[0];
+			var options = LuaAttachmentDataOptions.Parse(args[1], call);
 			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
 			var item = options.Apply(payload, LuaAttachmentHostKind.Chat, call);
 
@@ -327,18 +327,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (!LuaAttachmentDataOptions.IsAlreadyAttached(_chat, item))
 				_chat.AddAttachment(item);
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple RemoveData(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] RemoveData(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var handle = args.Length > 0 ? Unwrap(args[0]) : null;
+			var args = new LuaApiArgs(rawArgs, "dass.chat.remove_data", "handle");
 
+			var handle = args[0].TryUnwrapUserData() ?? args[0];
 			var removed = _dispatcher.TryRemove(_chat, handle);
-			return new LuaTuple(removed ? LuaBoolean.True : LuaBoolean.False);
+			return [removed ? LuaValue.True : LuaValue.False];
 		}
-
-		private static object? Unwrap(LuaValue value)
-			=> value is LuaUserData userData ? userData.Target : value;
 	}
 }

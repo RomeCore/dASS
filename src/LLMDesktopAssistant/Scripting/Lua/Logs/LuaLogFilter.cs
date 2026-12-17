@@ -1,5 +1,6 @@
 using AsyncLua;
 using AsyncLua.Values;
+using LLMDesktopAssistant.Scripting.Lua.API;
 using LLMDesktopAssistant.Utils;
 using Serilog.Events;
 
@@ -62,43 +63,37 @@ namespace LLMDesktopAssistant.Scripting.Lua.Logs
 		/// <summary>
 		/// Parses a filter table, or returns the pass-everything filter for a missing one.
 		/// </summary>
-		/// <param name="value">The filter table or <see langword="null"/>.</param>
+		/// <param name="value">The filter table or <c>nil</c>.</param>
 		/// <param name="call">The Lua call the filter came from, used in error messages.</param>
 		/// <exception cref="LuaRuntimeException">The value is not a table or a field has the wrong shape.</exception>
-		public static LuaLogFilter Parse(LuaValue? value, string call)
+		public static LuaLogFilter Parse(LuaValue value, string call)
 		{
-			if (value is null or LuaNil)
+			if (value.IsNil)
 				return new LuaLogFilter(LogEventLevel.Verbose, null, null, 0, int.MaxValue);
 
-			if (value is not LuaTable table)
+			if (value.Type != LuaType.Table)
 				throw new LuaRuntimeException($"{call}: the filter must be a table or nil.");
 
-			var minLevel = LogEventLevel.Verbose;
-			if (table.Get("min_level") is { } minLevelValue && minLevelValue is not LuaNil)
-			{
-				if (minLevelValue is not LuaString minLevelString)
-					throw new LuaRuntimeException($"{call}: filter.min_level must be a string.");
+			var options = new LuaApiOptions(call, value.AsTableUnsafe(), "filter");
 
-				if (!LuaLogLevels.TryParse(minLevelString.Value, out minLevel))
-					throw new LuaRuntimeException(
-						$"{call}: filter.min_level must be one of: {LuaLogLevels.Names}, got '{minLevelString.Value}'.");
+			var minLevel = LogEventLevel.Verbose;
+			if (options.Optional<string>("min_level") is { } minLevelString &&
+				!LuaLogLevels.TryParse(minLevelString, out minLevel))
+			{
+				throw options.Error($"min_level must be one of: {LuaLogLevels.Names}, got '{minLevelString}'.");
 			}
 
 			ImmutableHashSet<LogEventLevel>? levels = null;
-			if (table.Get("levels") is { } levelsValue && levelsValue is not LuaNil)
+			if (options.Optional<LuaTable>("levels") is { } levelsTable)
 			{
-				if (levelsValue is not LuaTable levelsTable)
-					throw new LuaRuntimeException($"{call}: filter.levels must be an array of level names.");
-
 				var builder = ImmutableHashSet.CreateBuilder<LogEventLevel>();
 				foreach (var entry in levelsTable.Entries)
 				{
-					if (entry.Value is not LuaString levelName)
-						throw new LuaRuntimeException($"{call}: filter.levels must contain only level names.");
+					if (!entry.Value.TryRead(out string levelName))
+						throw options.Error("levels must contain only level names.");
 
-					if (!LuaLogLevels.TryParse(levelName.Value, out var level))
-						throw new LuaRuntimeException(
-							$"{call}: filter.levels has an unknown level '{levelName.Value}'. Known: {LuaLogLevels.Names}.");
+					if (!LuaLogLevels.TryParse(levelName, out var level))
+						throw options.Error($"levels has an unknown level '{levelName}'. Known: {LuaLogLevels.Names}.");
 
 					builder.Add(level);
 				}
@@ -106,32 +101,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.Logs
 				levels = builder.ToImmutable();
 			}
 
-			string? text = null;
-			if (table.Get("text") is { } textValue && textValue is not LuaNil)
-			{
-				if (textValue is not LuaString textString)
-					throw new LuaRuntimeException($"{call}: filter.text must be a string.");
+			var text = options.Optional<string>("text");
 
-				text = textString.Value;
-			}
-
-			long since = 0;
-			if (table.Get("since") is { } sinceValue && sinceValue is not LuaNil)
-			{
-				if (sinceValue is not LuaNumber sinceNumber)
-					throw new LuaRuntimeException($"{call}: filter.since must be a number (a sequence).");
-
-				since = (long)sinceNumber.Value;
-			}
+			var since = (long)(options.Optional("since", 0.0));
 
 			var last = int.MaxValue;
-			if (table.Get("last") is { } lastValue && lastValue is not LuaNil)
-			{
-				if (lastValue is not LuaNumber lastNumber)
-					throw new LuaRuntimeException($"{call}: filter.last must be a number.");
-
-				last = lastNumber.Value <= 0 ? 0 : (int)Math.Min(int.MaxValue, lastNumber.Value);
-			}
+			if (options.Optional<double>("last") is { } lastNumber)
+				last = lastNumber <= 0 ? 0 : (int)Math.Min(int.MaxValue, lastNumber);
 
 			return new LuaLogFilter(minLevel, levels, text, since, last);
 		}

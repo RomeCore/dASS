@@ -145,19 +145,19 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		public async Task<LuaTuple> Call(LuaCallingContext ctx, LuaValue[] args)
+		public async Task<LuaValue[]> Call(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaString functionName)
-				throw new LuaRuntimeException("dass.tool.call(name, args): first argument must be a string (tool name).");
+			var args = new LuaApiArgs(rawArgs, "dass.tool.call", "name", "[args]");
+			var functionName = args.Require<string>(0);
 
-			var tool = _toolsetCollector.GetAvailableAddons().GetByName(functionName.Value)
-				?? throw new LuaRuntimeException($"Tool '{functionName.Value}' not found.");
+			var tool = _toolsetCollector.GetAvailableAddons().GetByName(functionName)
+				?? throw new LuaRuntimeException($"Tool '{functionName}' not found.");
 
 			// The call is in-memory and belongs to the script, not to the tool the script is running in.
 			var call = new ScriptToolCall
 			{
 				ToolName = tool.Name,
-				Arguments = args.Length > 1
+				Arguments = args.Has(1)
 					? args[1].ToConstNodeValue(tolerant: true).ToJsonNode()?.ToJsonString() ?? "{}"
 					: "{}"
 			};
@@ -175,8 +175,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}, ctx.CancellationToken);
 
 			var resultTable = new LuaTable();
-			resultTable["content"] = new LuaString(call.ResultContent ?? string.Empty);
-			resultTable["success"] = LuaBoolean.FromBoolean(call.Status == ToolStatus.Success);
+			resultTable["content"] = new LuaValue(call.ResultContent ?? string.Empty);
+			resultTable["success"] = LuaValue.FromBoolean(call.Status == ToolStatus.Success);
 
 			if (call.StructuredResult is not null)
 				resultTable["structured"] = call.StructuredResult.ToConstNodeValue().ToLuaValue();
@@ -184,15 +184,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			resultTable["tool"] = ToolToTable(tool);
 
 			if (call.StatusTitle is not null)
-				resultTable["status_title"] = new LuaString(call.StatusTitle);
+				resultTable["status_title"] = new LuaValue(call.StatusTitle);
 
 			if (call.StatusIcon is { } icon)
-				resultTable["status_icon"] = new LuaString(icon.ToString());
+				resultTable["status_icon"] = new LuaValue(icon.ToString());
 
-			return new LuaTuple(resultTable);
+			return [resultTable];
 		}
 
-		public LuaTuple ListTools(LuaCallingContext ctx, LuaValue[] args)
+		public LuaValue[] ListTools(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var resultTable = new LuaTable();
 
@@ -203,24 +203,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				resultTable.Set(i++, entry);
 			}
 
-			return new LuaTuple(resultTable);
+			return [resultTable];
 		}
 
 		private static LuaTable ToolToTable(ToolInfo tool)
 		{
 			var result = new LuaTable();
-			result["name"] = new LuaString(tool.Name);
-			result["description"] = new LuaString(tool.Description);
-			result["category"] = new LuaString(tool.CategoryKey?.Value ?? string.Empty);
-			result["category_key"] = new LuaString(tool.CategoryKey?.Key ?? string.Empty);
-			result["display_name"] = new LuaString(tool.NameKey.Value);
-			result["display_name_key"] = new LuaString(tool.NameKey.Key);
-			result["display_description"] = new LuaString(tool.DescriptionKey.Value);
-			result["display_description_key"] = new LuaString(tool.DescriptionKey.Key);
-			result["enabled"] = tool.Enabled is null ? LuaNil.Instance : LuaBoolean.FromBoolean(tool.Enabled.Value);
-			result["approval_level"] = tool.ApprovalLevel is null ? new LuaString("default") :
-				new LuaString(KebabEnumNames<ToolApprovalLevel>.Serialize(tool.ApprovalLevel.Value) ?? "policy-based");
-			result["source"] = new LuaString(tool.ToolSource.ToString().ToLower());
+			result["name"] = new LuaValue(tool.Name);
+			result["description"] = new LuaValue(tool.Description);
+			result["category"] = new LuaValue(tool.CategoryKey?.Value ?? string.Empty);
+			result["category_key"] = new LuaValue(tool.CategoryKey?.Key ?? string.Empty);
+			result["display_name"] = new LuaValue(tool.NameKey.Value);
+			result["display_name_key"] = new LuaValue(tool.NameKey.Key);
+			result["display_description"] = new LuaValue(tool.DescriptionKey.Value);
+			result["display_description_key"] = new LuaValue(tool.DescriptionKey.Key);
+			result["enabled"] = tool.Enabled is null ? LuaValue.Nil : LuaValue.FromBoolean(tool.Enabled.Value);
+			result["approval_level"] = tool.ApprovalLevel is null ? new LuaValue("default") :
+				new LuaValue(KebabEnumNames<ToolApprovalLevel>.Serialize(tool.ApprovalLevel.Value) ?? "policy-based");
+			result["source"] = new LuaValue(tool.ToolSource.ToString().ToLower());
 			result["arguments"] = tool.ArgumentSchema.ToConstNodeValue().ToLuaValue();
 			return result;
 		}

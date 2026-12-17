@@ -54,7 +54,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 				var returned = await InvokeAsync(handler, method, parameters, isFallback, cancellationToken)
 					.ConfigureAwait(false);
 
-				return ToJson(returned.Count > 0 ? returned[0] : LuaNil.Instance);
+				return ToJson(returned.Length > 0 ? returned[0] : LuaValue.Nil);
 			}
 			catch (LuaRuntimeException ex)
 			{
@@ -92,13 +92,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		{
 			isFallback = false;
 
-			if (routing.Get(method) is LuaFunction named)
-				return named;
+			var named = routing.Get(method);
+			if (named.Type == LuaType.Function)
+				return named.AsFunctionUnsafe();
 
-			if (routing.Get(1) is LuaFunction fallback)
+			var fallbackValue = routing.Get(1);
+			if (fallbackValue.Type == LuaType.Function)
 			{
 				isFallback = true;
-				return fallback;
+				return fallbackValue.AsFunctionUnsafe();
 			}
 
 			return null;
@@ -108,7 +110,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// Calls a handler: <c>function(params, connection)</c> by name,
 		/// <c>function(method, params, connection)</c> for the fallback.
 		/// </summary>
-		private async Task<LuaTuple> InvokeAsync(
+		private async Task<LuaValue[]> InvokeAsync(
 			LuaFunction handler,
 			string method,
 			JsonNode? parameters,
@@ -116,9 +118,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 			CancellationToken cancellationToken)
 		{
 			var arguments = parameters.ToConstNodeValue().ToLuaValue();
-			LuaValue connection = Connection is null ? LuaNil.Instance : LuaRpcHandle.Wrap(Connection);
+			LuaValue connection = Connection is null ? LuaValue.Nil : LuaRpcHandle.Wrap(Connection);
 			var args = isFallback
-				? new LuaValue[] { new LuaString(method), arguments, connection }
+				? new LuaValue[] { new LuaValue(method), arguments, connection }
 				: [arguments, connection];
 
 			// The call's own token belongs to that one execution and is dead by now, and the context is
@@ -142,11 +144,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.Rpc
 		/// </remarks>
 		private static JsonRpcException Translate(LuaRuntimeException exception)
 		{
-			if (exception.ErrorValue is not LuaTable table)
+			if (exception.ErrorValue.Type != LuaType.Table)
 				return new JsonRpcException(RpcErrorCodes.InternalError, exception.Message);
 
-			var code = table.Get("code") is LuaNumber number ? (int)number.Value : RpcErrorCodes.InternalError;
-			var message = table.Get("message") is LuaString text ? text.Value : exception.Message;
+			var table = exception.ErrorValue.AsTableUnsafe();
+			var codeValue = table.Get("code");
+			var code = codeValue.Type == LuaType.Number ? (int)codeValue.AsNumberUnsafe() : RpcErrorCodes.InternalError;
+			var messageValue = table.Get("message");
+			var message = messageValue.Type == LuaType.String ? messageValue.AsStringUnsafe() : exception.Message;
 			var data = table.Get("data").ToConstNodeValue(tolerant: true)?.ToJsonNode();
 
 			return new JsonRpcException(code, message, data);

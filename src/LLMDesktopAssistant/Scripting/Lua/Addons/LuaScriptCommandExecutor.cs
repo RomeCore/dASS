@@ -1,3 +1,4 @@
+using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.SlashCommands;
@@ -34,11 +35,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 			// them as JSON text the body decodes itself; auto and false keep the table.
 			var commandArgs = CommandArgsNode.Create(ctx.Arguments, ctx.RawArguments);
 			var luaCommandArgs = ctx.Command.InputMode is ScriptInputMode.Json
-				? new LuaString(commandArgs.ToJsonNode()?.ToJsonString() ?? "null")
+				? new LuaValue(commandArgs.ToJsonNode()?.ToJsonString() ?? "null")
 				: commandArgs.ToLuaValue();
 			var parameters = ctx.Command.ResolveParams();
 
-			LuaTuple scriptResult;
+			LuaValue[] scriptResult;
 			try
 			{
 				scriptResult = await luaService.ExecuteAsync(command.Body, _ => { }, globals =>
@@ -48,7 +49,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 					if (parameters is not null)
 					{
 						globals["params"] = ctx.Command.InputMode is ScriptInputMode.Json
-							? new LuaString(parameters.ToJsonNode()?.ToJsonString() ?? "null")
+							? new LuaValue(parameters.ToJsonNode()?.ToJsonString() ?? "null")
 							: parameters.ToLuaValue();
 					}
 				}, ct);
@@ -63,7 +64,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 			}
 
 			// Only an explicit boolean return lowers the generation; a script that returns nothing keeps the default.
-			var generate = scriptResult.Count > 0 && scriptResult[0] is LuaBoolean returned ? returned.ToBoolean() : true;
+			var generate = scriptResult.Length > 0 && scriptResult[0].Type == LuaType.Boolean
+				? scriptResult[0].AsBooleanUnsafe()
+				: true;
 			return SlashCommandExecutionResult.Ok(generate);
 		}
 	}

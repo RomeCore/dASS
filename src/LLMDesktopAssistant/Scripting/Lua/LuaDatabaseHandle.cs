@@ -129,14 +129,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		/// <param name="cancellationToken">The cancellation token of the running script.</param>
 		/// <returns><c>true</c>, or <c>false</c> plus the reason.</returns>
-		public async Task<LuaTuple> Test(CancellationToken cancellationToken = default)
+		public async Task<LuaValue[]> Test(CancellationToken cancellationToken = default)
 		{
 			ThrowIfClosed("test");
 
 			try
 			{
 				await _lease.TestAsync(cancellationToken);
-				return new LuaTuple(LuaBoolean.True);
+				return [LuaValue.True];
 			}
 			catch (OperationCanceledException)
 			{
@@ -144,7 +144,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaBoolean.False, new LuaString(ex.Message));
+				return [LuaValue.False, new LuaValue(ex.Message)];
 			}
 		}
 
@@ -161,7 +161,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			// table.pack("a", nil) keeps the trailing nil in 'n': #t drops it, and that is the only
 			// difference between a packed and a literal array.
-			var count = table.Get("n") is LuaNumber explicitCount ? (int)explicitCount.Value : table.Length;
+			var countValue = table.Get("n");
+			var count = countValue.TryRead(out int explicitCount) ? explicitCount : table.Length;
 
 			var result = new List<object?>(count);
 			for (int i = 1; i <= count; i++)
@@ -172,17 +173,23 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 		private static object? ToClrValue(LuaValue value, int position)
 		{
-			return value switch
+			switch (value.Type)
 			{
-				LuaNil => null,
-				LuaString text => text.Value,
-				LuaBoolean boolean => boolean.Value,
-				LuaNumber number => number.Value == Math.Truncate(number.Value) && Math.Abs(number.Value) <= long.MaxValue
-					? (object)(long)number.Value
-					: number.Value,
-				_ => throw new LuaRuntimeException(
-					$"db handle:execute(sql, parameters): parameter {position} must be a string, number, boolean or nil."),
-			};
+				case LuaType.Nil:
+					return null;
+				case LuaType.String:
+					return value.AsStringUnsafe();
+				case LuaType.Boolean:
+					return value.AsBooleanUnsafe();
+				case LuaType.Number:
+					var number = value.AsNumberUnsafe();
+					return number == Math.Truncate(number) && Math.Abs(number) <= long.MaxValue
+						? (object)(long)number
+						: number;
+				default:
+					throw new LuaRuntimeException(
+						$"db handle:execute(sql, parameters): parameter {position} must be a string, number, boolean or nil.");
+			}
 		}
 
 		/// <summary>
@@ -190,20 +197,21 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		private static int? ParseRowLimit(LuaTable? options)
 		{
-			if (options?.Get("limit") is not LuaNumber limit)
+			var limitValue = options?.Get("limit") ?? LuaValue.Nil;
+			if (!limitValue.TryRead(out double limit))
 				return defaultRowLimit;
 
-			if (limit.Value <= 0)
+			if (limit <= 0)
 				return null;
 
-			return (int)Math.Min(limit.Value, int.MaxValue);
+			return (int)Math.Min(limit, int.MaxValue);
 		}
 
 		private static LuaTable ToLua(DatabaseQueryResult result)
 		{
 			var columns = new LuaTable();
 			for (int i = 0; i < result.Columns.Length; i++)
-				columns[i + 1] = new LuaString(result.Columns[i]);
+				columns[i + 1] = new LuaValue(result.Columns[i]);
 
 			var rows = new LuaTable();
 			for (int r = 0; r < result.Rows.Length; r++)
@@ -212,7 +220,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				var row = new LuaTable();
 
 				for (int c = 0; c < source.Length; c++)
-					row[c + 1] = source[c] is null ? LuaNil.Instance : new LuaString(source[c]!);
+					row[c + 1] = source[c] is null ? LuaValue.Nil : new LuaValue(source[c]!);
 
 				rows[r + 1] = row;
 			}
@@ -221,12 +229,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			{
 				["columns"] = columns,
 				["rows"] = rows,
-				["truncated"] = LuaBoolean.FromBoolean(result.Truncated),
+				["truncated"] = LuaValue.FromBoolean(result.Truncated),
 			};
 
 			// Rows-affected only means something for statements that return no result set.
 			if (result.Columns.Length == 0)
-				table["rows_affected"] = new LuaNumber(result.RowsAffected);
+				table["rows_affected"] = new LuaValue(result.RowsAffected);
 
 			return table;
 		}

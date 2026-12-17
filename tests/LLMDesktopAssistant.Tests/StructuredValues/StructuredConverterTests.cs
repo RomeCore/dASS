@@ -32,29 +32,29 @@ namespace LLMDesktopAssistant.Tests.StructuredValues
 		public void ToLuaValue_KeepsNumbersOfTheJsonTree()
 		{
 			var node = new JsonObject { ["total"] = 19 };
-			var table = Assert.IsType<LuaTable>(node.ToConstNodeValue().ToLuaValue());
+			var table = node.ToConstNodeValue().ToLuaValue().Table();
 
-			Assert.Equal(19d, Assert.IsType<LuaNumber>(table["total"]).Value);
+			Assert.Equal(19d, table["total"].Number());
 		}
 
 		[Fact]
 		public void ToConstNodeValue_ThrowsOnUnsupportedLuaValues()
 		{
 			var table = new LuaTable();
-			table["name"] = new LuaString("broken");
-			table["callback"] = new LuaCallbackFunction((ctx, args) => new LuaTuple());
+			table["name"] = new LuaValue("broken");
+			table["callback"] = new LuaCallbackFunction((ctx, args) => []);
 
-			Assert.Throws<ArgumentException>(() => table.ToConstNodeValue());
+			Assert.Throws<ArgumentException>(() => new LuaValue(table).ToConstNodeValue());
 		}
 
 		[Fact]
 		public void ToConstNodeValue_TolerantDropsUnsupportedLuaValues()
 		{
 			var table = new LuaTable();
-			table["name"] = new LuaString("kept");
-			table["callback"] = new LuaCallbackFunction((ctx, args) => new LuaTuple());
+			table["name"] = new LuaValue("kept");
+			table["callback"] = new LuaCallbackFunction((ctx, args) => []);
 
-			var dictionary = Assert.IsAssignableFrom<INodeDictionaryValue>(table.ToConstNodeValue(tolerant: true));
+			var dictionary = Assert.IsAssignableFrom<INodeDictionaryValue>(new LuaValue(table).ToConstNodeValue(tolerant: true));
 
 			Assert.True(dictionary.Items.ContainsKey("name"));
 			Assert.False(dictionary.Items.ContainsKey("callback"));

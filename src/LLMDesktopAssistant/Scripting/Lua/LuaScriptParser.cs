@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Parsers;
@@ -38,7 +39,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			addon.Loader = (globals, ns, lua) =>
 			{
-				globals["_NS"] = (LuaValue?)ns ?? LuaNil.Instance;
+				globals["_NS"] = ns is null ? LuaValue.Nil : new LuaValue(ns);
 				try
 				{
 					return BuildCleanup(lua.Execute(addon.Body), globals, ns, lua);
@@ -58,28 +59,28 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Anything else fails the load instead of being guessed at, since a silently ignored handler leaks every
 		/// resource the script registered.
 		/// </remarks>
-		internal static LuaScriptCleanup? BuildCleanup(LuaTuple result, LuaTable globals, LuaTable? ns, LuaService lua)
+		internal static LuaScriptCleanup? BuildCleanup(LuaValue[] result, LuaTable globals, LuaTable? ns, LuaService lua)
 		{
-			if (result.Count > 2)
+			if (result.Length > 2)
 				throw new InvalidOperationException(
-					$"A Lua script may return at most two cleanup handlers (before_update, before_disable), got {result.Count} values.");
+					$"A Lua script may return at most two cleanup handlers (before_update, before_disable), got {result.Length} values.");
 
 			LuaFunction? beforeUpdate = null;
 			LuaFunction? beforeDisable = null;
 
-			for (var index = 0; index < result.Count; index++)
+			for (var index = 0; index < result.Length; index++)
 			{
 				var value = result[index];
-				if (value is LuaNil)
+				if (value.IsNil)
 					continue;
-				if (value is not LuaFunction function)
+				if (value.Type != LuaType.Function)
 					throw new InvalidOperationException(
 						$"Cleanup handler #{index + 1} must be a function, got '{value.TypeName}'.");
 
 				if (index == 0)
-					beforeUpdate = function;
+					beforeUpdate = value.AsFunctionUnsafe();
 				else
-					beforeDisable = function;
+					beforeDisable = value.AsFunctionUnsafe();
 			}
 
 			if (beforeUpdate is null && beforeDisable is null)
@@ -87,7 +88,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			// One returned handler serves both roles. Two are taken literally, so `return nil, fn` means "nothing on
 			// update, fn on disable" instead of quietly promoting fn to the update slot as well.
-			if (result.Count == 1)
+			if (result.Length == 1)
 				beforeDisable = beforeUpdate;
 
 			// An empty slot stays empty: wrapping a missing handler would produce a delegate that fails when the
@@ -103,10 +104,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static Action<bool> WrapHandler(LuaFunction handler, LuaTable globals, LuaTable? ns, LuaService lua) =>
 			isDisable =>
 			{
-				globals["_NS"] = (LuaValue?)ns ?? LuaNil.Instance;
+				globals["_NS"] = ns is null ? LuaValue.Nil : new LuaValue(ns);
 				try
 				{
-					handler.Invoke(lua.GetState().CreateContext(globals), new LuaValue[] { LuaBoolean.FromBoolean(isDisable) });
+					handler.Invoke(lua.GetState().CreateContext(globals), new LuaValue[] { LuaValue.FromBoolean(isDisable) });
 				}
 				finally
 				{

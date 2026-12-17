@@ -95,8 +95,8 @@ public class StructuredDynamicViewModelTests
 		var state = new LuaState();
 		var context = state.CreateContext();
 		var table = new LuaTable();
-		table.Set("name", new LuaString("demo"));
-		table.Set("value", new LuaNumber(42));
+		table.Set("name", new LuaValue("demo"));
+		table.Set("value", new LuaValue(42));
 		table.Set("nested", Dictionary(("inner", new ReactiveNodeNumberValue { Value = 1 })).ToLuaValue());
 
 		var vm = new LuaValueDynamicViewModel(table, context);
@@ -120,8 +120,8 @@ public class StructuredDynamicViewModelTests
 		var table = new LuaTable();
 		var vm = new LuaValueDynamicViewModel(table, context);
 
-		var setFunction = Assert.IsType<LuaFunction>(table.Get(LuaValueDynamicViewModel.SetKey), exactMatch: false);
-		setFunction.Invoke(context, table, new LuaString("created"), new LuaNumber(7));
+		var setFunction = table.Get(LuaValueDynamicViewModel.SetKey).Function();
+		setFunction.Invoke(context, table, new LuaValue("created"), new LuaValue(7));
 
 		Assert.Equal(7d, table.Get("created").TryToNumber()!.Value);
 		Assert.Equal(7d, vm.GetDynamicMember("created"));
@@ -137,7 +137,7 @@ public class StructuredDynamicViewModelTests
 		table.Set(LuaValueDynamicViewModel.ChangedKey, new LuaCallbackFunction((_, args) =>
 		{
 			changed.Add(args.Length > 1 ? args[1].ToString() : null);
-			return LuaTuple.Empty;
+			return [];
 		}));
 
 		var vm = new LuaValueDynamicViewModel(table, context);
@@ -162,12 +162,12 @@ public class StructuredDynamicViewModelTests
 		table.Set(LuaValueDynamicViewModel.ChangedKey, new LuaCallbackFunction((_, _) =>
 		{
 			changed++;
-			return LuaTuple.Empty;
+			return [];
 		}));
 
 		var vm = new LuaValueDynamicViewModel(table, context);
-		var notifyFunction = Assert.IsAssignableFrom<LuaFunction>(table.Get(LuaValueDynamicViewModel.NotifyKey));
-		notifyFunction.Invoke(context, table, new LuaString("value"));
+		var notifyFunction = table.Get(LuaValueDynamicViewModel.NotifyKey).Function();
+		notifyFunction.Invoke(context, table, new LuaValue("value"));
 
 		Assert.Equal(0, changed);
 	}
@@ -182,7 +182,7 @@ public class StructuredDynamicViewModelTests
 		table.Set("go", new LuaCallbackFunction((_, args) =>
 		{
 			invoked.AddRange(args);
-			return LuaTuple.Empty;
+			return [];
 		}));
 
 		var vm = new LuaValueDynamicViewModel(table, context);
@@ -192,13 +192,13 @@ public class StructuredDynamicViewModelTests
 		// No parameter -> data:go() -> go(self).
 		await command.ExecuteAsync(null);
 		Assert.Single(invoked);
-		Assert.Same(table, invoked[0]);
+		Assert.Same(table, invoked[0].Table());
 
 		// Parameter -> data:go(payload) -> go(self, payload).
 		invoked.Clear();
 		await command.ExecuteAsync("payload");
 		Assert.Equal(2, invoked.Count);
-		Assert.Same(table, invoked[0]);
+		Assert.Same(table, invoked[0].Table());
 		Assert.Equal("payload", invoked[1].TryToString());
 	}
 
@@ -211,12 +211,12 @@ public class StructuredDynamicViewModelTests
 		context.Globals["log"] = new LuaCallbackFunction((_, args) =>
 		{
 			log.Add(args[0].TryToString()!);
-			return LuaTuple.Empty;
+			return [];
 		});
 		context.Globals["to_vm"] = new LuaCallbackFunction((ctx, args) =>
 		{
-			var table = (LuaTable)args[0];
-			return new LuaTuple(new LuaUserData(new LuaValueDynamicViewModel(table, ctx)));
+			var table = args[0].Table();
+			return [new LuaUserData(new LuaValueDynamicViewModel(table, ctx))];
 		});
 
 		var result = context.Execute("""
@@ -239,8 +239,8 @@ public class StructuredDynamicViewModelTests
 			return vm, data
 			""");
 
-		var userData = Assert.IsType<LuaUserData>(result[0]);
-		var table = Assert.IsType<LuaTable>(result[1]);
+		var userData = result[0].UserData();
+		var table = result[1].Table();
 		var vm = Assert.IsType<LuaValueDynamicViewModel>(userData.Target);
 
 		// Member projection, built from a table authored in Lua.

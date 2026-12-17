@@ -76,57 +76,44 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Info(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Info(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "dass.toast.info", "title", "[description]", "[durationSeconds]");
 			_toastService.ShowInfo(
-				GetString(args, 0, "title"),
-				GetOptionalString(args, 1),
-				GetOptionalNumber(args, 2) ?? 5.0);
-			return new LuaTuple(LuaNil.Instance);
+				args.Require<string>(0),
+				args.Optional<string>(1),
+				args.Optional(2, 5.0));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Warning(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Warning(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "dass.toast.warning", "title", "[description]", "[durationSeconds]");
 			_toastService.ShowWarning(
-				GetString(args, 0, "title"),
-				GetOptionalString(args, 1),
-				GetOptionalNumber(args, 2) ?? 6.0);
-			return new LuaTuple(LuaNil.Instance);
+				args.Require<string>(0),
+				args.Optional<string>(1),
+				args.Optional(2, 6.0));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Error(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Error(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "dass.toast.error", "title", "[description]", "[durationSeconds]");
 			_toastService.ShowError(
-				GetString(args, 0, "title"),
-				GetOptionalString(args, 1),
-				GetOptionalNumber(args, 2) ?? 8.0);
-			return new LuaTuple(LuaNil.Instance);
+				args.Require<string>(0),
+				args.Optional<string>(1),
+				args.Optional(2, 8.0));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Success(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Success(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "dass.toast.success", "title", "[description]", "[durationSeconds]");
 			_toastService.ShowSuccess(
-				GetString(args, 0, "title"),
-				GetOptionalString(args, 1),
-				GetOptionalNumber(args, 2) ?? 5.0);
-			return new LuaTuple(LuaNil.Instance);
-		}
-
-		private static string GetString(LuaValue[] args, int index, string paramName)
-		{
-			if (args.Length <= index || args[index] is not LuaString str)
-				throw new LuaRuntimeException($"dass.toast: argument #{index + 1} ({paramName}) must be a string.");
-			return str.Value;
-		}
-
-		private static string? GetOptionalString(LuaValue[] args, int index)
-		{
-			return args.Length > index && args[index] is LuaString str ? str.Value : null;
-		}
-
-		private static double? GetOptionalNumber(LuaValue[] args, int index)
-		{
-			return args.Length > index && args[index] is LuaNumber num ? num.Value : null;
+				args.Require<string>(0),
+				args.Optional<string>(1),
+				args.Optional(2, 5.0));
+			return [LuaValue.Nil];
 		}
 	}
 }

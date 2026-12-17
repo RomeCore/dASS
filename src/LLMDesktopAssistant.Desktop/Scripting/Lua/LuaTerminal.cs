@@ -200,7 +200,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 		/// <param name="ms">How long to wait: omitted waits forever, zero returns at once.</param>
 		/// <param name="cancellationToken">The cancellation token of the running script (injected by the Lua runtime).</param>
 		/// <returns>The buffer and a state: <c>data</c>, <c>timeout</c> or <c>eof</c>.</returns>
-		public async Task<LuaTuple> Read(object? ms = null, CancellationToken cancellationToken = default)
+		public async Task<LuaValue[]> Read(object? ms = null, CancellationToken cancellationToken = default)
 		{
 			var timeout = LuaProcessArguments.ParseTimeout(ms, "process.run_terminal read");
 			cancellationToken.ThrowIfCancellationRequested();
@@ -215,17 +215,17 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 				if (text != _lastText)
 				{
 					_lastText = text;
-					return new LuaTuple(new LuaString(text), new LuaString("data"));
+					return [new LuaValue(text), new LuaValue("data")];
 				}
 
 				if (Descriptor.ExitCodeTask.IsCompleted)
 				{
 					_lastText = text;
-					return new LuaTuple(new LuaString(text), new LuaString("eof"));
+					return [new LuaValue(text), new LuaValue("eof")];
 				}
 
 				if (timeout == 0)
-					return new LuaTuple(new LuaString(text), new LuaString("timeout"));
+					return [new LuaValue(text), new LuaValue("timeout")];
 
 				var winner = timeout is { } milliseconds
 					? await Task.WhenAny(pulse, _exited, Task.Delay(milliseconds))
@@ -234,7 +234,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 						.WaitAsync(cancellationToken).ConfigureAwait(false);
 
 				if (winner != pulse && winner != _exited)
-					return new LuaTuple(new LuaString(CurrentText()), new LuaString("timeout"));
+					return [new LuaValue(CurrentText()), new LuaValue("timeout")];
 			}
 		}
 
@@ -377,7 +377,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 		/// The exit code, or <c>nil</c> when the wait timed out without killing the process.
 		/// Every completed wait on the same handle returns the same value.
 		/// </returns>
-		public async Task<LuaTuple> Wait(object? ms = null, CancellationToken cancellationToken = default)
+		public async Task<LuaValue[]> Wait(object? ms = null, CancellationToken cancellationToken = default)
 		{
 			var timeout = LuaProcessArguments.ParseTimeout(ms, "process.run_terminal wait");
 			if (timeout is { } milliseconds)
@@ -385,14 +385,14 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 				var winner = await Task.WhenAny(_exited, Task.Delay(milliseconds))
 					.WaitAsync(cancellationToken).ConfigureAwait(false);
 				if (winner != _exited)
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 			}
 			else
 			{
 				await _exited.WaitAsync(cancellationToken).ConfigureAwait(false);
 			}
 
-			return new LuaTuple(new LuaNumber(ExitCode ?? -1));
+			return [new LuaValue(ExitCode ?? -1)];
 		}
 
 		/// <summary>

@@ -35,7 +35,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		private static Rgba32 ReadColor(LuaValue value, string call)
 		{
-			if (value is LuaString text && TryParseColor(text.Value, out var parsed))
+			if (value.TryRead(out string text) && TryParseColor(text, out var parsed))
 				return parsed;
 
 			throw new LuaRuntimeException($"{call}: expected a color string like \"#rrggbb\" or \"#rrggbbaa\".");

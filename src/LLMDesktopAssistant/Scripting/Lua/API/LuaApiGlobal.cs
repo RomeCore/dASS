@@ -62,14 +62,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple DoFile(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] DoFile(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("dofile(path): at least 1 argument expected.");
-			if (args[0] is not LuaString path)
-				throw new LuaRuntimeException("dofile(path): argument 1 must be a string.");
+			var args = new LuaApiArgs(rawArgs, "dofile", "path");
+			var path = args.Require<string>(0);
 
-			var fullPath = _fileAccess.GetFullPath(path.Value);
+			var fullPath = _fileAccess.GetFullPath(path);
 			if (!File.Exists(fullPath))
 				throw new LuaRuntimeException($"dofile(path): file not found: {fullPath}.");
 
@@ -77,14 +75,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return ctx.Execute(code, fullPath);
 		}
 
-		private async Task<LuaTuple> DoFileAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> DoFileAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("dofile_async(path): at least 1 argument expected.");
-			if (args[0] is not LuaString path)
-				throw new LuaRuntimeException("dofile_async(path): argument 1 must be a string.");
+			var args = new LuaApiArgs(rawArgs, "dofile_async", "path");
+			var path = args.Require<string>(0);
 
-			var fullPath = _fileAccess.GetFullPath(path.Value);
+			var fullPath = _fileAccess.GetFullPath(path);
 			if (!File.Exists(fullPath))
 				throw new LuaRuntimeException($"dofile_async(path): file not found: {fullPath}.");
 

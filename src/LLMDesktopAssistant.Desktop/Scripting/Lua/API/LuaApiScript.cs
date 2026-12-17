@@ -136,14 +136,15 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			return null;
 		}
 
-		private async Task<LuaTuple> ExecAsync(IExternalProcessScriptEngine engine, string language,
-			LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> ExecAsync(IExternalProcessScriptEngine engine, string language,
+			LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var function = $"{namespaceName}.{language}.exec";
-			var code = ReadCode(function, args);
-			var variables = ReadVariables(args.Length > 1 ? args[1] : LuaNil.Instance);
-			var (outputMode, pattern) = ReadPattern(args.Length > 2 ? args[2] : LuaNil.Instance);
-			var timeout = ReadTimeout(args.Length > 3 ? args[3] : LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, function, "code", "[variables]", "[pattern]", "[options]");
+			var code = ReadCode(args);
+			var variables = ReadVariables(args[1]);
+			var (outputMode, pattern) = ReadPattern(args[2]);
+			var timeout = ReadTimeout(args, 3);
 
 			ExternalProcessScriptResult result;
 			try
@@ -174,17 +175,18 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 				throw new OperationCanceledException(ctx.CancellationToken);
 
 			if (result.Status is not ExternalProcessStatus.Succeeded)
-				return new LuaTuple(LuaNil.Instance, DescribeFailure(result));
+				return [LuaValue.Nil, DescribeFailure(result)];
 
-			return new LuaTuple(result.Json.ToConstNodeValue().ToLuaValue());
+			return [result.Json.ToConstNodeValue().ToLuaValue()];
 		}
 
-		private LuaTuple RunTerminal(IExternalProcessScriptEngine engine, string language,
-			LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] RunTerminal(IExternalProcessScriptEngine engine, string language,
+			LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var function = $"{namespaceName}.{language}.run_terminal";
-			var code = ReadCode(function, args);
-			var variables = ReadVariables(args.Length > 1 ? args[1] : LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, function, "code", "[variables]");
+			var code = ReadCode(args);
+			var variables = ReadVariables(args[1]);
 
 			ExternalProcessScriptStartResult start;
 			try
@@ -209,50 +211,47 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			}
 
 			if (!start.Started)
-				return new LuaTuple(LuaNil.Instance, new LuaString(start.Error ?? "The script did not start."));
+				return [LuaValue.Nil, new LuaValue(start.Error ?? "The script did not start.")];
 
-			return new LuaTuple(LuaTerminal.Wrap(new LuaTerminal(start.Process!)));
+			return [LuaTerminal.Wrap(new LuaTerminal(start.Process!))];
 		}
 
-		private async Task<LuaTuple> AvailableAsync(IExternalProcessScriptEngine engine, LuaCallingContext ctx)
+		private async Task<LuaValue[]> AvailableAsync(IExternalProcessScriptEngine engine, LuaCallingContext ctx)
 		{
 			var check = await CheckAsync(engine, ctx);
-			return new LuaTuple(LuaBoolean.FromBoolean(check.Available));
+			return [LuaValue.FromBoolean(check.Available)];
 		}
 
-		private async Task<LuaTuple> VersionAsync(IExternalProcessScriptEngine engine, LuaCallingContext ctx)
+		private async Task<LuaValue[]> VersionAsync(IExternalProcessScriptEngine engine, LuaCallingContext ctx)
 		{
 			var check = await CheckAsync(engine, ctx);
-			return new LuaTuple(check.Version is null ? LuaNil.Instance : new LuaString(check.Version));
+			return [check.Version is null ? LuaValue.Nil : new LuaValue(check.Version)];
 		}
 
 		private Task<ScriptEngineAvailability> CheckAsync(IExternalProcessScriptEngine engine, LuaCallingContext ctx)
 			=> engine.CheckAvailabilityAsync(chatSettings.Settings.Environment,
 				cancellationToken: ctx.CancellationToken);
 
-		private static string ReadCode(string function, LuaValue[] args)
+		private static string ReadCode(LuaApiArgs args)
 		{
-			if (args.Length < 1 || args[0] is not LuaString code)
-				throw new LuaRuntimeException($"{function}(code, ...): the first argument must be the script text.");
-
-			return code.Value;
+			return args.Require<string>(0);
 		}
 
 		private static ImmutableDictionary<string, INodeValue?> ReadVariables(LuaValue value)
 		{
-			if (value is LuaNil)
+			if (value.IsNil)
 				return ImmutableDictionary<string, INodeValue?>.Empty;
 
-			if (value is not LuaTable table)
+			if (value.Type != LuaType.Table)
 				throw new LuaRuntimeException("Variables must be a table of name -> value.");
 
 			var variables = ImmutableDictionary.CreateBuilder<string, INodeValue?>();
-			foreach (var entry in table.Entries)
+			foreach (var entry in value.AsTableUnsafe().Entries)
 			{
-				if (entry.Key is not LuaString name)
+				if (!entry.Key.TryRead(out string name))
 					throw new LuaRuntimeException("Variable names must be strings.");
 
-				variables[name.Value] = entry.Value.ToConstNodeValue(tolerant: true);
+				variables[name] = entry.Value.ToConstNodeValue(tolerant: true);
 			}
 
 			return variables.ToImmutable();
@@ -260,52 +259,53 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 
 		private static (ScriptOutputMode Mode, string? Pattern) ReadPattern(LuaValue value)
 		{
-			if (value is LuaNil)
+			if (value.IsNil)
 				return (ScriptOutputMode.Whole, null);
 
-			if (value is not LuaString pattern)
+			if (value.Type != LuaType.String)
 				throw new LuaRuntimeException("The output pattern must be a string like \"@@*@@\".");
 
-			return (ScriptOutputMode.Pattern, pattern.Value);
+			return (ScriptOutputMode.Pattern, value.AsStringUnsafe());
 		}
 
-		private static int ReadTimeout(LuaValue value)
+		private static int ReadTimeout(LuaApiArgs args, int index)
 		{
-			if (value is LuaNil)
+			if (args[index].IsNil)
 				return defaultTimeoutSeconds;
 
-			if (value is not LuaTable options)
-				throw new LuaRuntimeException("Options must be a table.");
+			if (args[index].Type != LuaType.Table)
+				throw args.Error($"argument {index + 1} (options) must be a table.");
 
+			var options = new LuaApiOptions(args.Call, args[index].AsTableUnsafe(), "options");
 			var timeout = defaultTimeoutSeconds;
-			foreach (var entry in options.Entries)
+			foreach (var entry in options.Table.Entries)
 			{
-				if (entry.Key is not LuaString key || key.Value != timeoutOption)
-					throw new LuaRuntimeException($"Unknown option '{entry.Key}'.");
+				if (!entry.Key.TryRead(out string key) || key != timeoutOption)
+					throw options.Error($"Unknown option '{entry.Key}'.");
 
-				if (entry.Value is not LuaNumber seconds)
-					throw new LuaRuntimeException($"Option '{timeoutOption}' must be a number.");
+				if (!entry.Value.TryRead(out double seconds))
+					throw options.Error($"Option '{timeoutOption}' must be a number.");
 
-				timeout = Math.Max(1, (int)seconds.Value);
+				timeout = Math.Max(1, (int)seconds);
 			}
 
 			return timeout;
 		}
 
-		private static LuaString DescribeFailure(ExternalProcessScriptResult result)
+		private static LuaValue DescribeFailure(ExternalProcessScriptResult result)
 		{
 			// The exit code and stderr are what a Lua author can act on; the engine's own message names the internal
 			// command line, which is noise (and a path leak) from here.
 			if (result.Status is ExternalProcessStatus.ProcessFailed && result.ExitCode is { } exitCode)
 			{
 				var stderr = Tail(result.Stderr);
-				return new LuaString(stderr.Length > 0
+				return new LuaValue(stderr.Length > 0
 					? $"exit code {exitCode}: {stderr}"
 					: $"exit code {exitCode} with no output on standard error.");
 			}
 
 			var message = Tail(result.Error);
-			return new LuaString(message.Length > 0 ? message : "The script failed.");
+			return new LuaValue(message.Length > 0 ? message : "The script failed.");
 		}
 
 		private static string Tail(string? text)

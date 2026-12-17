@@ -25,7 +25,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		[Fact]
 		public void Parse_WithoutFilter_PassesEverything()
 		{
-			var filter = LuaLogFilter.Parse(null, "test");
+			var filter = LuaLogFilter.Parse(LuaValue.Nil, "test");
 
 			Assert.True(filter.Matches(Entry(LogEventLevel.Verbose, "x", sequence: 1)));
 			Assert.Equal(int.MaxValue, filter.Last);
@@ -34,7 +34,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		[Fact]
 		public void MinLevel_DropsLowerLevels()
 		{
-			var filter = LuaLogFilter.Parse(Table(("min_level", new LuaString("warning"))), "test");
+			var filter = LuaLogFilter.Parse(Table(("min_level", new LuaValue("warning"))), "test");
 
 			Assert.False(filter.Matches(Entry(LogEventLevel.Information, "x")));
 			Assert.True(filter.Matches(Entry(LogEventLevel.Warning, "x")));
@@ -45,8 +45,8 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		public void Levels_KeepsOnlyTheListedOnes()
 		{
 			var levels = new LuaTable();
-			levels.Append(new LuaString("error"));
-			levels.Append(new LuaString("fatal"));
+			levels.Append(new LuaValue("error"));
+			levels.Append(new LuaValue("fatal"));
 
 			var filter = LuaLogFilter.Parse(Table(("levels", levels)), "test");
 
@@ -58,7 +58,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		[Fact]
 		public void Text_MatchesTheRenderedMessageAndTheTemplate()
 		{
-			var filter = LuaLogFilter.Parse(Table(("text", new LuaString("token"))), "test");
+			var filter = LuaLogFilter.Parse(Table(("text", new LuaValue("token"))), "test");
 
 			Assert.True(filter.Matches(Entry(LogEventLevel.Information, "a token here")));
 			Assert.True(filter.Matches(Entry(LogEventLevel.Information, "", "template with token")));
@@ -68,7 +68,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		[Fact]
 		public void Text_IgnoresCase()
 		{
-			var filter = LuaLogFilter.Parse(Table(("text", new LuaString("Token"))), "test");
+			var filter = LuaLogFilter.Parse(Table(("text", new LuaValue("Token"))), "test");
 
 			Assert.True(filter.Matches(Entry(LogEventLevel.Information, "token")));
 			Assert.True(filter.Matches(Entry(LogEventLevel.Information, "TOKEN")));
@@ -78,7 +78,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		[Fact]
 		public void Since_SkipsTheSequenceItself()
 		{
-			var filter = LuaLogFilter.Parse(Table(("since", new LuaNumber(10))), "test");
+			var filter = LuaLogFilter.Parse(Table(("since", new LuaValue(10))), "test");
 
 			Assert.False(filter.Matches(Entry(LogEventLevel.Information, "x", sequence: 10)));
 			Assert.True(filter.Matches(Entry(LogEventLevel.Information, "x", sequence: 11)));
@@ -87,15 +87,15 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		[Fact]
 		public void Last_IsParsedAndRejectsNegatives()
 		{
-			Assert.Equal(50, LuaLogFilter.Parse(Table(("last", new LuaNumber(50))), "test").Last);
-			Assert.Equal(0, LuaLogFilter.Parse(Table(("last", new LuaNumber(-5))), "test").Last);
+			Assert.Equal(50, LuaLogFilter.Parse(Table(("last", new LuaValue(50))), "test").Last);
+			Assert.Equal(0, LuaLogFilter.Parse(Table(("last", new LuaValue(-5))), "test").Last);
 		}
 
 		[Fact]
 		public void Parse_UnknownLevel_ThrowsListingTheKnownOnes()
 		{
 			var exception = Assert.Throws<LuaRuntimeException>(() =>
-				LuaLogFilter.Parse(Table(("min_level", new LuaString("loud"))), "test"));
+				LuaLogFilter.Parse(Table(("min_level", new LuaValue("loud"))), "test"));
 
 			Assert.Contains("loud", exception.Message);
 			Assert.Contains("warning", exception.Message);
@@ -127,13 +127,13 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			var table = entry.ToLua();
 
-			Assert.Equal(42, Assert.IsType<LuaNumber>(table.Get("seq")).Value);
-			Assert.Equal(1.5, Assert.IsType<LuaNumber>(table.Get("timestamp")).Value);
-			Assert.Equal("warning", Assert.IsType<LuaString>(table.Get("level")).Value);
-			Assert.Equal("User John", Assert.IsType<LuaString>(table.Get("message")).Value);
-			Assert.Equal("User {Name}", Assert.IsType<LuaString>(table.Get("template")).Value);
-			Assert.Equal("John", Assert.IsType<LuaString>(Assert.IsType<LuaTable>(table.Get("properties")).Get("Name")).Value);
-			Assert.Contains("boom", Assert.IsType<LuaString>(table.Get("exception")).Value);
+			Assert.Equal(42, table.Get("seq").Number());
+			Assert.Equal(1.5, table.Get("timestamp").Number());
+			Assert.Equal("warning", table.Get("level").Str());
+			Assert.Equal("User John", table.Get("message").Str());
+			Assert.Equal("User {Name}", table.Get("template").Str());
+			Assert.Equal("John", table.Get("properties").Table().Get("Name").Str());
+			Assert.Contains("boom", table.Get("exception").Str());
 		}
 
 		[Fact]
@@ -141,7 +141,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		{
 			var table = Entry(LogEventLevel.Information, "x").ToLua();
 
-			Assert.IsType<LuaNil>(table.Get("exception"));
+			table.Get("exception").IsNilValue();
 		}
 	}
 }

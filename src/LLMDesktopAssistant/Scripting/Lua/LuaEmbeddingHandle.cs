@@ -82,7 +82,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var table = new LuaTable(_embedding.Dimensions);
 			for (int i = 0; i < _embedding.Dimensions; i++)
-				table.Set(i + 1, new LuaNumber(_embedding.Vector[i]));
+				table.Set(i + 1, new LuaValue(_embedding.Vector[i]));
 
 			return table;
 		}

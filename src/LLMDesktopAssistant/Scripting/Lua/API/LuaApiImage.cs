@@ -343,17 +343,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Load(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Load(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "image.load", "path");
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("image.load(path): at least 1 argument expected.");
-				if (args[0] is not LuaString pathVal || string.IsNullOrEmpty(pathVal.Value))
-					throw new LuaRuntimeException("image.load(path): path must be a non-empty string.");
+				var path = args.Require<string>(0);
+				if (string.IsNullOrEmpty(path))
+					throw args.Error("argument 1 (path) must be a non-empty string.");
 
-				var luaImage = LuaImage.Load(FileAccess(ctx).GetFullPath(pathVal.Value));
-				return new LuaTuple(LuaImage.Wrap(luaImage));
+				var luaImage = LuaImage.Load(FileAccess(ctx).GetFullPath(path));
+				return [LuaImage.Wrap(luaImage)];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -362,17 +362,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple LoadBase64(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LoadBase64(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "image.load_base64", "base64");
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("image.load_base64(base64): at least 1 argument expected.");
-				if (args[0] is not LuaString base64Val)
-					throw new LuaRuntimeException("image.load_base64(): first argument must be a string (base64).");
-
-				var luaImage = LuaImage.LoadBase64(base64Val.Value);
-				return new LuaTuple(LuaImage.Wrap(luaImage));
+				var luaImage = LuaImage.LoadBase64(args.Require<string>(0));
+				return [LuaImage.Wrap(luaImage)];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -381,17 +377,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private async Task<LuaTuple> LoadUrl(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> LoadUrl(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "image.load_url", "url");
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("image.load_url(url): at least 1 argument expected.");
-				if (args[0] is not LuaString urlVal)
-					throw new LuaRuntimeException("image.load_url(): first argument must be a string (URL).");
-
-				var luaImage = await LuaImage.LoadUrlAsync(urlVal.Value, ctx.CancellationToken);
-				return new LuaTuple(LuaImage.Wrap(luaImage));
+				var luaImage = await LuaImage.LoadUrlAsync(args.Require<string>(0), ctx.CancellationToken);
+				return [LuaImage.Wrap(luaImage)];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -400,21 +392,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple Create(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Create(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "image.create", "width", "height", "[color]");
 			try
 			{
-				if (args.Length < 2)
-					throw new LuaRuntimeException("image.create(width, height, [color]): at least 2 arguments expected.");
-				if (args[0] is not LuaNumber widthVal || args[1] is not LuaNumber heightVal)
-					throw new LuaRuntimeException("image.create(): width and height must be numbers.");
+				var width = args.Require<double>(0);
+				var height = args.Require<double>(1);
+				var color = args.Optional<string>(2);
 
-				string? color = null;
-				if (args.Length > 2 && args[2] is LuaString colorVal)
-					color = colorVal.Value;
-
-				var luaImage = LuaImage.Create((int)widthVal.Value, (int)heightVal.Value, color);
-				return new LuaTuple(LuaImage.Wrap(luaImage));
+				var luaImage = LuaImage.Create((int)width, (int)height, color);
+				return [LuaImage.Wrap(luaImage)];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -423,23 +411,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple FromBytes(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] FromBytes(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "image.from_bytes", "bytes", "[format]");
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("image.from_bytes(bytes, [format]): at least 1 argument expected.");
-				if (args[0] is not LuaString bytesVal)
-					throw new LuaRuntimeException("image.from_bytes(): first argument must be a string (binary data).");
-
-				string? format = null;
-				if (args.Length > 1 && args[1] is LuaString formatVal)
-					format = formatVal.Value;
+				var bytesText = args.Require<string>(0);
+				var format = args.Optional<string>(1);
 
 				// Lua string as raw byte data
-				var bytes = System.Text.Encoding.UTF8.GetBytes(bytesVal.Value);
+				var bytes = System.Text.Encoding.UTF8.GetBytes(bytesText);
 				var luaImage = LuaImage.FromBytes(bytes, format);
-				return new LuaTuple(LuaImage.Wrap(luaImage));
+				return [LuaImage.Wrap(luaImage)];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -448,18 +431,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple Info(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Info(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "image.info", "path");
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("image.info(path): at least 1 argument expected.");
-				if (args[0] is not LuaString pathVal)
-					throw new LuaRuntimeException("image.info(): first argument must be a string (path).");
-
-				var fullPath = FileAccess(ctx).GetFullPath(pathVal.Value);
+				var fullPath = FileAccess(ctx).GetFullPath(args.Require<string>(0));
 				var info = LuaImage.GetInfo(fullPath);
-				return new LuaTuple(info);
+				return [info];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -468,11 +447,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private LuaTuple Formats(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Formats(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				return new LuaTuple(LuaImage.GetFormats());
+				return [LuaImage.GetFormats()];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)

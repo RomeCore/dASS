@@ -93,19 +93,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Encode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Encode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "yaml.encode", "value");
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("yaml.encode(value): at least 1 argument expected.");
-
 				var node = args[0].ToConstNodeValue(tolerant: true).ToYamlNode();
 				var stream = new YamlStream(new YamlDocument(node));
 
 				using var writer = new StringWriter(CultureInfo.InvariantCulture);
 				stream.Save(writer, assignAnchors: false);
-				return new LuaTuple(new LuaString(writer.ToString()));
+				return [new LuaValue(writer.ToString())];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -117,15 +115,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Decode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Decode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				var documents = LoadDocuments("yaml.decode", args);
+				var documents = LoadDocuments("yaml.decode", rawArgs);
 				if (documents.Length == 0)
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 
-				return new LuaTuple(documents[0].RootNode.ToConstNodeValue()?.ToLuaValue() ?? LuaNil.Instance);
+				return [documents[0].RootNode.ToConstNodeValue()?.ToLuaValue() ?? LuaValue.Nil];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -137,11 +135,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple DecodeAll(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] DecodeAll(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				var documents = LoadDocuments("yaml.decode_all", args);
+				var documents = LoadDocuments("yaml.decode_all", rawArgs);
 				var result = LuaExtensions.CreateArrayTable();
 				int index = 0;
 
@@ -154,7 +152,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					result[++index] = value.ToLuaValue();
 				}
 
-				return new LuaTuple(result);
+				return [result];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -166,16 +164,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static YamlDocument[] LoadDocuments(string function, LuaValue[] args)
+		private static YamlDocument[] LoadDocuments(string function, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException($"{function}(str): at least 1 argument expected.");
-
-			if (args[0] is not LuaString text)
-				throw new LuaRuntimeException($"{function}(str): expected a string, got {args[0].TypeName}.");
+			var args = new LuaApiArgs(rawArgs, function, "str");
+			var text = args.Require<string>(0);
 
 			var stream = new YamlStream();
-			stream.Load(new StringReader(text.Value));
+			stream.Load(new StringReader(text));
 			return [.. stream.Documents];
 		}
 	}

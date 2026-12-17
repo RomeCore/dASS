@@ -178,12 +178,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			base.Dispose(disposing);
 		}
 
-		private static LuaTuple Language(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Language(LuaCallingContext ctx, LuaValue[] args)
 		{
-			return new LuaTuple(new LuaString(LanguageCodes.ToDisplay(LocalizationManager.Current?.CurrentLanguage)));
+			return [new LuaValue(LanguageCodes.ToDisplay(LocalizationManager.Current?.CurrentLanguage))];
 		}
 
-		private static LuaTuple Languages(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Languages(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = new LuaTable();
 
@@ -194,15 +194,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				.ThenBy(code => code, StringComparer.Ordinal);
 
 			foreach (var code in codes)
-				result.Append(new LuaString(code));
+				result.Append(new LuaValue(code));
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private static LuaTuple Info(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Info(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || !args[0].TryToString(out var requested) || string.IsNullOrWhiteSpace(requested))
-				throw new LuaRuntimeException("dass.locale.info(code): a language code is expected.");
+			var args = new LuaApiArgs(rawArgs, "dass.locale.info", "code");
+			var requested = args.Require<string>(0);
+			if (string.IsNullOrWhiteSpace(requested))
+				throw args.Error("argument 1 (code) must be a non-empty string.");
 
 			var code = LanguageCodes.Normalize(requested);
 			var available = (LocalizationManager.Current?.GetAvailableLanguages() ?? [])
@@ -227,49 +229,55 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 
 			if (culture is null && !available)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var info = new LuaTable();
 			info.Set("code", code.Length == 0 ? LanguageCodes.Invariant : culture?.Name ?? code);
 			info.Set("native_name", culture?.NativeName ?? requested);
 			info.Set("english_name", culture?.EnglishName ?? requested);
-			info.Set("available", LuaBoolean.FromBoolean(available));
-			return new LuaTuple(info);
+			info.Set("available", LuaValue.FromBoolean(available));
+			return [info];
 		}
 
-		private static LuaTuple Get(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Get(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is LuaNil)
-				return new LuaTuple(LuaNil.Instance);
+			var args = new LuaApiArgs(rawArgs, "dass.locale.get", "what");
+			if (args.Count == 0 || args[0].IsNil)
+				return [LuaValue.Nil];
 
-			string? text = args[0] switch
+			string? text;
+			if (args[0].Type == LuaType.String)
 			{
-				LuaString key => string.IsNullOrEmpty(key.Value) ? null : Locale.TryGet(key.Value),
-				LuaTable map => ResolveMap(map),
-				_ => throw new LuaRuntimeException("dass.locale.get(what, ...): what must be a key string, a map of locale strings or nil.")
-			};
+				var key = args[0].AsStringUnsafe();
+				text = string.IsNullOrEmpty(key) ? null : Locale.TryGet(key);
+			}
+			else if (args[0].Type == LuaType.Table)
+				text = ResolveMap(args[0].AsTableUnsafe());
+			else
+				throw args.Error("argument 1 (what) must be a key string, a map of locale strings or nil.");
 
 			if (text is null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			if (args.Length > 1)
+			if (args.Count > 1)
 			{
-				var formatArgs = new object?[args.Length - 1];
-				for (int index = 1; index < args.Length; index++)
-					formatArgs[index - 1] = args[index] is LuaNil ? null : args[index].ToClrObject<object>();
+				var formatArgs = new object?[args.Count - 1];
+				for (int index = 1; index < args.Count; index++)
+					formatArgs[index - 1] = args[index].IsNil ? null : args[index].ToClrObject<object>();
 
 				text = string.Format(CultureInfo.CurrentCulture, text, formatArgs);
 			}
 
-			return new LuaTuple(new LuaString(text));
+			return [new LuaValue(text)];
 		}
 
-		private LuaTuple OnChanged(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] OnChanged(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaFunction function)
-				throw new LuaRuntimeException("dass.locale.on_changed(function): a Lua function is expected.");
+			var args = new LuaApiArgs(rawArgs, "dass.locale.on_changed", "function");
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (function) must be a function.");
 
-			return new LuaTuple(LuaCallbackRegistration.Wrap(Register(function, ctx)));
+			return [LuaCallbackRegistration.Wrap(Register(args[0].AsFunctionUnsafe(), ctx))];
 		}
 
 		/// <summary>
@@ -285,13 +293,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			foreach (var key in map.Keys)
 			{
-				if (key is not LuaString code || string.IsNullOrEmpty(code.Value))
+				if (key.Type != LuaType.String)
 					continue;
 
-				if (!map.Get(code.Value).TryToString(out var text) || string.IsNullOrEmpty(text))
+				var code = key.AsStringUnsafe();
+				if (string.IsNullOrEmpty(code))
 					continue;
 
-				entries.TryAdd(LanguageCodes.Normalize(code.Value), text);
+				if (!map.Get(code).TryToString(out var text) || string.IsNullOrEmpty(text))
+					continue;
+
+				entries.TryAdd(LanguageCodes.Normalize(code), text);
 			}
 
 			return LocaleTableKey.Resolve(entries, LocalizationManager.Current?.CurrentLanguage);
@@ -315,7 +327,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			{
 				try
 				{
-					subscription.Function.Invoke(subscription.Context.WithoutCancellation(), new LuaString(code));
+					subscription.Function.Invoke(subscription.Context.WithoutCancellation(), new LuaValue(code));
 				}
 				catch (Exception ex)
 				{

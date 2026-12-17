@@ -37,7 +37,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			State.LoadDefaultLibraries();
 
 			// The type metatables are not part of any namespace, so their construction state is kept here.
-			_typeMetatables = State.TypeMetatables.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone());
+			_typeMetatables = new Dictionary<LuaType, LuaTable>();
+			for (int i = 0; i < State.TypeMetatables.Length; i++)
+				if (State.TypeMetatables[i] is { } metatable)
+					_typeMetatables[(LuaType)i] = metatable.DeepClone();
 
 			Root = new LuaNamespace(State.Globals);
 			Root.ValueRead = ReportValueRead;
@@ -63,9 +66,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			Root.EndLoad();
 			Root.ResetToDefaults();
 
-			State.TypeMetatables.Clear();
+			Array.Clear(State.TypeMetatables);
 			foreach (var (type, metatable) in _typeMetatables)
-				State.TypeMetatables[type] = metatable.DeepClone();
+				State.TypeMetatables[(int)type] = metatable.DeepClone();
 			LockTypeMetatables();
 
 			_reportedForeignReads.Clear();
@@ -102,7 +105,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			// `_NS` is bound into the global table for the duration of the load; reading your own namespace table is
 			// not a dependency on anybody else.
-			if (ReferenceEquals(value, scope.Target.Table))
+			if (value.Type == LuaType.Table && ReferenceEquals(value.AsTableUnsafe(), scope.Target.Table))
 				return;
 
 			if (ns.Owners.TryGetValue(key, out var owner) && IsFileScriptOwner(owner))
@@ -118,7 +121,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				return;
 			}
 
-			if (value is not LuaTable table || Root.FindByTable(table) is not { } child)
+			if (value.Type != LuaType.Table || Root.FindByTable(value.AsTableUnsafe()) is not { } child)
 				return;
 
 			var contributors = child.Owners.Values
@@ -172,8 +175,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			// A type metatable is shared by every value of its type: whoever can reach it rewrites the behaviour of
 			// the whole state at once, so it reports the lock instead of itself.
-			foreach (var metatable in State.TypeMetatables.Values)
-				metatable.Set(LuaMetatableEvent.MetaTable, new LuaString("locked"));
+			foreach (var metatable in State.TypeMetatables)
+				metatable?.Set(LuaMetatableEvent.MetaTable, new LuaValue("locked"));
 		}
 	}
 }

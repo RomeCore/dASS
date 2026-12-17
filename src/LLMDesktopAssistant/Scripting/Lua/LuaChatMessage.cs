@@ -133,7 +133,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		/// <param name="spec">The spec table; see <c>dass.chat.append_part</c> for its fields.</param>
 		/// <returns>The appended or updated part as a <c>chat_part</c> handle.</returns>
-		public LuaUserData AppendPart(object? spec)
+		public LuaUserData AppendPart(LuaValue spec)
 		{
 			var part = LuaAttachmentPartAppender.Append(Message.Message, spec, "chat_message:append_part(spec)");
 			return LuaChatPart.Wrap(new LuaChatPart(Message.Message, part));
@@ -144,12 +144,13 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		/// <param name="handle">The Lua-side attachable handle.</param>
 		/// <param name="options">The presentation options, or <see langword="null"/> when none were passed.</param>
-		public void AppendData(object? handle, object? options = null)
+		public void AppendData(LuaValue handle, LuaValue options = default)
 		{
 			const string call = "chat_message:append_data(handle, options)";
 
 			var parsed = LuaAttachmentDataOptions.Parse(options, call);
-			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
+			var unwrapped = handle.TryUnwrapUserData() ?? handle;
+			var payload = _dispatcher.TryResolve(unwrapped) ?? throw _dispatcher.CreateError(unwrapped, call);
 			var item = parsed.Apply(payload, LuaAttachmentHostKind.Message, call);
 
 			// Re-appending a payload under its own key would replace and dispose the live object itself.
@@ -164,7 +165,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		/// <param name="handle">The Lua-side attachable handle.</param>
 		/// <returns><see langword="true"/> when something of this handle was attached to this message.</returns>
-		public bool RemoveData(object? handle)
-			=> _dispatcher.TryRemove(Message.Message, handle);
+		public bool RemoveData(LuaValue handle)
+			=> _dispatcher.TryRemove(Message.Message, handle.TryUnwrapUserData() ?? handle);
 	}
 }

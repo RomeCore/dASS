@@ -64,7 +64,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				return new AgentToolCallResult
 				{
 					Success = true,
-					Content = result.First.ToString()
+					Content = (result.Length > 0 ? result[0] : LuaValue.Nil).ToString()
 				};
 			}
 			catch (Exception ex)

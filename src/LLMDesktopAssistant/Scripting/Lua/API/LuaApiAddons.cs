@@ -139,95 +139,82 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Reload(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Reload(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.addon.reload([target])";
+			var args = new LuaApiArgs(rawArgs, "dass.addon.reload", "[target]");
 
 			AddonKind kinds;
 			string? reason;
 
-			switch (args.Length > 0 ? args[0] : LuaNil.Instance)
+			var target = args[0];
+			if (target.IsNil)
 			{
-				case LuaNil:
-					kinds = AddonKind.All;
-					reason = null;
-					break;
-
-				case LuaString path:
-					(kinds, reason) = DetectPath(path.Value, FileOperation.Edit, null);
-					break;
-
-				case LuaTable options:
-					(kinds, reason) = ReadOptions(options, call);
-					break;
-
-				default:
-					throw new LuaRuntimeException(
-						$"{call}: the argument must be a path string, an options table, or omitted.");
+				kinds = AddonKind.All;
+				reason = null;
+			}
+			else if (target.Type == LuaType.String)
+			{
+				(kinds, reason) = DetectPath(target.AsStringUnsafe(), FileOperation.Edit, null);
+			}
+			else if (target.Type == LuaType.Table)
+			{
+				(kinds, reason) = ReadOptions(new LuaApiOptions(args.Call, target.AsTableUnsafe(), "target"));
+			}
+			else
+			{
+				throw args.Error("the argument must be a path string, an options table, or omitted.");
 			}
 
 			if (kinds != AddonKind.None)
 				invalidator.Reload(kinds);
 
-			return new LuaTuple(BuildReloadResult(kinds, reason));
+			return [BuildReloadResult(kinds, reason)];
 		}
 
-		private LuaTuple DetectKinds(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] DetectKinds(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.addon.detect_kinds(path, [operation], [is_file])";
+			var args = new LuaApiArgs(rawArgs, "dass.addon.detect_kinds", "path", "[operation]", "[is_file]");
+			var path = args.Require<string>(0);
 
-			if (args.Length == 0 || args[0] is not LuaString path)
-				throw new LuaRuntimeException($"{call}: argument 1 must be a string (path).");
+			var operation = args.Optional<string>(1) is { } operationText
+				? ParseOperation(operationText, "argument 2 (operation)", args.Call)
+				: FileOperation.Edit;
 
-			var operation = FileOperation.Edit;
-			if (args.Length >= 2 && args[1] is not LuaNil)
-				operation = ParseOperation(args[1], "argument 2", call);
+			bool? isFile = args.Optional<bool>(2);
 
-			bool? isFile = null;
-			if (args.Length >= 3 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaBoolean file)
-					throw new LuaRuntimeException($"{call}: argument 3 must be a boolean (is_file).");
-
-				isFile = file.Value;
-			}
-
-			var detected = impactDetector.Detect(path.Value, isFile, operation);
+			var detected = impactDetector.Detect(path, isFile, operation);
 
 			var names = new LuaTable();
 			int index = 1;
 			foreach (var (kind, name) in _kindNames)
 				if ((detected & kind) == kind)
-					names.Set(index++, new LuaString(name));
+					names.Set(index++, new LuaValue(name));
 
-			return new LuaTuple(names);
+			return [names];
 		}
 
 		/// <summary>
-		/// Reads the options table of <c>dass.addon.reload</c> into the set of kinds to reload, the option keys being
-		/// matched ignoring case, '-' and '_' like every other Lua options table.
+		/// Reads the options table of <c>dass.addon.reload</c> into the set of kinds to reload.
 		/// </summary>
-		private (AddonKind Kinds, string? Reason) ReadOptions(LuaTable options, string call)
+		private (AddonKind Kinds, string? Reason) ReadOptions(LuaApiOptions options)
 		{
-			var values = new Dictionary<string, LuaValue>(StringComparer.Ordinal);
-			foreach (var entry in options.Entries)
-				if (entry.Key is LuaString key)
-					values[key.Value] = entry.Value;
-
 			var kinds = AddonKind.None;
 
-			if (ReadBool(values, "all", call) == true)
+			if (options.Optional<bool>("all") == true)
 				kinds |= AddonKind.All;
 
-			if (ReadBool(values, "pack", call) == true)
+			if (options.Optional<bool>("pack") == true)
 				kinds |= AddonKind.Pack;
 
 			string? reason = null;
 
-			if (ReadString(values, "path", call) is { } path)
+			if (options.Optional<string>("path") is { } path && !string.IsNullOrWhiteSpace(path))
 			{
-				var detected = impactDetector.Detect(path, ReadBool(values, "is-file", call),
-					ReadOperation(values, call));
+				var operation = options.Optional<string>("operation") is { } operationText
+					? ParseOperation(operationText, "operation", options.Call)
+					: FileOperation.Edit;
+
+				var detected = impactDetector.Detect(path, options.Optional<bool>("is_file"), operation);
 
 				if (detected == AddonKind.None)
 					reason = $"'{path}' is not inside an addon folder reachable from this chat.";
@@ -235,13 +222,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					kinds |= detected;
 			}
 
-			if (values.TryGetValue("kinds", out var kindList) && kindList is not LuaNil)
+			if (options.Optional<LuaTable>("kinds") is { } list)
 			{
-				if (kindList is not LuaTable list)
-					throw new LuaRuntimeException($"{call}: 'kinds' must be an array of addon type names.");
-
 				for (int index = 1; index <= list.Length; index++)
-					kinds |= ParseKindName(list.Get(index), call);
+					kinds |= ParseKindName(list.Get(index), options);
 			}
 
 			// A reason is only worth reporting when it explains an actual no-op; a partial detection stays silent.
@@ -267,69 +251,37 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			int index = 1;
 			foreach (var (kind, name) in _kindNames)
 				if ((kinds & kind) == kind)
-					names.Set(index++, new LuaString(name));
+					names.Set(index++, new LuaValue(name));
 
 			var result = new LuaTable();
 			result.Set("kinds", names);
-			result.Set("reloaded", kinds != AddonKind.None ? LuaBoolean.True : LuaBoolean.False);
-			result.Set("reason", reason is null ? LuaNil.Instance : new LuaString(reason));
+			result.Set("reloaded", kinds != AddonKind.None ? LuaValue.True : LuaValue.False);
+			result.Set("reason", reason is null ? LuaValue.Nil : new LuaValue(reason));
 			return result;
 		}
 
-		private AddonKind ParseKindName(LuaValue value, string call)
+		private AddonKind ParseKindName(LuaValue value, LuaApiOptions options)
 		{
-			if (value is not LuaString text)
-				throw new LuaRuntimeException($"{call}: every entry of 'kinds' must be a string.");
+			if (value.Type != LuaType.String)
+				throw options.Error("every entry of 'kinds' must be a string.");
 
-			if (_kindByName.TryGetValue(text.Value, out var kind))
+			var text = value.AsStringUnsafe();
+			if (_kindByName.TryGetValue(text, out var kind))
 				return kind;
 
 			var names = string.Join(", ", _kindNames.Select(entry => entry.Name));
-			throw new LuaRuntimeException($"{call}: unknown addon type '{text.Value}'. Valid types: {names}, all.");
+			throw options.Error($"unknown addon type '{text}'. Valid types: {names}, all.");
 		}
 
-		private static FileOperation ReadOperation(Dictionary<string, LuaValue> values, string call)
+		private static FileOperation ParseOperation(string text, string subject, string call)
 		{
-			if (!values.TryGetValue("operation", out var value) || value is LuaNil)
-				return FileOperation.Edit;
-
-			return ParseOperation(value, "'operation'", call);
-		}
-
-		private static FileOperation ParseOperation(LuaValue value, string subject, string call)
-		{
-			if (value is not LuaString text)
-				throw new LuaRuntimeException($"{call}: {subject} must be a string.");
-
-			return text.Value.Trim().ToLowerInvariant() switch
+			return text.Trim().ToLowerInvariant() switch
 			{
 				"create" => FileOperation.Create,
 				"edit" => FileOperation.Edit,
 				"delete" => FileOperation.Delete,
 				_ => throw new LuaRuntimeException($"{call}: {subject} must be one of: create, edit, delete.")
 			};
-		}
-
-		private static bool? ReadBool(Dictionary<string, LuaValue> values, string key, string call)
-		{
-			if (!values.TryGetValue(key, out var value) || value is LuaNil)
-				return null;
-
-			if (value is LuaBoolean flag)
-				return flag.Value;
-
-			throw new LuaRuntimeException($"{call}: '{key}' must be a boolean.");
-		}
-
-		private static string? ReadString(Dictionary<string, LuaValue> values, string key, string call)
-		{
-			if (!values.TryGetValue(key, out var value) || value is LuaNil)
-				return null;
-
-			if (value is LuaString text)
-				return string.IsNullOrWhiteSpace(text.Value) ? null : text.Value;
-
-			throw new LuaRuntimeException($"{call}: '{key}' must be a string.");
 		}
 
 		/// <summary>

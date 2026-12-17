@@ -179,191 +179,211 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// <summary>
 		/// Creates a simplex generator.
 		/// </summary>
-		private LuaTuple Simplex(LuaCallingContext ctx, LuaValue[] args)
-			=> Wrap(new SimplexNoise(), args);
+		private LuaValue[] Simplex(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var parameters = ReadParameters(rawArgs, "noise.simplex");
+			return Wrap(new SimplexNoise(), parameters);
+		}
 
 		/// <summary>
 		/// Creates a Voronoi generator, applying its metric, feature and density.
 		/// </summary>
-		private LuaTuple Voronoi(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Voronoi(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var noise = new VoronoiNoise();
-			if (ReadParameters(args) is { } parameters)
+			var parameters = ReadParameters(rawArgs, "noise.voronoi");
+			if (parameters is { } options)
 			{
-				noise.Metric = ParseMetric(parameters.Get("metric"));
-				noise.Feature = ParseFeature(parameters.Get("feature"));
-				if (parameters.Get("points_per_cell") is LuaNumber points)
-					noise.PointsPerCell = Math.Max(1, (int)points.Value);
+				noise.Metric = ParseMetric(options.Get("metric"));
+				noise.Feature = ParseFeature(options.Get("feature"));
+				if (options.Optional<double>("points_per_cell") is { } points)
+					noise.PointsPerCell = Math.Max(1, (int)points);
 			}
 
-			return Wrap(noise, args);
+			return Wrap(noise, parameters);
 		}
 
 		/// <summary>
 		/// Creates a value noise generator.
 		/// </summary>
-		private LuaTuple Value(LuaCallingContext ctx, LuaValue[] args)
-			=> Wrap(new ValueNoise(), args);
+		private LuaValue[] Value(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var parameters = ReadParameters(rawArgs, "noise.value");
+			return Wrap(new ValueNoise(), parameters);
+		}
 
 		/// <summary>
 		/// Creates a white noise generator.
 		/// </summary>
-		private LuaTuple White(LuaCallingContext ctx, LuaValue[] args)
-			=> Wrap(new WhiteNoise(), args);
+		private LuaValue[] White(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var parameters = ReadParameters(rawArgs, "noise.white");
+			return Wrap(new WhiteNoise(), parameters);
+		}
 
 		/// <summary>
 		/// Creates a sine noise generator.
 		/// </summary>
-		private LuaTuple Sine(LuaCallingContext ctx, LuaValue[] args)
-			=> Wrap(new SineNoise(), args);
+		private LuaValue[] Sine(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var parameters = ReadParameters(rawArgs, "noise.sine");
+			return Wrap(new SineNoise(), parameters);
+		}
 
 		/// <summary>
 		/// Creates a checkerboard generator, applying its randomization factor.
 		/// </summary>
-		private LuaTuple Checkerboard(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Checkerboard(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var noise = new CheckerboardNoise();
-			if (ReadParameters(args) is { } parameters && parameters.Get("randomization") is LuaNumber randomization)
-				noise.Randomization = Math.Clamp(randomization.Value, 0.0, 1.0);
+			var parameters = ReadParameters(rawArgs, "noise.checkerboard");
+			if (parameters?.Optional<double>("randomization") is { } randomization)
+				noise.Randomization = Math.Clamp(randomization, 0.0, 1.0);
 
-			return Wrap(noise, args);
+			return Wrap(noise, parameters);
 		}
 
 		/// <summary>
 		/// Creates a Gabor generator, applying its kernel parameters.
 		/// </summary>
-		private LuaTuple Gabor(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Gabor(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var noise = new GaborNoise();
-			if (ReadParameters(args) is { } parameters)
+			var parameters = ReadParameters(rawArgs, "noise.gabor");
+			if (parameters is { } options)
 			{
-				if (parameters.Get("k") is LuaNumber k)
-					noise.K = k.Value;
-				if (parameters.Get("frequency") is LuaNumber frequency)
-					noise.Frequency = frequency.Value;
-				if (parameters.Get("rotation") is LuaNumber rotation)
-					noise.Rotation = rotation.Value;
-				if (parameters.Get("randomize_rotation") is LuaBoolean randomizeRotation)
-					noise.RandomizeRotation = randomizeRotation.Value;
+				if (options.Optional<double>("k") is { } k)
+					noise.K = k;
+				if (options.Optional<double>("frequency") is { } frequency)
+					noise.Frequency = frequency;
+				if (options.Optional<double>("rotation") is { } rotation)
+					noise.Rotation = rotation;
+				if (options.Optional<bool>("randomize_rotation") is { } randomizeRotation)
+					noise.RandomizeRotation = randomizeRotation;
 			}
 
-			return Wrap(noise, args);
+			return Wrap(noise, parameters);
 		}
 
 		/// <summary>
 		/// Lists the factory names.
 		/// </summary>
-		private LuaTuple Generators(LuaCallingContext ctx, LuaValue[] args)
-			=> new(BuildList("simplex", "voronoi", "value", "white", "sine", "checkerboard", "gabor"));
+		private LuaValue[] Generators(LuaCallingContext ctx, LuaValue[] rawArgs)
+			=> [BuildList("simplex", "voronoi", "value", "white", "sine", "checkerboard", "gabor")];
 
 		/// <summary>
 		/// Lists the fractal type names.
 		/// </summary>
-		private LuaTuple Fractals(LuaCallingContext ctx, LuaValue[] args)
-			=> new(BuildList("fbm", "billow", "ridged", "multifractal", "hybrid", "heterogeneous"));
+		private LuaValue[] Fractals(LuaCallingContext ctx, LuaValue[] rawArgs)
+			=> [BuildList("fbm", "billow", "ridged", "multifractal", "hybrid", "heterogeneous")];
 
 		/// <summary>
 		/// Lists the Voronoi distance metrics.
 		/// </summary>
-		private LuaTuple Metrics(LuaCallingContext ctx, LuaValue[] args)
-			=> new(BuildList("euclidean", "manhattan", "chebyshev", "quadratic"));
+		private LuaValue[] Metrics(LuaCallingContext ctx, LuaValue[] rawArgs)
+			=> [BuildList("euclidean", "manhattan", "chebyshev", "quadratic")];
 
 		/// <summary>
 		/// Lists the Voronoi features.
 		/// </summary>
-		private LuaTuple Features(LuaCallingContext ctx, LuaValue[] args)
-			=> new(BuildList("f1", "f2", "f2-f1", "average", "product", "random"));
+		private LuaValue[] Features(LuaCallingContext ctx, LuaValue[] rawArgs)
+			=> [BuildList("f1", "f2", "f2-f1", "average", "product", "random")];
 
 		/// <summary>
 		/// Applies the parameters shared by every generator and wraps the result as user data.
 		/// </summary>
-		private LuaTuple Wrap(NoiseBase noise, LuaValue[] args)
+		private LuaValue[] Wrap(NoiseBase noise, LuaApiOptions? parameters)
 		{
-			if (ReadParameters(args) is { } parameters)
-				ApplyCommon(noise, parameters);
+			if (parameters is { } options)
+				ApplyCommon(noise, options);
 
-			return new LuaTuple(LuaValueConverter.ToLuaValue(new LuaNoise(noise)));
+			return [LuaValueConverter.ToLuaValue(new LuaNoise(noise))];
 		}
 
 		/// <summary>
 		/// Returns the parameter table, when the call passed one.
 		/// </summary>
-		private static LuaTable? ReadParameters(LuaValue[] args)
-			=> args.Length > 0 ? args[0] as LuaTable : null;
+		private static LuaApiOptions? ReadParameters(LuaValue[] rawArgs, string call)
+		{
+			var args = new LuaApiArgs(rawArgs, call, "[params]");
+			return args.OptionalOptions(0);
+		}
 
 		/// <summary>
 		/// Copies the parameters every generator understands onto the instance.
 		/// </summary>
-		private static void ApplyCommon(NoiseBase noise, LuaTable parameters)
+		private static void ApplyCommon(NoiseBase noise, LuaApiOptions parameters)
 		{
-			if (parameters.Get("seed") is LuaNumber seed)
-				noise.Seed = (int)seed.Value;
-			if (parameters.Get("scale") is LuaNumber scale)
-				noise.Scale = scale.Value;
-			if (parameters.Get("scale_x") is LuaNumber scaleX)
-				noise.ScaleX = scaleX.Value;
-			if (parameters.Get("scale_y") is LuaNumber scaleY)
-				noise.ScaleY = scaleY.Value;
-			if (parameters.Get("scale_z") is LuaNumber scaleZ)
-				noise.ScaleZ = scaleZ.Value;
-			if (parameters.Get("scale_w") is LuaNumber scaleW)
-				noise.ScaleW = scaleW.Value;
-			if (parameters.Get("octaves") is LuaNumber octaves)
-				noise.Octaves = Math.Max(0, (int)octaves.Value);
-			if (parameters.Get("persistence") is LuaNumber persistence)
-				noise.Persistence = persistence.Value;
-			if (parameters.Get("lacunarity") is LuaNumber lacunarity)
-				noise.Lacunarity = lacunarity.Value;
-			if (parameters.Get("gain") is LuaNumber gain)
-				noise.Gain = gain.Value;
-			if (parameters.Get("offset") is LuaNumber offset)
-				noise.Offset = offset.Value;
-			if (parameters.Get("h") is LuaNumber h)
-				noise.H = h.Value;
-			if (parameters.Get("lacunarity_offset") is LuaNumber lacunarityOffset)
-				noise.LacunarityOffset = lacunarityOffset.Value;
-			if (parameters.Get("fractal") is LuaString fractal)
-				noise.FractalType = LuaNoise.ParseFractal(fractal.Value);
-			if (parameters.Get("distortion") is LuaNumber distortion)
-				noise.Distortion = distortion.Value;
-			if (parameters.Get("distortion_depth") is LuaNumber distortionDepth)
-				noise.MaxDistortionRecursionDepth = Math.Max(0, (int)distortionDepth.Value);
-			if (parameters.Get("distortion_noise") is LuaUserData { Target: LuaNoise distortionNoise })
+			if (parameters.Optional<double>("seed") is { } seed)
+				noise.Seed = (int)seed;
+			if (parameters.Optional<double>("scale") is { } scale)
+				noise.Scale = scale;
+			if (parameters.Optional<double>("scale_x") is { } scaleX)
+				noise.ScaleX = scaleX;
+			if (parameters.Optional<double>("scale_y") is { } scaleY)
+				noise.ScaleY = scaleY;
+			if (parameters.Optional<double>("scale_z") is { } scaleZ)
+				noise.ScaleZ = scaleZ;
+			if (parameters.Optional<double>("scale_w") is { } scaleW)
+				noise.ScaleW = scaleW;
+			if (parameters.Optional<double>("octaves") is { } octaves)
+				noise.Octaves = Math.Max(0, (int)octaves);
+			if (parameters.Optional<double>("persistence") is { } persistence)
+				noise.Persistence = persistence;
+			if (parameters.Optional<double>("lacunarity") is { } lacunarity)
+				noise.Lacunarity = lacunarity;
+			if (parameters.Optional<double>("gain") is { } gain)
+				noise.Gain = gain;
+			if (parameters.Optional<double>("offset") is { } offset)
+				noise.Offset = offset;
+			if (parameters.Optional<double>("h") is { } h)
+				noise.H = h;
+			if (parameters.Optional<double>("lacunarity_offset") is { } lacunarityOffset)
+				noise.LacunarityOffset = lacunarityOffset;
+			if (parameters.Optional<string>("fractal") is { } fractal)
+				noise.FractalType = LuaNoise.ParseFractal(fractal);
+			if (parameters.Optional<double>("distortion") is { } distortion)
+				noise.Distortion = distortion;
+			if (parameters.Optional<double>("distortion_depth") is { } distortionDepth)
+				noise.MaxDistortionRecursionDepth = Math.Max(0, (int)distortionDepth);
+			if (parameters.Get("distortion_noise").TryUnwrapUserData() is LuaNoise distortionNoise)
 				noise.DistortionNoise = distortionNoise.Source;
 		}
 
 		/// <summary>
 		/// Maps a Lua-facing metric name onto the enum, falling back to Euclidean.
 		/// </summary>
-		private static VoronoiDistanceMetric ParseMetric(LuaValue? value)
+		private static VoronoiDistanceMetric ParseMetric(LuaValue value)
 		{
-			return value is LuaString metric
-				? metric.Value.Trim().ToLowerInvariant() switch
-				{
-					"manhattan" => VoronoiDistanceMetric.Manhattan,
-					"chebyshev" => VoronoiDistanceMetric.Chebyshev,
-					"quadratic" => VoronoiDistanceMetric.Quadratic,
-					_ => VoronoiDistanceMetric.Euclidean
-				}
-				: VoronoiDistanceMetric.Euclidean;
+			if (value.Type != LuaType.String)
+				return VoronoiDistanceMetric.Euclidean;
+
+			return value.AsStringUnsafe().Trim().ToLowerInvariant() switch
+			{
+				"manhattan" => VoronoiDistanceMetric.Manhattan,
+				"chebyshev" => VoronoiDistanceMetric.Chebyshev,
+				"quadratic" => VoronoiDistanceMetric.Quadratic,
+				_ => VoronoiDistanceMetric.Euclidean
+			};
 		}
 
 		/// <summary>
 		/// Maps a Lua-facing feature name onto the enum, falling back to F1.
 		/// </summary>
-		private static VoronoiFeature ParseFeature(LuaValue? value)
+		private static VoronoiFeature ParseFeature(LuaValue value)
 		{
-			return value is LuaString feature
-				? feature.Value.Trim().ToLowerInvariant().Replace(" ", "") switch
-				{
-					"f2" => VoronoiFeature.F2,
-					"f2-f1" or "f2minusf1" => VoronoiFeature.F2MinusF1,
-					"average" or "avg" => VoronoiFeature.Average,
-					"product" => VoronoiFeature.Product,
-					"random" or "randomvalue" or "rnd" => VoronoiFeature.RandomValue,
-					_ => VoronoiFeature.F1
-				}
-				: VoronoiFeature.F1;
+			if (value.Type != LuaType.String)
+				return VoronoiFeature.F1;
+
+			return value.AsStringUnsafe().Trim().ToLowerInvariant().Replace(" ", "") switch
+			{
+				"f2" => VoronoiFeature.F2,
+				"f2-f1" or "f2minusf1" => VoronoiFeature.F2MinusF1,
+				"average" or "avg" => VoronoiFeature.Average,
+				"product" => VoronoiFeature.Product,
+				"random" or "randomvalue" or "rnd" => VoronoiFeature.RandomValue,
+				_ => VoronoiFeature.F1
+			};
 		}
 
 		/// <summary>
@@ -373,7 +393,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var table = new LuaTable();
 			for (var index = 0; index < items.Length; index++)
-				table.Set(index + 1, new LuaString(items[index]));
+				table.Set(index + 1, new LuaValue(items[index]));
 
 			return table;
 		}

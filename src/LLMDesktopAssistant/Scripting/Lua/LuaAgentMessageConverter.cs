@@ -118,27 +118,31 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static List<AgentAttachment> ReadAttachments(LuaValue attachmentsValue)
 		{
 			List<AgentAttachment> attachments = [];
-			foreach (var attachmentValue in (attachmentsValue as LuaTable)?.Values ?? [])
-				attachments.Add(AttachmentFromLua(attachmentValue));
+			if (attachmentsValue.Type == LuaType.Table)
+				foreach (var attachmentValue in attachmentsValue.AsTableUnsafe().Values)
+					attachments.Add(AttachmentFromLua(attachmentValue));
 			return attachments;
 		}
 
 		private static List<AgentToolCall> ReadToolCalls(LuaValue toolCallsValue)
 		{
 			List<AgentToolCall> toolCalls = [];
-			foreach (var toolCallValue in (toolCallsValue as LuaTable)?.Values ?? [])
+			if (toolCallsValue.Type == LuaType.Table)
 			{
-				if (toolCallValue is not LuaTable toolCallTable)
-					throw new LuaRuntimeException("agent task message: every entry of 'tool_calls' must be a table.");
+				foreach (var toolCallValue in toolCallsValue.AsTableUnsafe().Values)
+				{
+					if (toolCallValue.Type != LuaType.Table)
+						throw new LuaRuntimeException("agent task message: every entry of 'tool_calls' must be a table.");
 
-				toolCalls.Add(ToolCallFromLua(toolCallTable));
+					toolCalls.Add(ToolCallFromLua(toolCallValue.AsTableUnsafe()));
+				}
 			}
 			return toolCalls;
 		}
 
 		private static AgentAttachment AttachmentFromLua(LuaValue attachmentValue)
 		{
-			if (attachmentValue is LuaUserData { Target: LuaImage image })
+			if (attachmentValue.TryUnwrapUserData() is LuaImage image)
 				return AgentNativeAttachment.FromBase64(AttachmentKind.Image, image.Format, image.ToBase64(), image);
 
 			throw new LuaRuntimeException("agent task message: unsupported attachment value " + attachmentValue);
@@ -148,18 +152,22 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var attachmentsTable = LuaExtensions.CreateArrayTable();
 			foreach (var attachment in attachments)
-				if (AttachmentToLua(attachment) is { } attachmentValue)
+				if (TryAttachmentToLua(attachment, out var attachmentValue))
 					attachmentsTable.Append(attachmentValue);
 			return attachmentsTable;
 		}
 
-		private static LuaValue? AttachmentToLua(AgentAttachment attachment)
+		private static bool TryAttachmentToLua(AgentAttachment attachment, out LuaValue value)
 		{
 			// Only a Lua image remembers its original userdata; a model-produced attachment has no Lua form.
 			if (attachment is AgentNativeAttachment { Type: AttachmentKind.Image, Source: LuaImage luaImage })
-				return LuaValueConverter.ToLuaValue(luaImage);
+			{
+				value = LuaValueConverter.ToLuaValue(luaImage);
+				return true;
+			}
 
-			return null;
+			value = LuaValue.Nil;
+			return false;
 		}
 
 		private static AgentToolCall ToolCallFromLua(LuaTable toolCallTable)
@@ -171,7 +179,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var resultSuccess = toolCallTable.Get("result_success");
 			var resultContent = toolCallTable.Get("result_content").ToString();
 			var attachments = ReadAttachments(toolCallTable.Get("result_attachments"));
-			var success = resultSuccess is LuaNil || resultSuccess.ToBoolean();
+			var success = resultSuccess.IsNil || resultSuccess.ToBoolean();
 
 			return new AgentToolCall
 			{

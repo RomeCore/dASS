@@ -53,7 +53,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["version"] = new LuaCallbackFunction((ctx, args) =>
-				new LuaTuple(new LuaString(_version)));
+				[new LuaValue(_version)]);
 
 			return null;
 		}

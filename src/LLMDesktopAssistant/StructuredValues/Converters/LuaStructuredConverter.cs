@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using AsyncLua;
 using AsyncLua.Interpreting;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Scripting.Lua;
@@ -16,7 +17,7 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 	/// AsyncLua <see cref="LuaValue"/> values.
 	/// </summary>
 	/// <remarks>
-	/// Lua has no null value: nulls are represented as <see cref="LuaNil"/>, and assigning nil to a
+	/// Lua has no null value: nulls are represented as <see cref="LuaValue.Nil"/>, and assigning nil to a
 	/// table entry removes the entry. As a result, null items of arrays and null values of
 	/// dictionaries are dropped when converting to Lua tables and appear as missing entries when
 	/// converting back.
@@ -36,7 +37,7 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 			IEnumerable<LuaValueNodeConverter>? converters = null)
 		{
 			var array = converters is not null ? converters.ToImmutableArray() : LuaValueNodeConverterRegistry.Converters;
-			return value is null ? LuaNil.Instance : ConvertToLua(value, array);
+			return value is null ? LuaValue.Nil : ConvertToLua(value, array);
 		}
 
 		/// <summary>
@@ -52,14 +53,14 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 		/// When <see langword="null"/>, converters from <see cref="LuaValueNodeConverterRegistry"/> are used.
 		/// </param>
 		/// <returns>
-		/// The immutable node value, or <see langword="null"/> if <paramref name="value"/> is <see langword="null"/>
-		/// or, in tolerant mode, the value itself is not representable.
+		/// The immutable node value, or <see langword="null"/> when <paramref name="value"/> is not representable
+		/// in tolerant mode.
 		/// </returns>
-		public static ConstNodeValue? ToConstNodeValue(this LuaValue? value, bool tolerant = false,
+		public static ConstNodeValue? ToConstNodeValue(this LuaValue value, bool tolerant = false,
 			IEnumerable<LuaValueNodeConverter>? converters = null)
 		{
 			var array = converters is not null ? converters.ToImmutableArray() : LuaValueNodeConverterRegistry.Converters;
-			return value is null ? null : ConvertToConst(value, tolerant, array);
+			return ConvertToConst(value, tolerant, array);
 		}
 
 		/// <summary>
@@ -67,7 +68,8 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 		/// </summary>
 		/// <param name="value">The value to convert.</param>
 		/// <returns>
-		/// The reactive node value, or <see langword="null"/> if <paramref name="value"/> is <see langword="null"/>.
+		/// The reactive node value, or <see langword="null"/> when <paramref name="value"/> is not representable
+		/// in tolerant mode.
 		/// </returns>
 		/// <param name="tolerant">
 		/// When <see langword="true"/>, unsupported values (functions, userdata, threads, etc.) are
@@ -77,25 +79,25 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 		/// The converters to use.
 		/// When <see langword="null"/>, converters from <see cref="LuaValueNodeConverterRegistry"/> are used.
 		/// </param>
-		public static ReactiveNodeValue? ToReactiveNodeValue(this LuaValue? value, bool tolerant = false,
+		public static ReactiveNodeValue? ToReactiveNodeValue(this LuaValue value, bool tolerant = false,
 			IEnumerable<LuaValueNodeConverter>? converters = null)
 		{
 			var array = converters is not null ? converters.ToImmutableArray() : LuaValueNodeConverterRegistry.Converters;
-			return value is null ? null : ConvertToReactive(value, tolerant, array);
+			return ConvertToReactive(value, tolerant, array);
 		}
 
 		private static LuaValue ConvertToLua(INodeValue value, ImmutableArray<LuaValueNodeConverter> converters)
 		{
 			foreach (var converter in converters)
-				if (converter.TryConvertToLua(value) is { } result)
+				if (converter.TryConvertToLua(value, out var result))
 					return result;
 
 			return value switch
 			{
-				INodeNullValue or null => LuaNil.Instance,
-				INodeBooleanValue b => LuaBoolean.FromBoolean(b.Value),
-				INodeNumberValue n => new LuaNumber(n.Value),
-				INodeStringValue s => new LuaString(s.Value ?? string.Empty),
+				INodeNullValue or null => LuaValue.Nil,
+				INodeBooleanValue b => LuaValue.FromBoolean(b.Value),
+				INodeNumberValue n => new LuaValue(n.Value),
+				INodeStringValue s => new LuaValue(s.Value ?? string.Empty),
 				INodeArrayValue a => ConvertArrayToLua(a.Items, converters),
 				INodeDictionaryValue d => ConvertDictionaryToLua(d.Items, converters),
 				_ => throw new ArgumentException($"Unsupported structured node value type '{value.GetType().FullName}'.", nameof(value))
@@ -131,18 +133,19 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 					return nodeValue.ToConstNodeValue();
 				}
 
-			switch (value)
+			switch (value.Type)
 			{
-				case LuaNil:
+				case LuaType.Nil:
 					return ConstNodeNullValue.Instance;
-				case LuaBoolean boolean:
-					return new ConstNodeBooleanValue { Value = boolean.Value };
-				case LuaNumber number:
-					return new ConstNodeNumberValue { Value = number.Value };
-				case LuaString str:
-					return new ConstNodeStringValue { Value = str.Value };
-				case LuaTable table:
+				case LuaType.Boolean:
+					return new ConstNodeBooleanValue { Value = value.AsBooleanUnsafe() };
+				case LuaType.Number:
+					return new ConstNodeNumberValue { Value = value.AsNumberUnsafe() };
+				case LuaType.String:
+					return new ConstNodeStringValue { Value = value.AsStringUnsafe() };
+				case LuaType.Table:
 				{
+					var table = value.AsTableUnsafe();
 					if (table.IsArrayTable())
 					{
 						var items = ImmutableList.CreateBuilder<ConstNodeValue>();
@@ -176,7 +179,7 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 					if (tolerant)
 						return null;
 
-					throw new ArgumentException($"Unsupported Lua value type '{value.GetType().FullName}'.", nameof(value));
+					throw new ArgumentException($"Unsupported Lua value type '{value.TypeName}'.", nameof(value));
 			}
 		}
 
@@ -191,18 +194,19 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 					return nodeValue.ToReactiveNodeValue();
 				}
 
-			switch (value)
+			switch (value.Type)
 			{
-				case LuaNil:
+				case LuaType.Nil:
 					return new ReactiveNodeNullValue();
-				case LuaBoolean boolean:
-					return new ReactiveNodeBooleanValue { Value = boolean.Value };
-				case LuaNumber number:
-					return new ReactiveNodeNumberValue { Value = number.Value };
-				case LuaString str:
-					return new ReactiveNodeStringValue { Value = str.Value };
-				case LuaTable table:
+				case LuaType.Boolean:
+					return new ReactiveNodeBooleanValue { Value = value.AsBooleanUnsafe() };
+				case LuaType.Number:
+					return new ReactiveNodeNumberValue { Value = value.AsNumberUnsafe() };
+				case LuaType.String:
+					return new ReactiveNodeStringValue { Value = value.AsStringUnsafe() };
+				case LuaType.Table:
 				{
+					var table = value.AsTableUnsafe();
 					if (table.IsArrayTable())
 					{
 						var array = new ReactiveNodeArrayValue();
@@ -232,7 +236,7 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 				default:
 					if (tolerant)
 						return null;
-					throw new ArgumentException($"Unsupported Lua value type '{value.GetType().FullName}'.", nameof(value));
+					throw new ArgumentException($"Unsupported Lua value type '{value.TypeName}'.", nameof(value));
 			}
 		}
 
@@ -242,12 +246,12 @@ namespace LLMDesktopAssistant.StructuredValues.Converters
 		/// </summary>
 		private static string? KeyToString(LuaValue key)
 		{
-			switch (key)
+			switch (key.Type)
 			{
-				case LuaString str:
-					return str.Value;
-				case LuaNumber num:
-					return num.Value.ToString(CultureInfo.InvariantCulture);
+				case LuaType.String:
+					return key.AsStringUnsafe();
+				case LuaType.Number:
+					return key.AsNumberUnsafe().ToString(CultureInfo.InvariantCulture);
 				default:
 					return null;
 			}

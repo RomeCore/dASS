@@ -222,95 +222,96 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private async Task<LuaTuple> SendAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> SendAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.send(options)";
-			EnsureOutsideTurn(call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.send", "options");
+			EnsureOutsideTurn(args.Call);
 
-			var options = Options(args, 0, call);
-			var input = ReadInput(options, call);
-			var generate = GetBoolean(options, "generate") ?? true;
+			var options = args.RequireOptions(0);
+			var input = ReadInput(options);
+			var generate = options.Optional("generate", true);
 
-			await RunAsync(() => _operations.SendUserInputAsync(input, generate, ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			await RunAsync(() => _operations.SendUserInputAsync(input, generate, ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> QueueAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> QueueAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.queue(options)";
+			var args = new LuaApiArgs(rawArgs, "dass.chat.queue", "options");
 
-			var options = Options(args, 0, call);
-			var input = ReadInput(options, call);
-			var generate = GetBoolean(options, "generate") ?? true;
+			var options = args.RequireOptions(0);
+			var input = ReadInput(options);
+			var generate = options.Optional("generate", true);
 
-			await RunAsync(() => _operations.QueueUserInputAsync(input, generate, ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			await RunAsync(() => _operations.QueueUserInputAsync(input, generate, ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> SendOrQueueAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> SendOrQueueAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.send_or_queue(options)";
+			var args = new LuaApiArgs(rawArgs, "dass.chat.send_or_queue", "options");
 
-			var options = Options(args, 0, call);
-			var input = ReadInput(options, call);
-			var generate = GetBoolean(options, "generate") ?? true;
+			var options = args.RequireOptions(0);
+			var input = ReadInput(options);
+			var generate = options.Optional("generate", true);
 
 			if (_executionTokens.ExecutionCancellationToken is not null)
-				await RunAsync(() => _operations.QueueUserInputAsync(input, generate, ctx.CancellationToken), call);
+				await RunAsync(() => _operations.QueueUserInputAsync(input, generate, ctx.CancellationToken), args.Call);
 			else
-				await RunAsync(() => _operations.SendUserInputAsync(input, generate, ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+				await RunAsync(() => _operations.SendUserInputAsync(input, generate, ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> ContinueGenerationAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> ContinueGenerationAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.continue_generation()";
+			const string call = "dass.chat.continue_generation";
 			EnsureOutsideTurn(call);
 
 			await RunAsync(() => _operations.ContinueGenerationAsync(ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> StopAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> StopAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.stop()";
+			const string call = "dass.chat.stop";
 
 			await RunAsync(() => _operations.StopGenerationAsync(ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> StopAndFlushAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> StopAndFlushAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.stop_and_flush()";
+			const string call = "dass.chat.stop_and_flush";
 			EnsureOutsideTurn(call);
 
 			await RunAsync(() => _operations.StopAndFlushAsync(ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> FlushAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> FlushAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.flush([generate])";
+			var args = new LuaApiArgs(rawArgs, "dass.chat.flush", "[generate]");
+			EnsureOutsideTurn(args.Call);
+
+			var generate = args.Optional(0, false);
+
+			await RunAsync(() => _operations.FlushFollowUpsAsync(generate, ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
+		}
+
+		private LuaValue[] IsGenerating(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			return [LuaValue.FromBoolean(_executionTokens.ExecutionCancellationToken is not null)];
+		}
+
+		private async Task<LuaValue[]> WaitForIdleAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var args = new LuaApiArgs(rawArgs, "dass.chat.wait_for_idle", "[timeout_ms]");
+			var call = args.Call;
 			EnsureOutsideTurn(call);
 
-			var generate = args.Length > 0 && args[0] is LuaBoolean value && value.Value;
-
-			await RunAsync(() => _operations.FlushFollowUpsAsync(generate, ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
-		}
-
-		private LuaTuple IsGenerating(LuaCallingContext ctx, LuaValue[] args)
-		{
-			return new LuaTuple(LuaBoolean.FromBoolean(_executionTokens.ExecutionCancellationToken is not null));
-		}
-
-		private async Task<LuaTuple> WaitForIdleAsync(LuaCallingContext ctx, LuaValue[] args)
-		{
-			const string call = "dass.chat.wait_for_idle([timeout_ms])";
-			EnsureOutsideTurn(call);
-
-			int? timeout = args.Length > 0 && args[0] is LuaNumber number && number.Value > 0
-				? (int)number.Value
+			int? timeout = args.Optional<double>(0) is > 0 and var number
+				? (int)number
 				: null;
 
 			try
@@ -318,7 +319,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				if (timeout is null)
 				{
 					await _status.WaitUntilIdleAsync(ctx.CancellationToken);
-					return new LuaTuple(LuaBoolean.True);
+					return [LuaValue.True];
 				}
 
 				using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ctx.CancellationToken);
@@ -327,11 +328,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				try
 				{
 					await _status.WaitUntilIdleAsync(deadline.Token);
-					return new LuaTuple(LuaBoolean.True);
+					return [LuaValue.True];
 				}
 				catch (OperationCanceledException) when (!ctx.CancellationToken.IsCancellationRequested)
 				{
-					return new LuaTuple(LuaBoolean.False);
+					return [LuaValue.False];
 				}
 			}
 			catch (ObjectDisposedException)
@@ -340,69 +341,68 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private async Task<LuaTuple> RegenerateAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> RegenerateAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.regenerate([target])";
-			EnsureOutsideTurn(call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.regenerate", "[target]");
+			EnsureOutsideTurn(args.Call);
 
-			var messageIndex = ResolveMessageIndex(args, 0, call, required: false);
-			await RunAsync(() => _operations.RegenerateMessageAsync(messageIndex, ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			var messageIndex = ResolveMessageIndex(args, 0, required: false);
+			await RunAsync(() => _operations.RegenerateMessageAsync(messageIndex, ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> ResendAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> ResendAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.resend([target])";
-			EnsureOutsideTurn(call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.resend", "[target]");
+			EnsureOutsideTurn(args.Call);
 
-			var messageIndex = ResolveMessageIndex(args, 0, call, required: false);
-			await RunAsync(() => _operations.ResendMessageAsync(messageIndex, ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+			var messageIndex = ResolveMessageIndex(args, 0, required: false);
+			await RunAsync(() => _operations.ResendMessageAsync(messageIndex, ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
 		}
 
-		private async Task<LuaTuple> EditAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> EditAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.edit(target, options)";
-			EnsureOutsideTurn(call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.edit", "target", "options");
+			EnsureOutsideTurn(args.Call);
 
-			var messageIndex = ResolveMessageIndex(args, 0, call, required: true);
-			var options = Options(args, 1, call);
-			var input = ReadInput(options, call);
-			var generate = GetBoolean(options, "generate") ?? true;
+			var messageIndex = ResolveMessageIndex(args, 0, required: true);
+			var options = args.RequireOptions(1);
+			var input = ReadInput(options);
+			var generate = options.Optional("generate", true);
 
 			await RunAsync(() => _operations.SendEditedUserInputAsync(messageIndex, input, generate,
-				ctx.CancellationToken), call);
-			return new LuaTuple(LuaNil.Instance);
+				ctx.CancellationToken), args.Call);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple SwitchBranch(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] SwitchBranch(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.switch_branch(target, branch)";
-			EnsureOutsideTurn(call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.switch_branch", "target", "branch");
+			EnsureOutsideTurn(args.Call);
 			ctx.CancellationToken.ThrowIfCancellationRequested();
 
-			var messageIndex = ResolveMessageIndex(args, 0, call, required: true);
+			var messageIndex = ResolveMessageIndex(args, 0, required: true);
 			var branches = _chat.Messages[messageIndex].AvailableBranchesCount;
 
-			if (args.Length < 2 || args[1] is not LuaNumber branch || branch.Value != Math.Truncate(branch.Value) ||
-				branch.Value < 1 || branch.Value > branches)
+			if (!args[1].TryRead(out double branch) || branch != Math.Truncate(branch) ||
+				branch < 1 || branch > branches)
 			{
-				throw new LuaRuntimeException(
-					$"{call}: 'branch' must be a 1-based number (1..{branches}).");
+				throw args.Error($"'branch' must be a 1-based number (1..{branches}).");
 			}
 
-			_operations.SwitchBranch(messageIndex, (int)branch.Value - 1);
-			return new LuaTuple(LuaNil.Instance);
+			_operations.SwitchBranch(messageIndex, (int)branch - 1);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Delete(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Delete(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.chat.delete([target])";
-			EnsureOutsideTurn(call);
+			var args = new LuaApiArgs(rawArgs, "dass.chat.delete", "[target]");
+			EnsureOutsideTurn(args.Call);
 			ctx.CancellationToken.ThrowIfCancellationRequested();
 
-			_operations.DeleteMessageWithDescendants(ResolveMessageIndex(args, 0, call, required: false));
-			return new LuaTuple(LuaNil.Instance);
+			_operations.DeleteMessageWithDescendants(ResolveMessageIndex(args, 0, required: false));
+			return [LuaValue.Nil];
 		}
 
 		/// <summary>
@@ -440,91 +440,84 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			=> new($"{call}: the calling context belongs to a turn that is already over; " +
 				"run the call through task.without_cancellation(...).");
 
-		private static LuaTable Options(LuaValue[] args, int index, string call)
-		{
-			if (args.Length <= index || args[index] is not LuaTable table)
-				throw new LuaRuntimeException($"{call}: options table expected.");
-
-			return table;
-		}
-
 		/// <summary>
-		/// Resolves a message target: a <c>chat_message</c> handle, a 1-based index, or <see langword="null"/> for the
-		/// last message. The handle wins over the number, because numbers shift after an edit or a delete.
+		/// Resolves a message target: a <c>chat_message</c> handle, a 1-based index, or the last message for nil.
+		/// The handle wins over the number, because numbers shift after an edit or a delete.
 		/// </summary>
-		private int ResolveMessageIndex(LuaValue[] args, int index, string call, bool required)
+		private int ResolveMessageIndex(LuaApiArgs args, int index, bool required)
 		{
-			if (args.Length <= index || args[index] is LuaNil)
+			var target = args[index];
+			if (target.IsNil)
 			{
 				if (required)
-					throw new LuaRuntimeException(
-						$"{call}: 'target' is required: a chat_message handle or a 1-based number.");
+					throw args.Error("'target' is required: a chat_message handle or a 1-based number.");
 
 				if (_chat.Messages.Count == 0)
-					throw new LuaRuntimeException($"{call}: the chat has no messages.");
+					throw args.Error("the chat has no messages.");
 
 				return _chat.Messages.Count - 1;
 			}
 
-			switch (args[index])
+			if (target.TryUnwrapUserData() is LuaChatMessage handle)
 			{
-				case LuaUserData { Target: LuaChatMessage handle }:
-				{
-					var messageIndex = _chat.Messages.IndexOf(handle.Message);
-					if (messageIndex < 0)
-						throw new LuaRuntimeException($"{call}: the message handle is no longer in the chat.");
+				var messageIndex = _chat.Messages.IndexOf(handle.Message);
+				if (messageIndex < 0)
+					throw args.Error("the message handle is no longer in the chat.");
 
-					return messageIndex;
-				}
-				case LuaNumber number:
-				{
-					var messageIndex = (int)number.Value - 1;
-					if (number.Value != Math.Truncate(number.Value) || messageIndex < 0 ||
-						messageIndex >= _chat.Messages.Count)
-					{
-						throw new LuaRuntimeException(
-							$"{call}: the message index {number.Value} is out of range (1..{_chat.Messages.Count}).");
-					}
-
-					return messageIndex;
-				}
-				default:
-					throw new LuaRuntimeException(
-						$"{call}: 'target' must be a chat_message handle, a 1-based number, or nil.");
+				return messageIndex;
 			}
+
+			if (target.Type == LuaType.Number)
+			{
+				var number = target.AsNumberUnsafe();
+				var messageIndex = (int)number - 1;
+				if (number != Math.Truncate(number) || messageIndex < 0 ||
+					messageIndex >= _chat.Messages.Count)
+				{
+					throw args.Error($"the message index {number} is out of range (1..{_chat.Messages.Count}).");
+				}
+
+				return messageIndex;
+			}
+
+			throw args.Error("'target' must be a chat_message handle, a 1-based number, or nil.");
 		}
 
 		/// <summary>
 		/// Builds the user input the operation service inserts, from the Lua options table.
 		/// </summary>
-		private UserInputState ReadInput(LuaTable options, string call)
+		private UserInputState ReadInput(LuaApiOptions options)
 		{
+			var content = options.Optional<string>("content");
+			var sender = options.Optional<string>("sender");
+
 			var state = new UserInputState
 			{
-				Content = GetString(options, "content") ?? string.Empty,
+				Content = string.IsNullOrEmpty(content) ? string.Empty : content,
 				// The default sender is someone who may actually speak: an unavailable user is only kept for history.
-				SenderLogin = GetString(options, "sender") ??
-					_users.GetAvailableLocalUsers().FirstOrDefault()?.Login ??
-					_users.GetLocalUsers().FirstOrDefault()?.Login ?? "user",
-				Visibility = ReadVisibility(options, call),
-				VisibleTo = [.. ReadStrings(options, "visible_to", call)],
-				IsVisibleToWhiteList = GetBoolean(options, "visible_to_white_list") ?? false,
-				CanExecuteCommand = GetBoolean(options, "can_execute_command") ?? true
+				SenderLogin = string.IsNullOrEmpty(sender)
+					? _users.GetAvailableLocalUsers().FirstOrDefault()?.Login ??
+						_users.GetLocalUsers().FirstOrDefault()?.Login ?? "user"
+					: sender,
+				Visibility = ReadVisibility(options),
+				VisibleTo = [.. ReadStrings(options, "visible_to")],
+				IsVisibleToWhiteList = options.Optional("visible_to_white_list", false),
+				CanExecuteCommand = options.Optional("can_execute_command", true)
 			};
 
-			state.Parts = [.. ReadParts(options, call)];
+			state.Parts = [.. ReadParts(options)];
 
 			// The service would happily insert a message with no text and no parts; a script sending nothing is
 			// always a mistake, and an empty user message is hard to spot in the history.
 			if (state.IsEmpty)
-				throw new LuaRuntimeException($"{call}: options.content or options.parts is required.");
+				throw options.Error("content or parts is required.");
 
 			return state;
 		}
 
-		private static MessageVisibility ReadVisibility(LuaTable options, string call)
+		private static MessageVisibility ReadVisibility(LuaApiOptions options)
 		{
-			if (GetString(options, "visibility") is not { Length: > 0 } name)
+			if (options.Optional<string>("visibility") is not { Length: > 0 } name)
 				return MessageVisibility.Always;
 
 			foreach (var (value, kebab) in KebabEnumNames<MessageVisibility>.Names)
@@ -534,44 +527,38 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 
 			var known = string.Join(", ", KebabEnumNames<MessageVisibility>.Names.Values.Order());
-			throw new LuaRuntimeException($"{call}: options.visibility '{name}' is unknown. Expected one of: {known}.");
+			throw options.Error($"visibility '{name}' is unknown. Expected one of: {known}.");
 		}
 
-		private static List<AdditionalMessagePart> ReadParts(LuaTable options, string call)
+		private static List<AdditionalMessagePart> ReadParts(LuaApiOptions options)
 		{
 			List<AdditionalMessagePart> parts = [];
-			if (options.Get("parts") is not LuaTable table)
+			if (options.Optional<LuaTable>("parts") is not { } table)
 				return parts;
 
 			for (int index = 1; index <= table.Length; index++)
 			{
-				if (table.Get(index) is not LuaTable part)
-					throw new LuaRuntimeException($"{call}: options.parts must be an array of tables.");
+				if (!table.Get(index).TryRead(out LuaTable part))
+					throw options.Error("parts must be an array of tables.");
 
-				parts.Add(LuaAttachmentPartOptions.Parse(part, call).Create());
+				parts.Add(LuaAttachmentPartOptions.Parse(new LuaValue(part), options.Call).Create());
 			}
 
 			return parts;
 		}
 
-		private static IEnumerable<string> ReadStrings(LuaTable options, string key, string call)
+		private static IEnumerable<string> ReadStrings(LuaApiOptions options, string key)
 		{
-			if (options.Get(key) is not LuaTable table)
+			if (options.Optional<LuaTable>(key) is not { } table)
 				yield break;
 
 			for (int index = 1; index <= table.Length; index++)
 			{
-				if (table.Get(index) is not LuaString value)
-					throw new LuaRuntimeException($"{call}: options.{key} must be an array of strings.");
+				if (!table.Get(index).TryRead(out string value))
+					throw options.Error($"{key} must be an array of strings.");
 
-				yield return value.Value;
+				yield return value;
 			}
 		}
-
-		private static string? GetString(LuaTable table, string key)
-			=> table.Get(key) is LuaString value && value.Value.Length > 0 ? value.Value : null;
-
-		private static bool? GetBoolean(LuaTable table, string key)
-			=> table.Get(key) is LuaBoolean value ? value.Value : null;
 	}
 }

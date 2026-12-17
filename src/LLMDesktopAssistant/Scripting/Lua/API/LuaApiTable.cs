@@ -194,78 +194,65 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple EmptyArray(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] EmptyArray(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(LuaExtensions.CreateArrayTable());
+			return [LuaExtensions.CreateArrayTable()];
 		}
 
-		private static LuaTuple IsArray(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] IsArray(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.is_array(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.is_array(t): first argument must be a table.");
-			return new LuaTuple(LuaBoolean.FromBoolean(LuaExtensions.IsArrayTable(t)));
+			var args = new LuaApiArgs(rawArgs, "table.is_array", "t");
+			return [LuaValue.FromBoolean(LuaExtensions.IsArrayTable(args.Require<LuaTable>(0)))];
 		}
 
-		private static LuaTuple Contains(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Contains(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.contains(t, value): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.contains(t, value): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.contains", "t", "value");
+			var t = args.Require<LuaTable>(0);
 			var value = args[1];
 
 			foreach (var kv in t.Entries)
 			{
 				if (ValuesEqual(kv.Value, value))
-					return new LuaTuple(LuaBoolean.True);
+					return [LuaValue.True];
 			}
-			return new LuaTuple(LuaBoolean.False);
+			return [LuaValue.False];
 		}
 
-		private static LuaTuple Find(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Find(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.find(t, value): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.find(t, value): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.find", "t", "value");
+			var t = args.Require<LuaTable>(0);
 			var value = args[1];
 
 			foreach (var kv in t.Entries)
 			{
 				if (ValuesEqual(kv.Value, value))
-					return new LuaTuple(kv.Key);
+					return [kv.Key];
 			}
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private static LuaTuple Map(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Map(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.map(t, func): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.map(t, func): first argument must be a table.");
-			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.map(t, func): second argument must be a function.");
+			var args = new LuaApiArgs(rawArgs, "table.map", "t", "func");
+			var t = args.Require<LuaTable>(0);
+			var func = ReadFunction(args, 1);
 
 			var result = new LuaTable();
 			foreach (var kv in t.Entries)
 			{
 				var newVal = func.Invoke(ctx, kv.Value, kv.Key);
-				result.Set(kv.Key, newVal.Count > 0 ? newVal[0] : LuaNil.Instance);
+				result.Set(kv.Key, newVal.Length > 0 ? newVal[0] : LuaValue.Nil);
 			}
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private static LuaTuple Filter(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Filter(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.filter(t, func): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.filter(t, func): first argument must be a table.");
-			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.filter(t, func): second argument must be a function.");
+			var args = new LuaApiArgs(rawArgs, "table.filter", "t", "func");
+			var t = args.Require<LuaTable>(0);
+			var func = ReadFunction(args, 1);
 
 			var isArray = IsArray(t);
 			var result = new LuaTable();
@@ -276,8 +263,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				for (int i = 1; i <= t.Length; i++)
 				{
 					var val = t.Get(i);
-					var keep = func.Invoke(ctx, val, new LuaNumber(i));
-					if (keep.Count > 0 && keep[0] is LuaBoolean bKeep && bKeep.Value)
+					var keep = func.Invoke(ctx, val, new LuaValue((double)i));
+					if (keep.Length > 0 && keep[0].Type == LuaType.Boolean && keep[0].AsBooleanUnsafe())
 					{
 						result[idx] = val;
 						idx++;
@@ -289,12 +276,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				foreach (var kv in t.Entries)
 				{
 					var keep = func.Invoke(ctx, kv.Value, kv.Key);
-					if (keep.Count > 0 && keep[0] is LuaBoolean bKeep && bKeep.Value)
+					if (keep.Length > 0 && keep[0].Type == LuaType.Boolean && keep[0].AsBooleanUnsafe())
 						result.Set(kv.Key, kv.Value);
 				}
 			}
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
 		private static bool IsArray(LuaTable t)
@@ -308,60 +295,47 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			for (int i = 1; i <= len; i++)
 			{
-				if (t.Get(i) is LuaNil)
+				if (t.Get(i).IsNil)
 					return false;
 			}
 			foreach (var kv in t.Entries)
 			{
-				if (kv.Key is not LuaNumber)
+				if (kv.Key.Type != LuaType.Number)
 					return false;
 			}
 			return true;
 		}
 
-		private static LuaTuple Reduce(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Reduce(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-				throw new LuaRuntimeException("table.reduce(t, func, initial): at least 3 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.reduce(t, func, initial): first argument must be a table.");
-			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.reduce(t, func, initial): second argument must be a function.");
+			var args = new LuaApiArgs(rawArgs, "table.reduce", "t", "func", "initial");
+			var t = args.Require<LuaTable>(0);
+			var func = ReadFunction(args, 1);
 			var acc = args[2];
 
 			foreach (var kv in t.Entries)
 			{
 				var result = func.Invoke(ctx, acc, kv.Value, kv.Key);
-				acc = result.Count > 0 ? result[0] : LuaNil.Instance;
+				acc = result.Length > 0 ? result[0] : LuaValue.Nil;
 			}
-			return new LuaTuple(acc);
+			return [acc];
 		}
 
-		private static LuaTuple Slice(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Slice(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.slice(t, start, [end]): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.slice(t, start, [end]): first argument must be a table.");
-			if (args[1] is not LuaNumber startVal)
-				throw new LuaRuntimeException("table.slice(t, start, [end]): start must be a number.");
-			int start = (int)startVal.Value;
+			var args = new LuaApiArgs(rawArgs, "table.slice", "t", "start", "[end]");
+			var t = args.Require<LuaTable>(0);
+			int start = (int)args.Require<double>(1);
 
 			int len = t.Length;
-			int end = len;
-			if (args.Length > 2 && args[2] is not LuaNil)
-			{
-				if (args[2] is not LuaNumber endVal)
-					throw new LuaRuntimeException("table.slice(t, start, [end]): end must be a number.");
-				end = (int)endVal.Value;
-			}
+			int end = (int)args.Optional(2, (double)len);
 
 			if (start < 1) start = 1;
 			if (end > len) end = len;
 
 			var result = new LuaTable();
 			if (start > end)
-				return new LuaTuple(result);
+				return [result];
 
 			int idx = 1;
 			for (int i = start; i <= end; i++)
@@ -369,15 +343,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				result[idx] = t.Get(i);
 				idx++;
 			}
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private static LuaTuple Keys(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Keys(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.keys(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.keys(t): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.keys", "t");
+			var t = args.Require<LuaTable>(0);
 
 			var result = new LuaTable();
 			int idx = 1;
@@ -386,15 +358,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				result[idx] = kv.Key;
 				idx++;
 			}
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private static LuaTuple Values(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Values(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.values(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.values(t): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.values", "t");
+			var t = args.Require<LuaTable>(0);
 
 			var result = new LuaTable();
 			int idx = 1;
@@ -403,133 +373,120 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				result[idx] = kv.Value;
 				idx++;
 			}
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private static LuaTuple Merge(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Merge(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.merge(t1, t2): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t1 || args[1] is not LuaTable t2)
-				throw new LuaRuntimeException("table.merge(t1, t2): both arguments must be tables.");
+			var args = new LuaApiArgs(rawArgs, "table.merge", "t1", "t2");
+			var t1 = args.Require<LuaTable>(0);
+			var t2 = args.Require<LuaTable>(1);
 
-			return new LuaTuple(t1.DeepMergeWith(t2));
+			return [t1.DeepMergeWith(t2)];
 		}
 
-		private static LuaTuple Clone(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Clone(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.clone(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.clone(t): first argument must be a table.");
-
-			return new LuaTuple(t.ShallowClone());
+			var args = new LuaApiArgs(rawArgs, "table.clone", "t");
+			return [args.Require<LuaTable>(0).ShallowClone()];
 		}
 
-		private static LuaTuple DeepClone(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] DeepClone(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.deep_clone(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.deep_clone(t): first argument must be a table.");
-
-			return new LuaTuple(t.DeepClone());
+			var args = new LuaApiArgs(rawArgs, "table.deep_clone", "t");
+			return [args.Require<LuaTable>(0).DeepClone()];
 		}
 
-		private static LuaTuple IsEmpty(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] IsEmpty(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.is_empty(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.is_empty(t): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.is_empty", "t");
+			var t = args.Require<LuaTable>(0);
 
 			foreach (var _ in t.Entries)
-				return new LuaTuple(LuaBoolean.False);
-			return new LuaTuple(LuaBoolean.True);
+				return [LuaValue.False];
+			return [LuaValue.True];
 		}
 
-		private static LuaTuple Size(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Size(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.size(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.size(t): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.size", "t");
+			var t = args.Require<LuaTable>(0);
 
 			int count = 0;
 			foreach (var _ in t.Entries)
 				count++;
-			return new LuaTuple(new LuaNumber(count));
+			return [new LuaValue(count)];
 		}
 
-		private static LuaTuple First(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] First(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.first(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.first(t): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.first", "t");
+			var t = args.Require<LuaTable>(0);
 			if (t.Length == 0)
-				return new LuaTuple(LuaNil.Instance);
-			return new LuaTuple(t.Get(1));
+				return [LuaValue.Nil];
+			return [t.Get(1)];
 		}
 
-		private static LuaTuple Last(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Last(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("table.last(t): at least 1 argument expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.last(t): first argument must be a table.");
+			var args = new LuaApiArgs(rawArgs, "table.last", "t");
+			var t = args.Require<LuaTable>(0);
 			int len = t.Length;
 			if (len == 0)
-				return new LuaTuple(LuaNil.Instance);
-			return new LuaTuple(t.Get(len));
+				return [LuaValue.Nil];
+			return [t.Get(len)];
 		}
 
-		private static LuaTuple Each(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Each(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.each(t, func): at least 2 arguments expected.");
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("table.each(t, func): first argument must be a table.");
-			if (args[1] is not LuaFunction func)
-				throw new LuaRuntimeException("table.each(t, func): second argument must be a function.");
+			var args = new LuaApiArgs(rawArgs, "table.each", "t", "func");
+			var t = args.Require<LuaTable>(0);
+			var func = ReadFunction(args, 1);
 
 			foreach (var kv in t.Entries)
 				func.Invoke(ctx, kv.Value, kv.Key);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private static LuaTuple Times(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Times(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("table.repeat(element, count): at least 2 arguments expected.");
-			
-			if (args[1] is not LuaNumber countVal)
-				throw new LuaRuntimeException("table.repeat(element, count): count must be a number.");
-			
-			int count = (int)countVal.Value;
+			var args = new LuaApiArgs(rawArgs, "table.repeat", "element", "count");
+			int count = (int)args.Require<double>(1);
 			if (count < 0)
-				throw new LuaRuntimeException("table.repeat(element, count): count must be >= 0.");
+				throw args.Error("argument 2 (count) must be >= 0.");
 
 			var element = args[0];
 			var result = new LuaTable();
 			for (int i = 1; i <= count; i++)
 				result[i] = element;
-			return new LuaTuple(result);
+			return [result];
 		}
 
 		// --- Helper ---
 
+		private static LuaFunction ReadFunction(LuaApiArgs args, int index)
+		{
+			if (args[index].Type != LuaType.Function)
+				throw args.Error($"argument {index + 1} (func) must be a function.");
+
+			return args[index].AsFunctionUnsafe();
+		}
+
 		private static bool ValuesEqual(LuaValue a, LuaValue b)
 		{
-			if (a is LuaNil)
-				return b is LuaNil;
-			if (a is LuaBoolean boolA && b is LuaBoolean boolB)
-				return boolA.Value == boolB.Value;
-			if (a is LuaNumber numA && b is LuaNumber numB)
-				return numA.Value == numB.Value;
-			if (a is LuaString strA && b is LuaString strB)
-				return strA.Value == strB.Value;
-			return a.Equals(b);
+			if (a.IsNil)
+				return b.IsNil;
+
+			if (a.Type != b.Type)
+				return false;
+
+			return a.Type switch
+			{
+				LuaType.Boolean => a.AsBooleanUnsafe() == b.AsBooleanUnsafe(),
+				LuaType.Number => a.AsNumberUnsafe() == b.AsNumberUnsafe(),
+				LuaType.String => a.AsStringUnsafe() == b.AsStringUnsafe(),
+				_ => a.Equals(b),
+			};
 		}
 	}
 }

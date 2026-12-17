@@ -3,6 +3,7 @@ using AsyncLua.Values;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.LLM.MVVM.Additional.Chat;
 using LLMDesktopAssistant.LLM.MVVM.Additional.Tool;
+using LLMDesktopAssistant.Scripting.Lua.API;
 using LLMDesktopAssistant.Utils.Attachments;
 
 namespace LLMDesktopAssistant.Scripting.Lua
@@ -115,17 +116,18 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <summary>
 		/// Parses the argument the script passed in the options position.
 		/// </summary>
-		/// <param name="value">The options table, <c>nil</c>, or <see langword="null"/> when nothing was passed.</param>
+		/// <param name="value">The options table, or <c>nil</c> when nothing was passed.</param>
 		/// <param name="call">The Lua call being executed, for the error message.</param>
 		/// <exception cref="LuaRuntimeException">The options table is malformed.</exception>
-		public static LuaAttachmentDataOptions Parse(object? value, string call)
+		public static LuaAttachmentDataOptions Parse(LuaValue value, string call)
 		{
-			if (value is null or LuaNil)
+			if (value.IsNil)
 				return new LuaAttachmentDataOptions();
 
-			var table = OpenTable(value, call, _allowedKeys, "options must be a table.");
+			var options = new LuaApiOptions(call,
+				OpenTable(value, call, _allowedKeys, "options must be a table."), "options");
 
-			var surface = ReadString(table, "surface", call);
+			var surface = options.Optional<string>("surface");
 			bool isRail = string.Equals(surface, RailSurface, StringComparison.Ordinal);
 			bool isOverlay = string.Equals(surface, OverlaySurface, StringComparison.Ordinal);
 			bool isTab = string.Equals(surface, TabSurface, StringComparison.Ordinal);
@@ -136,17 +138,17 @@ namespace LLMDesktopAssistant.Scripting.Lua
 					$"{call}: options.surface '{surface}' is unknown. " +
 					$"Supported: \"{RailSurface}\", \"{OverlaySurface}\", \"{TabSurface}\", \"{HeaderSurface}\".");
 
-			var horizontal = table.Get("horizontal");
-			var vertical = table.Get("vertical");
-			var title = ReadString(table, "title", call);
-			var closeable = ReadBool(table, "closeable", call);
-			var icon = ReadString(table, "icon", call);
-			var left = ReadFraction(table, "left", call);
-			var top = ReadFraction(table, "top", call);
-			var width = ReadFraction(table, "width", call);
-			var height = ReadFraction(table, "height", call);
+			var horizontal = options.Optional<string>("horizontal");
+			var vertical = options.Optional<string>("vertical");
+			var title = options.Optional<string>("title");
+			var closeable = options.Optional<bool>("closeable");
+			var icon = options.Optional<string>("icon");
+			var left = ReadFraction(options, "left", call);
+			var top = ReadFraction(options, "top", call);
+			var width = ReadFraction(options, "width", call);
+			var height = ReadFraction(options, "height", call);
 
-			if (!isRail && (horizontal is not LuaNil || vertical is not LuaNil))
+			if (!isRail && (horizontal is not null || vertical is not null))
 				throw new LuaRuntimeException(
 					$"{call}: options.horizontal and options.vertical require options.surface = \"{RailSurface}\".");
 
@@ -181,14 +183,14 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			return new LuaAttachmentDataOptions
 			{
-				Visible = ReadBool(table, "visible", call),
-				Temporary = ReadBool(table, "temporary", call),
-				ReplacementKey = ReadString(table, "replacement_key", call),
+				Visible = options.Optional<bool>("visible"),
+				Temporary = options.Optional<bool>("temporary"),
+				ReplacementKey = options.Optional<string>("replacement_key"),
 				Surface = surface,
-				Horizontal = horizontal is LuaNil
+				Horizontal = horizontal is null
 					? ChatInputRailHorizontalPlacement.Left
 					: ReadHorizontal(horizontal, call),
-				Vertical = vertical is LuaNil
+				Vertical = vertical is null
 					? ChatInputRailVerticalPlacement.Bottom
 					: ReadVertical(vertical, call),
 				Title = title,
@@ -311,30 +313,24 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			return false;
 		}
 
-		private static ChatInputRailHorizontalPlacement ReadHorizontal(LuaValue value, string call)
+		private static ChatInputRailHorizontalPlacement ReadHorizontal(string name, string call)
 		{
-			if (value is LuaString name)
-			{
-				if (string.Equals(name.Value, "left", StringComparison.OrdinalIgnoreCase))
-					return ChatInputRailHorizontalPlacement.Left;
+			if (string.Equals(name, "left", StringComparison.OrdinalIgnoreCase))
+				return ChatInputRailHorizontalPlacement.Left;
 
-				if (string.Equals(name.Value, "right", StringComparison.OrdinalIgnoreCase))
-					return ChatInputRailHorizontalPlacement.Right;
-			}
+			if (string.Equals(name, "right", StringComparison.OrdinalIgnoreCase))
+				return ChatInputRailHorizontalPlacement.Right;
 
 			throw new LuaRuntimeException($"{call}: options.horizontal must be \"left\" or \"right\".");
 		}
 
-		private static ChatInputRailVerticalPlacement ReadVertical(LuaValue value, string call)
+		private static ChatInputRailVerticalPlacement ReadVertical(string name, string call)
 		{
-			if (value is LuaString name)
-			{
-				if (string.Equals(name.Value, "top", StringComparison.OrdinalIgnoreCase))
-					return ChatInputRailVerticalPlacement.Top;
+			if (string.Equals(name, "top", StringComparison.OrdinalIgnoreCase))
+				return ChatInputRailVerticalPlacement.Top;
 
-				if (string.Equals(name.Value, "bottom", StringComparison.OrdinalIgnoreCase))
-					return ChatInputRailVerticalPlacement.Bottom;
-			}
+			if (string.Equals(name, "bottom", StringComparison.OrdinalIgnoreCase))
+				return ChatInputRailVerticalPlacement.Bottom;
 
 			throw new LuaRuntimeException($"{call}: options.vertical must be \"top\" or \"bottom\".");
 		}
@@ -343,13 +339,15 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Reads a fraction member: a number in 0..1, or <see langword="null"/> when the script did not set it.
 		/// </summary>
 		/// <exception cref="LuaRuntimeException">The member holds a value of another type or outside the range.</exception>
-		private static double? ReadFraction(LuaTable table, string key, string call)
-			=> table.Get(key) switch
-			{
-				LuaNil => null,
-				LuaNumber number when number.Value is >= 0 and <= 1 => number.Value,
-				LuaNumber => throw new LuaRuntimeException($"{call}: options.{key} must be between 0 and 1."),
-				_ => throw new LuaRuntimeException($"{call}: options.{key} must be a number between 0 and 1.")
-			};
+		private static double? ReadFraction(LuaApiOptions options, string key, string call)
+		{
+			if (options.Optional<double>(key) is not { } number)
+				return null;
+
+			if (number is >= 0 and <= 1)
+				return number;
+
+			throw new LuaRuntimeException($"{call}: options.{key} must be between 0 and 1.");
+		}
 	}
 }

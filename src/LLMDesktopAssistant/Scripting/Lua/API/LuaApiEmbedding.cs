@@ -237,19 +237,19 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private async Task<LuaTuple> GenerateAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> GenerateAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string signature = "dass.embedding.generate(text)";
-
-			if (args.Length == 0 || args[0] is not LuaString text || string.IsNullOrWhiteSpace(text.Value))
-				throw new LuaRuntimeException($"{signature}: the argument must be a non-empty string.");
+			var args = new LuaApiArgs(rawArgs, "dass.embedding.generate", "text");
+			var text = args.Require<string>(0);
+			if (string.IsNullOrWhiteSpace(text))
+				throw args.Error("argument 1 (text) must be a non-empty string.");
 
 			var model = ResolveModel();
 
 			try
 			{
-				var result = await model.EmbedAsync(text.Value, cancellationToken: ctx.CancellationToken);
-				return new LuaTuple(LuaEmbeddingHandle.Wrap(Stamp(result.Embedding, result.Model)));
+				var result = await model.EmbedAsync(text, cancellationToken: ctx.CancellationToken);
+				return [LuaEmbeddingHandle.Wrap(Stamp(result.Embedding, result.Model))];
 			}
 			catch (OperationCanceledException)
 			{
@@ -257,24 +257,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
-		private async Task<LuaTuple> GenerateBatchAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> GenerateBatchAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string signature = "dass.embedding.generate_batch(texts)";
-
-			if (args.Length == 0 || args[0] is not LuaTable table || table.Length == 0)
-				throw new LuaRuntimeException($"{signature}: the argument must be a non-empty array of strings.");
+			var args = new LuaApiArgs(rawArgs, "dass.embedding.generate_batch", "texts");
+			var table = args.Require<LuaTable>(0);
+			if (table.Length == 0)
+				throw args.Error("argument 1 (texts) must be a non-empty array of strings.");
 
 			var texts = new List<string>(table.Length);
 			for (int i = 1; i <= table.Length; i++)
 			{
-				if (table.Get(i) is not LuaString text || string.IsNullOrWhiteSpace(text.Value))
-					throw new LuaRuntimeException($"{signature}: item {i} must be a non-empty string.");
+				if (!table.Get(i).TryRead(out string text) || string.IsNullOrWhiteSpace(text))
+					throw args.Error($"item {i} must be a non-empty string.");
 
-				texts.Add(text.Value);
+				texts.Add(text);
 			}
 
 			var model = ResolveModel();
@@ -287,7 +287,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				for (int i = 0; i < result.Count; i++)
 					embeddings.Set(i + 1, LuaEmbeddingHandle.Wrap(Stamp(result[i], result.Model)));
 
-				return new LuaTuple(embeddings);
+				return [embeddings];
 			}
 			catch (OperationCanceledException)
 			{
@@ -295,77 +295,75 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
-		private static LuaTuple FromTable(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] FromTable(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string signature = "dass.embedding.from_table(values)";
-
-			if (args.Length == 0 || args[0] is not LuaTable table)
-				throw new LuaRuntimeException($"{signature}: the argument must be an array of numbers.");
+			var args = new LuaApiArgs(rawArgs, "dass.embedding.from_table", "values");
+			var table = args.Require<LuaTable>(0);
 
 			var length = table.Length;
 			if (length == 0)
-				throw new LuaRuntimeException($"{signature}: the array must not be empty.");
+				throw args.Error("the array must not be empty.");
 
 			var values = new float[length];
 			for (int i = 1; i <= length; i++)
 			{
-				if (table.Get(i) is not LuaNumber number)
-					throw new LuaRuntimeException($"{signature}: item {i} must be a number.");
-				if (double.IsNaN(number.Value) || double.IsInfinity(number.Value))
-					throw new LuaRuntimeException($"{signature}: item {i} must be finite.");
+				if (!table.Get(i).TryRead(out double number))
+					throw args.Error($"item {i} must be a number.");
+				if (double.IsNaN(number) || double.IsInfinity(number))
+					throw args.Error($"item {i} must be finite.");
 
-				values[i - 1] = (float)number.Value;
+				values[i - 1] = (float)number;
 			}
 
-			return new LuaTuple(LuaEmbeddingHandle.Wrap(new Embedding(values)));
+			return [LuaEmbeddingHandle.Wrap(new Embedding(values))];
 		}
 
-		private static LuaTuple Cosine(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Cosine(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (first, second) = ReadPair(args, "dass.embedding.cosine(a, b)");
-			return new LuaTuple(new LuaNumber(LuaEmbeddingHandle.CosineOf(first, second)));
+			var (first, second) = ReadPair(rawArgs, "dass.embedding.cosine");
+			return [new LuaValue(LuaEmbeddingHandle.CosineOf(first, second))];
 		}
 
-		private static LuaTuple Dot(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Dot(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (first, second) = ReadPair(args, "dass.embedding.dot(a, b)");
-			return new LuaTuple(new LuaNumber(LuaEmbeddingHandle.DotOf(first, second)));
+			var (first, second) = ReadPair(rawArgs, "dass.embedding.dot");
+			return [new LuaValue(LuaEmbeddingHandle.DotOf(first, second))];
 		}
 
-		private static LuaTuple Euclidean(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Euclidean(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (first, second) = ReadPair(args, "dass.embedding.euclidean(a, b)");
-			return new LuaTuple(new LuaNumber(LuaEmbeddingHandle.EuclideanOf(first, second)));
+			var (first, second) = ReadPair(rawArgs, "dass.embedding.euclidean");
+			return [new LuaValue(LuaEmbeddingHandle.EuclideanOf(first, second))];
 		}
 
-		private static LuaTuple Manhattan(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Manhattan(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (first, second) = ReadPair(args, "dass.embedding.manhattan(a, b)");
-			return new LuaTuple(new LuaNumber(LuaEmbeddingHandle.ManhattanOf(first, second)));
+			var (first, second) = ReadPair(rawArgs, "dass.embedding.manhattan");
+			return [new LuaValue(LuaEmbeddingHandle.ManhattanOf(first, second))];
 		}
 
-		private LuaTuple Model(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Model(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var configured = ConfiguredModelName();
 			if (configured is null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			return new LuaTuple(new LuaString(BaseModelName(configured)));
+			return [new LuaValue(BaseModelName(configured))];
 		}
 
-		private LuaTuple ModelFullname(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] ModelFullname(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var configured = ConfiguredModelName();
-			return new LuaTuple(configured is null ? LuaNil.Instance : new LuaString(configured));
+			return [configured is null ? LuaValue.Nil : new LuaValue(configured)];
 		}
 
-		private async Task<LuaTuple> DbOpenAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> DbOpenAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (path, name) = ResolveDatabase(args, "dass.embedding.db_open(name_or_path, [mode])");
+			var (path, name) = ResolveDatabase(rawArgs, "dass.embedding.db_open");
 			var model = ResolveModel();
 
 			try
@@ -373,7 +371,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				await databaseManager.OpenAsync(path, model, ctx.CancellationToken);
 
 				var handle = new LuaEmbeddingDatabaseHandle(databaseManager, modelManager, chatSettings, path, name);
-				return new LuaTuple(LuaEmbeddingDatabaseHandle.Wrap(handle));
+				return [LuaEmbeddingDatabaseHandle.Wrap(handle)];
 			}
 			catch (OperationCanceledException)
 			{
@@ -381,23 +379,23 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
-		private LuaTuple DbExists(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] DbExists(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (path, _) = ResolveDatabase(args, "dass.embedding.db_exists(name_or_path, [mode])");
+			var (path, _) = ResolveDatabase(rawArgs, "dass.embedding.db_exists");
 			var exists = File.Exists(Path.Combine(path, "metadata.json"));
-			return new LuaTuple(LuaBoolean.FromBoolean(exists));
+			return [LuaValue.FromBoolean(exists)];
 		}
 
-		private LuaTuple DbList(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] DbList(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var table = LuaExtensions.CreateArrayTable();
 
 			if (!Directory.Exists(Directories.EmbeddingDatabases))
-				return new LuaTuple(table);
+				return [table];
 
 			int index = 1;
 			foreach (var directory in Directory.EnumerateDirectories(Directories.EmbeddingDatabases).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
@@ -408,24 +406,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				table.Set(index++, new LuaTable
 				{
-					["name"] = new LuaString(Path.GetFileName(directory)),
-					["model"] = new LuaString(info.Model),
-					["count"] = new LuaNumber(info.Active),
-					["dimensions"] = new LuaNumber(info.Dimensions),
+					["name"] = new LuaValue(Path.GetFileName(directory)),
+					["model"] = new LuaValue(info.Model),
+					["count"] = new LuaValue(info.Active),
+					["dimensions"] = new LuaValue(info.Dimensions),
 				});
 			}
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private async Task<LuaTuple> DbDropAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> DbDropAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var (path, _) = ResolveDatabase(args, "dass.embedding.db_drop(name_or_path, [mode])");
+			var (path, _) = ResolveDatabase(rawArgs, "dass.embedding.db_drop");
 
 			try
 			{
 				var dropped = await databaseManager.DropAsync(path, ctx.CancellationToken);
-				return new LuaTuple(LuaBoolean.FromBoolean(dropped));
+				return [LuaValue.FromBoolean(dropped)];
 			}
 			catch (OperationCanceledException)
 			{
@@ -433,40 +431,35 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				return new LuaTuple(LuaNil.Instance, new LuaString(ex.Message));
+				return [LuaValue.Nil, new LuaValue(ex.Message)];
 			}
 		}
 
 		/// <summary>
 		/// Resolves <c>name_or_path</c> and the optional mode into an absolute database directory.
 		/// </summary>
-		private (string Path, string? Name) ResolveDatabase(LuaValue[] args, string signature)
+		private (string Path, string? Name) ResolveDatabase(LuaValue[] rawArgs, string call)
 		{
-			if (args.Length == 0 || args[0] is not LuaString value || string.IsNullOrWhiteSpace(value.Value))
-				throw new LuaRuntimeException($"{signature}: the first argument must be a non-empty string.");
+			var args = new LuaApiArgs(rawArgs, call, "name_or_path", "[mode]");
+			var value = args.Require<string>(0);
+			if (string.IsNullOrWhiteSpace(value))
+				throw args.Error("argument 1 (name_or_path) must be a non-empty string.");
 
-			var mode = "name";
-			if (args.Length > 1 && args[1] is not LuaNil)
-			{
-				if (args[1] is not LuaString modeValue)
-					throw new LuaRuntimeException($"{signature}: mode must be the string \"name\" or \"path\".");
-
-				mode = modeValue.Value.Trim().ToLowerInvariant();
-			}
+			var mode = args.Optional(1, "name").Trim().ToLowerInvariant();
 
 			if (mode == "name")
 			{
-				var name = value.Value.Trim();
+				var name = value.Trim();
 				if (name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0 || Path.IsPathRooted(name))
-					throw new LuaRuntimeException($"{signature}: the database name must be a single path segment.");
+					throw args.Error("the database name must be a single path segment.");
 
 				return (Path.GetFullPath(Path.Combine(Directories.EmbeddingDatabases, name)), name);
 			}
 
 			if (mode == "path")
-				return (workingDirectory.GetFullPath(value.Value), null);
+				return (workingDirectory.GetFullPath(value), null);
 
-			throw new LuaRuntimeException($"{signature}: mode must be \"name\" or \"path\".");
+			throw args.Error("mode must be \"name\" or \"path\".");
 		}
 
 		/// <summary>
@@ -515,12 +508,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private static Embedding Stamp(Embedding embedding, LLModelDescriptor descriptor) =>
 			new(embedding.Vector, descriptor);
 
-		private static (Embedding First, Embedding Second) ReadPair(LuaValue[] args, string signature)
+		private static (Embedding First, Embedding Second) ReadPair(LuaValue[] rawArgs, string call)
 		{
-			if (args.Length < 2 ||
-				args[0] is not LuaUserData first || first.Target is not LuaEmbeddingHandle firstHandle ||
-				args[1] is not LuaUserData second || second.Target is not LuaEmbeddingHandle secondHandle)
-				throw new LuaRuntimeException($"{signature}: two embedding handles expected.");
+			var args = new LuaApiArgs(rawArgs, call, "a", "b");
+			if (args[0].TryUnwrapUserData() is not LuaEmbeddingHandle firstHandle ||
+				args[1].TryUnwrapUserData() is not LuaEmbeddingHandle secondHandle)
+			{
+				throw args.Error("two embedding handles expected.");
+			}
 
 			return (firstHandle.Value, secondHandle.Value);
 		}

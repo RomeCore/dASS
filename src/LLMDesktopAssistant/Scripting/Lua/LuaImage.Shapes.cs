@@ -20,7 +20,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Fills a rectangle, clipping the part outside the image.
 		/// </summary>
 		public void FillRect(int x, int y, int width, int height, string color)
-			=> FillRectCore(x, y, width, height, ReadColor(new LuaString(color), "image:fill_rect(...)"));
+			=> FillRectCore(x, y, width, height, ReadColor(new LuaValue(color), "image:fill_rect(...)"));
 
 		/// <summary>
 		/// Fills a rectangle with the given channels.
@@ -32,7 +32,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Strokes the outline of a rectangle.
 		/// </summary>
 		public void DrawRect(int x, int y, int width, int height, string color, int thickness = 1)
-			=> DrawRectCore(x, y, width, height, ReadColor(new LuaString(color), "image:draw_rect(...)"), thickness);
+			=> DrawRectCore(x, y, width, height, ReadColor(new LuaValue(color), "image:draw_rect(...)"), thickness);
 
 		/// <summary>
 		/// Strokes the outline of a rectangle with the given channels.
@@ -44,7 +44,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Fills a circle.
 		/// </summary>
 		public void FillCircle(int x, int y, int radius, string color)
-			=> FillCircleCore(x, y, radius, ReadColor(new LuaString(color), "image:fill_circle(...)"));
+			=> FillCircleCore(x, y, radius, ReadColor(new LuaValue(color), "image:fill_circle(...)"));
 
 		/// <summary>
 		/// Fills a circle with the given channels.
@@ -56,7 +56,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Strokes a circle.
 		/// </summary>
 		public void DrawCircle(int x, int y, int radius, string color, int thickness = 1)
-			=> DrawCircleCore(x, y, radius, ReadColor(new LuaString(color), "image:draw_circle(...)"), thickness);
+			=> DrawCircleCore(x, y, radius, ReadColor(new LuaValue(color), "image:draw_circle(...)"), thickness);
 
 		/// <summary>
 		/// Strokes a circle with the given channels.
@@ -68,7 +68,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Fills an axis-aligned ellipse with the given radii.
 		/// </summary>
 		public void FillEllipse(int x, int y, int radiusX, int radiusY, string color)
-			=> FillEllipseCore(x, y, radiusX, radiusY, ReadColor(new LuaString(color), "image:fill_ellipse(...)"));
+			=> FillEllipseCore(x, y, radiusX, radiusY, ReadColor(new LuaValue(color), "image:fill_ellipse(...)"));
 
 		/// <summary>
 		/// Fills an axis-aligned ellipse with the given channels.
@@ -80,7 +80,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Strokes an axis-aligned ellipse with the given radii.
 		/// </summary>
 		public void DrawEllipse(int x, int y, int radiusX, int radiusY, string color, int thickness = 1)
-			=> DrawEllipseCore(x, y, radiusX, radiusY, ReadColor(new LuaString(color), "image:draw_ellipse(...)"), thickness);
+			=> DrawEllipseCore(x, y, radiusX, radiusY, ReadColor(new LuaValue(color), "image:draw_ellipse(...)"), thickness);
 
 		/// <summary>
 		/// Strokes an axis-aligned ellipse with the given channels.
@@ -92,7 +92,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Draws a line.
 		/// </summary>
 		public void DrawLine(int x1, int y1, int x2, int y2, string color, int thickness = 1)
-			=> DrawLineCore(x1, y1, x2, y2, ReadColor(new LuaString(color), "image:draw_line(...)"), thickness);
+			=> DrawLineCore(x1, y1, x2, y2, ReadColor(new LuaValue(color), "image:draw_line(...)"), thickness);
 
 		/// <summary>
 		/// Draws a line with the given channels.
@@ -105,7 +105,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		public void FillPolygon(LuaTable points, string color)
 			=> FillPolygonCore(ReadPoints(points, "image:fill_polygon(...)"),
-				ReadColor(new LuaString(color), "image:fill_polygon(...)"));
+				ReadColor(new LuaValue(color), "image:fill_polygon(...)"));
 
 		/// <summary>
 		/// Fills a polygon with the given channels.
@@ -119,7 +119,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public void DrawPolygon(LuaTable points, string color, int thickness = 1)
 		{
 			var parsed = ReadPoints(points, "image:draw_polygon(...)");
-			var stroke = ReadColor(new LuaString(color), "image:draw_polygon(...)");
+			var stroke = ReadColor(new LuaValue(color), "image:draw_polygon(...)");
 			for (var index = 0; index < parsed.Count; index++)
 			{
 				var from = parsed[index];
@@ -153,7 +153,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public void DrawPolyline(LuaTable points, string color, int thickness = 1)
 		{
 			var parsed = ReadPoints(points, "image:draw_polyline(...)");
-			var stroke = ReadColor(new LuaString(color), "image:draw_polyline(...)");
+			var stroke = ReadColor(new LuaValue(color), "image:draw_polyline(...)");
 			for (var index = 0; index + 1 < parsed.Count; index++)
 				DrawLineCore(parsed[index].X, parsed[index].Y, parsed[index + 1].X, parsed[index + 1].Y, stroke, thickness);
 
@@ -406,9 +406,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var points = new List<(int X, int Y)>(table.Length);
 			for (var index = 1; index <= table.Length; index++)
 			{
-				if (table.Get(index) is not LuaTable point)
+				var pointValue = table.Get(index);
+				if (pointValue.Type != LuaType.Table)
 					throw new LuaRuntimeException($"{call}: every point must be a table.");
 
+				var point = pointValue.AsTableUnsafe();
 				points.Add((ReadCoordinate(point, "x", 1, call), ReadCoordinate(point, "y", 2, call)));
 			}
 
@@ -420,10 +422,13 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// </summary>
 		private static int ReadCoordinate(LuaTable point, string key, int index, string call)
 		{
-			if (point.Get(key) is LuaNumber named)
-				return (int)Math.Round(named.Value);
-			if (point.Get(index) is LuaNumber positional)
-				return (int)Math.Round(positional.Value);
+			var named = point.Get(key);
+			if (named.Type == LuaType.Number)
+				return (int)Math.Round(named.AsNumberUnsafe());
+
+			var positional = point.Get(index);
+			if (positional.Type == LuaType.Number)
+				return (int)Math.Round(positional.AsNumberUnsafe());
 
 			throw new LuaRuntimeException($"{call}: every point must be {{ x = ..., y = ... }} or {{ x, y }}.");
 		}

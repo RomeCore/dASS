@@ -94,7 +94,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="metadata">The optional JSON payload stored next to the vector.</param>
 		/// <param name="cancellationToken">The cancellation token of the running script.</param>
 		/// <returns>The index of the new record.</returns>
-		public async Task<int> Add(string text, LuaValue? metadata = null, CancellationToken cancellationToken = default)
+		public async Task<int> Add(string text, LuaValue metadata = default, CancellationToken cancellationToken = default)
 		{
 			const string signature = "embedding_db:add(text, [metadata])";
 			ValidateText(text, signature);
@@ -129,7 +129,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				var first = sector.TotalCount - prepared.Count;
 				var result = new LuaTable(prepared.Count);
 				for (int i = 0; i < prepared.Count; i++)
-					result.Set(i + 1, new LuaNumber(first + i));
+					result.Set(i + 1, new LuaValue(first + i));
 
 				return result;
 			}, cancellationToken);
@@ -151,8 +151,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			const string signature = "embedding_db:search(query, [options])";
 
-			var embedded = query is LuaUserData userData ? UnwrapEmbedding(userData, signature) : null;
-			var text = query is LuaString textValue ? textValue.Value : null;
+			var embedded = query.Type == LuaType.UserData ? UnwrapEmbedding(query, signature) : null;
+			var text = query.TryRead(out string textValue) ? textValue : null;
 
 			if (embedded is null && text is null)
 				throw new LuaRuntimeException($"{signature}: the query must be a string or an embedding handle.");
@@ -187,7 +187,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 						continue;
 
 					var entry = EntryTable(result.Item, result.Index);
-					entry["score"] = new LuaNumber(result.Score);
+					entry["score"] = new LuaValue(result.Score);
 
 					if (includeEmbeddings)
 						entry["embedding"] = LuaEmbeddingHandle.Wrap(result.Embedding);
@@ -210,7 +210,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			return await manager.ExecuteAsync(path, ResolveModel(), (sector, _) =>
 			{
 				if (!IsLive(sector, index))
-					return Task.FromResult<LuaValue>(LuaNil.Instance);
+					return Task.FromResult<LuaValue>(LuaValue.Nil);
 
 				return Task.FromResult<LuaValue>(EntryTable(sector.GetAt(index), index));
 			}, cancellationToken);
@@ -227,7 +227,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			return await manager.ExecuteAsync(path, ResolveModel(), (sector, _) =>
 			{
 				if (!IsLive(sector, index))
-					return Task.FromResult<LuaValue>(LuaNil.Instance);
+					return Task.FromResult<LuaValue>(LuaValue.Nil);
 
 				return Task.FromResult<LuaValue>(LuaEmbeddingHandle.Wrap(sector.GetEmbeddingAt(index)));
 			}, cancellationToken);
@@ -273,7 +273,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="metadata">The new metadata payload.</param>
 		/// <param name="cancellationToken">The cancellation token of the running script.</param>
 		/// <returns>The new index of the record.</returns>
-		public async Task<int> Update(int index, string text, LuaValue? metadata = null, CancellationToken cancellationToken = default)
+		public async Task<int> Update(int index, string text, LuaValue metadata = default, CancellationToken cancellationToken = default)
 		{
 			const string signature = "embedding_db:update(index, text, [metadata])";
 			ValidateText(text, signature);
@@ -294,7 +294,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="metadata">The new metadata payload.</param>
 		/// <param name="cancellationToken">The cancellation token of the running script.</param>
 		/// <returns>The new index of the record.</returns>
-		public async Task<int> UpdateMetadata(int index, LuaValue? metadata = null, CancellationToken cancellationToken = default)
+		public async Task<int> UpdateMetadata(int index, LuaValue metadata = default, CancellationToken cancellationToken = default)
 		{
 			const string signature = "embedding_db:update_metadata(index, [metadata])";
 			var prepared = ToMetadata(metadata, signature);
@@ -460,16 +460,16 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			return new LuaTable
 			{
-				["path"] = new LuaString(path),
-				["name"] = name is null ? LuaNil.Instance : new LuaString(name),
-				["count"] = new LuaNumber(info?.Active ?? 0),
-				["total"] = new LuaNumber(info?.Total ?? 0),
-				["tombstones"] = new LuaNumber(info?.Tombstones ?? 0),
-				["dimensions"] = new LuaNumber(info?.Dimensions ?? 0),
-				["model"] = info?.Model is null ? LuaNil.Instance : new LuaString(info.Model),
-				["current_model"] = currentBaseName is null ? LuaNil.Instance : new LuaString(currentBaseName),
-				["current_model_fullname"] = currentFullName is null ? LuaNil.Instance : new LuaString(currentFullName),
-				["is_model_actual"] = LuaBoolean.FromBoolean(info is not null && currentBaseName is not null && info.Model == currentBaseName),
+				["path"] = new LuaValue(path),
+				["name"] = name is null ? LuaValue.Nil : new LuaValue(name),
+				["count"] = new LuaValue(info?.Active ?? 0),
+				["total"] = new LuaValue(info?.Total ?? 0),
+				["tombstones"] = new LuaValue(info?.Tombstones ?? 0),
+				["dimensions"] = new LuaValue(info?.Dimensions ?? 0),
+				["model"] = info?.Model is null ? LuaValue.Nil : new LuaValue(info.Model),
+				["current_model"] = currentBaseName is null ? LuaValue.Nil : new LuaValue(currentBaseName),
+				["current_model_fullname"] = currentFullName is null ? LuaValue.Nil : new LuaValue(currentFullName),
+				["is_model_actual"] = LuaValue.FromBoolean(info is not null && currentBaseName is not null && info.Model == currentBaseName),
 			};
 		}
 
@@ -536,7 +536,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				throw new LuaRuntimeException($"{signature}: the text must be a non-empty string.");
 		}
 
-		private static SemanticEntry CreateEntry(string text, LuaValue? metadata, string signature) => new()
+		private static SemanticEntry CreateEntry(string text, LuaValue metadata, string signature) => new()
 		{
 			Text = text,
 			Metadata = ToMetadata(metadata, signature),
@@ -554,16 +554,17 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			for (int i = 1; i <= length; i++)
 			{
 				var value = entries.Get(i);
-				if (value is LuaString text)
+				if (value.TryRead(out string text))
 				{
-					ValidateText(text.Value, signature);
-					result.Add(new SemanticEntry { Text = text.Value });
+					ValidateText(text, signature);
+					result.Add(new SemanticEntry { Text = text });
 					continue;
 				}
 
-				if (value is LuaTable entry)
+				if (value.Type == LuaType.Table)
 				{
-					var entryText = entry.Get("text") is LuaString itemText ? itemText.Value : null;
+					var entry = value.AsTableUnsafe();
+					var entryText = entry.Get("text").TryRead(out string itemText) ? itemText : null;
 					ValidateText(entryText, signature);
 					result.Add(new SemanticEntry
 					{
@@ -585,7 +586,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static LuaValue CallLua(LuaCallingContext ctx, LuaFunction function, SemanticEntry entry)
 		{
 			var result = ctx.Call(function, EntryTable(entry, null));
-			return result.Count > 0 ? result[0] : LuaNil.Instance;
+			return result.Length > 0 ? result[0] : LuaValue.Nil;
 		}
 
 		private static SemanticEntry ReadTransformedEntry(LuaCallingContext ctx, LuaFunction transform, SemanticEntry entry)
@@ -593,28 +594,32 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			const string signature = "embedding_db:update_where(filter, transform)";
 			var value = CallLua(ctx, transform, entry);
 
-			if (value is LuaString text)
+			if (value.TryRead(out string text))
 			{
-				ValidateText(text.Value, signature);
-				return new SemanticEntry { Text = text.Value };
+				ValidateText(text, signature);
+				return new SemanticEntry { Text = text };
 			}
 
-			if (value is LuaTable table && table.Get("text") is LuaString transformedText)
+			if (value.Type == LuaType.Table)
 			{
-				ValidateText(transformedText.Value, signature);
-				return new SemanticEntry
+				var table = value.AsTableUnsafe();
+				if (table.Get("text").TryRead(out string transformedText))
 				{
-					Text = transformedText.Value,
-					Metadata = ToMetadata(table.Get("metadata"), signature),
-				};
+					ValidateText(transformedText, signature);
+					return new SemanticEntry
+					{
+						Text = transformedText,
+						Metadata = ToMetadata(table.Get("metadata"), signature),
+					};
+				}
 			}
 
 			throw new LuaRuntimeException($"{signature}: transform must return a string or a {{ text = ..., metadata = ... }} table.");
 		}
 
-		private static LuaEmbeddingHandle UnwrapEmbedding(LuaUserData value, string signature)
+		private static LuaEmbeddingHandle UnwrapEmbedding(LuaValue value, string signature)
 		{
-			if (value.Target is LuaEmbeddingHandle handle)
+			if (value.TryUnwrapUserData() is LuaEmbeddingHandle handle)
 				return handle;
 
 			throw new LuaRuntimeException($"{signature}: the argument must be an embedding handle.");
@@ -624,12 +629,12 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var table = new LuaTable
 			{
-				["text"] = new LuaString(entry.Text),
+				["text"] = new LuaValue(entry.Text),
 				["metadata"] = FromMetadata(entry.Metadata),
 			};
 
 			if (index is { } value)
-				table["index"] = new LuaNumber(value);
+				table["index"] = new LuaValue(value);
 
 			return table;
 		}
@@ -638,9 +643,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Converts a Lua metadata value to a JSON element through the structured-value converter
 		/// registry, which encodes functions and images as marker strings instead of dropping them.
 		/// </summary>
-		private static JsonElement? ToMetadata(LuaValue? value, string signature)
+		private static JsonElement? ToMetadata(LuaValue value, string signature)
 		{
-			if (value is null or LuaNil)
+			if (value.IsNil)
 				return null;
 
 			try
@@ -665,33 +670,46 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static LuaValue FromMetadata(JsonElement? metadata)
 		{
 			if (metadata is not { } element || element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
-				return LuaNil.Instance;
+				return LuaValue.Nil;
 
 			var node = JsonNode.Parse(element.GetRawText());
-			return node is null ? LuaNil.Instance : node.ToConstNodeValue().ToLuaValue();
+			return node is null ? LuaValue.Nil : node.ToConstNodeValue().ToLuaValue();
 		}
 
 		private static int ReadLimit(LuaTable? options)
 		{
-			if (options?.Get("limit") is not LuaNumber limit)
+			var value = options?.Get("limit") ?? LuaValue.Nil;
+			if (!value.TryRead(out double limit))
 				return defaultSearchLimit;
 
-			if (limit.Value < 0)
+			if (limit < 0)
 				throw new LuaRuntimeException("embedding_db:search(query, [options]): limit must be zero or positive (zero means every match).");
 
-			return limit.Value == 0 ? 0 : (int)Math.Min(limit.Value, int.MaxValue);
+			return limit == 0 ? 0 : (int)Math.Min(limit, int.MaxValue);
 		}
 
-		private static float? ReadMinScore(LuaTable? options) =>
-			options?.Get("min_score") is LuaNumber value ? (float)value.Value : null;
+		private static float? ReadMinScore(LuaTable? options)
+		{
+			var value = options?.Get("min_score") ?? LuaValue.Nil;
+			return value.TryRead(out double number) ? (float)number : null;
+		}
 
-		private static LuaFunction? ReadFilter(LuaTable? options) =>
-			options?.Get("filter") is LuaFunction function ? function : null;
+		private static LuaFunction? ReadFilter(LuaTable? options)
+		{
+			var value = options?.Get("filter") ?? LuaValue.Nil;
+			return value.TryRead<LuaFunction>(out var function) ? function : null;
+		}
 
-		private static bool ReadFlag(LuaTable? options, string key) =>
-			options?.Get(key) is LuaBoolean flag && flag.Value;
+		private static bool ReadFlag(LuaTable? options, string key)
+		{
+			var value = options?.Get(key) ?? LuaValue.Nil;
+			return value.TryRead(out bool flag) && flag;
+		}
 
-		private static int ReadInt(LuaTable? options, string key, int fallback) =>
-			options?.Get(key) is LuaNumber value ? (int)Math.Max(0, Math.Min(value.Value, int.MaxValue)) : fallback;
+		private static int ReadInt(LuaTable? options, string key, int fallback)
+		{
+			var value = options?.Get(key) ?? LuaValue.Nil;
+			return value.TryRead(out double number) ? (int)Math.Max(0, Math.Min(number, int.MaxValue)) : fallback;
+		}
 	}
 }

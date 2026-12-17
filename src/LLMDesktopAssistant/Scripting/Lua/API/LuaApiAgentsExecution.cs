@@ -522,39 +522,36 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    t.usage (whole task) and t.new_usage (last launch).
 			""";
 
-		private const string Call = "dass.agent.execute_task(properties)";
-
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
 			ns["execute_task"] = new LuaCallbackFunction(Execute);
 			return null;
 		}
 
-		private LuaTuple Execute(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Execute(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException($"{Call}: a property table is expected.");
-			if (args.Length > 1)
-				throw new LuaRuntimeException($"{Call}: batch mode was removed - launch each task with its own " +
+			var args = new LuaApiArgs(rawArgs, "dass.agent.execute_task", "properties");
+			if (args.Count > 1)
+				throw args.Error("batch mode was removed - launch each task with its own " +
 					"call and await the returned handles.");
-			if (args[0] is not LuaTable parameters)
-				throw new LuaRuntimeException($"{Call}: the argument must be a table.");
+
+			var options = args.RequireOptions(0);
+			var parameters = options.Table;
 			if (parameters.Length > 0 && parameters.IsArrayTable())
-				throw new LuaRuntimeException($"{Call}: batch mode was removed - launch each task with its own " +
+				throw args.Error("batch mode was removed - launch each task with its own " +
 					"call and await the returned handles.");
 
-			var messages = ReadMessages(parameters);
-			var tools = ReadTools(ctx, parameters);
-			var skills = ReadSkills(ctx, parameters);
-			var subAgents = ReadSubAgents(parameters);
-			var memoryBlocks = ReadMemoryBlocks(parameters);
+			var messages = ReadMessages(options);
+			var tools = ReadTools(ctx, options);
+			var skills = ReadSkills(ctx, options);
+			var subAgents = ReadSubAgents(options);
+			var memoryBlocks = ReadMemoryBlocks(options);
 
-			var timeout = ReadSeconds(parameters.Get("timeout"), TimeSpan.FromMinutes(30), "timeout");
-			var expiration = ReadSeconds(parameters.Get("expiration"), TimeSpan.FromMinutes(5), "expiration");
+			var timeout = ReadSeconds(options.Get("timeout"), TimeSpan.FromMinutes(30), "timeout", options);
+			var expiration = ReadSeconds(options.Get("expiration"), TimeSpan.FromMinutes(5), "expiration", options);
 
-			var taskTitle = parameters.Get("task_title") is LuaString taskTitleString ? taskTitleString.Value : null;
-			var hiddenValue = parameters.Get("hidden");
-			var hidden = hiddenValue is not LuaNil && hiddenValue.ToBoolean();
+			var taskTitle = options.Optional<string>("task_title");
+			var hidden = options.Optional("hidden", false);
 
 			var (autoApproveBehaviours, disallowedBehaviours) = ResolveToolPolicy();
 
@@ -566,7 +563,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				Hidden = hidden,
 				TriggeredChat = LuaExecutionContext.Tool?.Chat,
 				TriggeredMessage = (LuaExecutionContext.Tool as ChatToolExecutionContext)?.Message,
-				Model = ResolveModel(parameters),
+				Model = ResolveModel(options),
 				InitialMessages = [.. messages],
 				Tools = [.. tools],
 				Skills = [.. skills],
@@ -578,42 +575,42 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				CompletionExpiryTime = expiration
 			}, ctx.CancellationToken);
 
-			return new LuaTuple(LuaAgentTask.Wrap(task, timeout));
+			return [LuaAgentTask.Wrap(task, timeout)];
 		}
 
 		/// <summary>
 		/// Reads the required message array and enforces the rule the model relies on: the last message is the user's.
 		/// </summary>
-		private static List<AgentChatMessage> ReadMessages(LuaTable parameters)
+		private static List<AgentChatMessage> ReadMessages(LuaApiOptions options)
 		{
-			if (parameters.Get("messages") is not LuaTable messagesTable)
-				throw new LuaRuntimeException($"{Call}: 'messages' must be a table.");
+			if (options.Optional<LuaTable>("messages") is not { } messagesTable)
+				throw options.Error("'messages' must be a table.");
 
 			List<AgentChatMessage> messages = [];
 			for (int i = 1; i <= messagesTable.Length; i++)
 			{
-				if (messagesTable.Get(i) is not LuaTable messageTable)
-					throw new LuaRuntimeException($"{Call}: each message must be a table.");
+				if (!messagesTable.Get(i).TryRead(out LuaTable messageTable))
+					throw options.Error("each message must be a table.");
 
 				messages.Add(LuaAgentMessageConverter.FromLua(messageTable));
 			}
 
 			if (messages.Count == 0)
-				throw new LuaRuntimeException($"{Call}: 'messages' must contain at least one message.");
+				throw options.Error("'messages' must contain at least one message.");
 
 			if (messages[^1] is not AgentUserMessage)
-				throw new LuaRuntimeException($"{Call}: the last message must be a user message.");
+				throw options.Error("the last message must be a user message.");
 
 			return messages;
 		}
 
-		private LLModel ResolveModel(LuaTable parameters)
+		private LLModel ResolveModel(LuaApiOptions options)
 		{
-			var modelName = (parameters.Get("model") as LuaString)?.Value;
+			var modelName = options.Optional<string>("model");
 			if (string.IsNullOrEmpty(modelName))
 				modelName = chatSettings.Settings.Models.GetEffectiveSelection().Resolve(ModelRole.Tools);
 			if (string.IsNullOrEmpty(modelName))
-				throw new LuaRuntimeException($"{Call}: the agentic model is not configured.");
+				throw options.Error("the agentic model is not configured.");
 
 			try
 			{
@@ -621,41 +618,43 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception ex)
 			{
-				throw new LuaRuntimeException($"{Call}: model '{modelName}' is not available: {ex.Message}");
+				throw options.Error($"model '{modelName}' is not available: {ex.Message}");
 			}
 		}
 
-		private List<IToolDescriptor> ReadTools(LuaCallingContext ctx, LuaTable parameters)
+		private List<IToolDescriptor> ReadTools(LuaCallingContext ctx, LuaApiOptions options)
 		{
 			List<IToolDescriptor> tools = [];
-			if (parameters.Get("tools") is not LuaTable toolsTable)
+			if (options.Optional<LuaTable>("tools") is not { } toolsTable)
 				return tools;
 
 			foreach (var toolValue in toolsTable.Values)
 			{
-				if (toolValue is LuaString toolName)
+				if (toolValue.Type == LuaType.String)
 				{
-					var tool = toolsetCollector.GetAvailableAddons().GetByName(toolName.Value)
-						?? throw new LuaRuntimeException($"{Call}: tool '{toolName.Value}' is not available.");
+					var toolName = toolValue.AsStringUnsafe();
+					var tool = toolsetCollector.GetAvailableAddons().GetByName(toolName)
+						?? throw options.Error($"tool '{toolName}' is not available.");
 
 					tools.Add(tool);
 				}
-				else if (toolValue is LuaTable toolTable)
+				else if (toolValue.Type == LuaType.Table)
 				{
-					var name = (toolTable.Get("name") as LuaString)?.Value;
-					var displayName = (toolTable.Get("display_name") as LuaString)?.Value;
-					var description = (toolTable.Get("description") as LuaString)?.Value;
+					var toolTable = toolValue.AsTableUnsafe();
+					var name = toolTable.Get("name").TryToString();
+					var displayName = toolTable.Get("display_name").TryToString();
+					var description = toolTable.Get("description").TryToString();
 					var callback = toolTable.Get("callback");
 
 					if (string.IsNullOrEmpty(name))
-						throw new LuaRuntimeException($"{Call}: a callback tool needs 'name'.");
+						throw options.Error("a callback tool needs 'name'.");
 					if (string.IsNullOrEmpty(description))
-						throw new LuaRuntimeException($"{Call}: callback tool '{name}' needs 'description'.");
-					if (callback is not LuaFunction callbackFunction)
-						throw new LuaRuntimeException($"{Call}: callback tool '{name}' needs 'callback' as a function.");
+						throw options.Error($"callback tool '{name}' needs 'description'.");
+					if (callback.Type != LuaType.Function)
+						throw options.Error($"callback tool '{name}' needs 'callback' as a function.");
 
 					tools.Add(new LuaAdHocAgentTool(name, displayName ?? name, description,
-						ReadToolSchema(toolTable, name), ctx, callbackFunction)
+						ReadToolSchema(toolTable, name, options), ctx, callback.AsFunctionUnsafe())
 					{
 						ApprovalLevel = ToolApprovalLevel.PolicyAutoApproveUnlessDisallowed
 					});
@@ -670,10 +669,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// one: Lua cannot tell <c>{}</c> from an empty list, and <c>properties = {}</c> - the natural way to declare
 		/// a tool without arguments - otherwise reaches the model as <c>[]</c>, which it rejects.
 		/// </summary>
-		private static JsonObject ReadToolSchema(LuaTable toolTable, string name)
+		private static JsonObject ReadToolSchema(LuaTable toolTable, string name, LuaApiOptions options)
 		{
 			if (toolTable.Get("parameters").ToConstNodeValue(tolerant: true).ToJsonNode() is not JsonObject schema)
-				throw new LuaRuntimeException($"{Call}: callback tool '{name}' needs 'parameters' as a schema table.");
+				throw options.Error($"callback tool '{name}' needs 'parameters' as a schema table.");
 
 			NormalizeEmptySchemaMaps(schema);
 			return schema;
@@ -705,55 +704,57 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private List<AgentSkill> ReadSkills(LuaCallingContext ctx, LuaTable parameters)
+		private List<AgentSkill> ReadSkills(LuaCallingContext ctx, LuaApiOptions options)
 		{
 			List<AgentSkill> skills = [];
-			if (parameters.Get("skills") is not LuaTable skillsTable)
+			if (options.Optional<LuaTable>("skills") is not { } skillsTable)
 				return skills;
 
-			var skillMap = skillsTable.Values.Any(v => v is LuaString)
+			var skillMap = skillsTable.Values.Any(v => v.Type == LuaType.String)
 				? skillsetCollector.GetAvailableAddons()
 				: null;
 
 			foreach (var skillValue in skillsTable.Values)
 			{
-				if (skillValue is LuaString skillName)
+				if (skillValue.Type == LuaType.String)
 				{
-					if (skillMap!.GetByName(skillName.Value) is not { } skill)
-						throw new LuaRuntimeException($"{Call}: skill '{skillName.Value}' is not available.");
+					var skillName = skillValue.AsStringUnsafe();
+					if (skillMap!.GetByName(skillName) is not { } skill)
+						throw options.Error($"skill '{skillName}' is not available.");
 
 					skills.Add(new ChatAgentSkill(skill));
 				}
-				else if (skillValue is LuaTable skillTable)
+				else if (skillValue.Type == LuaType.Table)
 				{
-					var name = (skillTable.Get("name") as LuaString)?.Value;
-					var description = (skillTable.Get("description") as LuaString)?.Value;
-					var path = (skillTable.Get("path") as LuaString)?.Value;
-					var homeDirectory = (skillTable.Get("home_directory") as LuaString)?.Value;
+					var skillTable = skillValue.AsTableUnsafe();
+					var name = skillTable.Get("name").TryToString();
+					var description = skillTable.Get("description").TryToString();
+					var path = skillTable.Get("path").TryToString();
+					var homeDirectory = skillTable.Get("home_directory").TryToString();
 					if (path is not null && homeDirectory is null)
 						homeDirectory = Path.GetDirectoryName(path);
 					var body = skillTable.Get("body");
 
 					if (string.IsNullOrEmpty(name))
-						throw new LuaRuntimeException($"{Call}: an ad-hoc skill needs 'name'.");
+						throw options.Error("an ad-hoc skill needs 'name'.");
 					if (string.IsNullOrEmpty(description))
-						throw new LuaRuntimeException($"{Call}: ad-hoc skill '{name}' needs 'description'.");
+						throw options.Error($"ad-hoc skill '{name}' needs 'description'.");
 
-					switch (body)
+					if (body.Type == LuaType.String)
 					{
-						case LuaString bodyString when !string.IsNullOrEmpty(bodyString.Value):
-							skills.Add(new LuaAdHocAgentSkill(name, description, path, homeDirectory, bodyString.Value));
-							break;
+						var bodyString = body.AsStringUnsafe();
+						if (bodyString.Length == 0)
+							throw options.Error($"ad-hoc skill '{name}': 'body' cannot be empty.");
 
-						case LuaString:
-							throw new LuaRuntimeException($"{Call}: ad-hoc skill '{name}': 'body' cannot be empty.");
-
-						case LuaFunction bodyFunction:
-							skills.Add(new LuaAdHocAgentSkill(name, description, path, homeDirectory, ctx, bodyFunction));
-							break;
-
-						default:
-							throw new LuaRuntimeException($"{Call}: ad-hoc skill '{name}' needs 'body' as a string or a function.");
+						skills.Add(new LuaAdHocAgentSkill(name, description, path, homeDirectory, bodyString));
+					}
+					else if (body.Type == LuaType.Function)
+					{
+						skills.Add(new LuaAdHocAgentSkill(name, description, path, homeDirectory, ctx, body.AsFunctionUnsafe()));
+					}
+					else
+					{
+						throw options.Error($"ad-hoc skill '{name}' needs 'body' as a string or a function.");
 					}
 				}
 			}
@@ -761,21 +762,21 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return skills;
 		}
 
-		private List<TaskSubAgentDescriptor> ReadSubAgents(LuaTable parameters)
+		private List<TaskSubAgentDescriptor> ReadSubAgents(LuaApiOptions options)
 		{
 			List<TaskSubAgentDescriptor> subAgents = [];
-			if (parameters.Get("sub_agents") is not LuaTable subAgentsTable)
+			if (options.Optional<LuaTable>("sub_agents") is not { } subAgentsTable)
 				return subAgents;
 
 			var subAgentMap = subAgentsetCollector.GetAvailableAddons();
 
 			foreach (var subAgentValue in subAgentsTable.Values)
 			{
-				if (subAgentValue is not LuaString subAgentName)
-					throw new LuaRuntimeException($"{Call}: 'sub_agents' must be an array of sub-agent names.");
+				if (!subAgentValue.TryRead(out string subAgentName))
+					throw options.Error("'sub_agents' must be an array of sub-agent names.");
 
-				if (subAgentMap.GetByName(subAgentName.Value) is not { } subAgent)
-					throw new LuaRuntimeException($"{Call}: sub-agent '{subAgentName.Value}' is not available.");
+				if (subAgentMap.GetByName(subAgentName) is not { } subAgent)
+					throw options.Error($"sub-agent '{subAgentName}' is not available.");
 
 				subAgents.Add(new TaskSubAgentDescriptor { Name = subAgent.Name, Description = subAgent.Description });
 			}
@@ -783,10 +784,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return subAgents;
 		}
 
-		private List<TaskMemoryBlock> ReadMemoryBlocks(LuaTable parameters)
+		private List<TaskMemoryBlock> ReadMemoryBlocks(LuaApiOptions options)
 		{
 			List<TaskMemoryBlock> memoryBlocks = [];
-			if (parameters.Get("memory_blocks") is not LuaTable memoryBlocksTable)
+			if (options.Optional<LuaTable>("memory_blocks") is not { } memoryBlocksTable)
 				return memoryBlocks;
 
 			var chatContext = LuaExecutionContext.Tool as ChatToolExecutionContext;
@@ -801,12 +802,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			foreach (var blockValue in memoryBlocksTable.Values)
 			{
-				var blockName = (blockValue as LuaString)?.Value;
+				var blockName = blockValue.Type == LuaType.String ? blockValue.AsStringUnsafe() : null;
 				if (string.IsNullOrEmpty(blockName))
-					throw new LuaRuntimeException($"{Call}: 'memory_blocks' must be an array of memory block names.");
+					throw options.Error("'memory_blocks' must be an array of memory block names.");
 
 				if (!availableMap.TryGetValue(blockName, out var block))
-					throw new LuaRuntimeException($"{Call}: memory block '{blockName}' is not available.");
+					throw options.Error($"memory block '{blockName}' is not available.");
 
 				memoryBlocks.Add(block);
 			}
@@ -819,27 +820,28 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// value keeps the default.
 		/// </summary>
 		/// <exception cref="LuaRuntimeException">The value is neither a number nor <c>false</c>, or is negative.</exception>
-		private static TimeSpan? ReadSeconds(LuaValue value, TimeSpan fallback, string name)
+		private static TimeSpan? ReadSeconds(LuaValue value, TimeSpan fallback, string name, LuaApiOptions options)
 		{
-			switch (value)
+			if (value.IsNil)
+				return fallback;
+
+			if (value.Type == LuaType.Boolean)
 			{
-				case LuaNil:
-					return fallback;
-
-				case LuaBoolean boolean:
-					if (boolean.Value)
-						throw new LuaRuntimeException($"{Call}: '{name}' is a number of seconds or false, not true.");
-					return null;
-
-				case LuaNumber number when number.Value >= 0 && number.Value <= TimeSpan.FromDays(24).TotalSeconds:
-					return TimeSpan.FromSeconds(number.Value);
-
-				case LuaNumber:
-					throw new LuaRuntimeException($"{Call}: '{name}' must be a number of seconds from 0 to 2073600.");
-
-				default:
-					throw new LuaRuntimeException($"{Call}: '{name}' must be a number of seconds or false.");
+				if (value.AsBooleanUnsafe())
+					throw options.Error($"'{name}' is a number of seconds or false, not true.");
+				return null;
 			}
+
+			if (value.Type == LuaType.Number)
+			{
+				var number = value.AsNumberUnsafe();
+				if (number < 0 || number > TimeSpan.FromDays(24).TotalSeconds)
+					throw options.Error($"'{name}' must be a number of seconds from 0 to 2073600.");
+
+				return TimeSpan.FromSeconds(number);
+			}
+
+			throw options.Error($"'{name}' must be a number of seconds or false.");
 		}
 
 		/// <summary>

@@ -52,7 +52,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 		{
 			lock (_lock)
 			{
-				if (_data.TryGetValue(new LuaString(key), out var existing))
+				if (_data.TryGetValue(new LuaValue(key), out var existing))
 					return existing;
 
 				_data.Set(key, defaultValue);
@@ -71,7 +71,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 		{
 			lock (_lock)
 			{
-				if (value is LuaNil)
+				if (value.IsNil)
 				{
 					if (_data.Remove(key))
 						Persist(warn);
@@ -119,7 +119,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 		public bool Contains(string key)
 		{
 			lock (_lock)
-				return _data.ContainsKey(new LuaString(key));
+				return _data.ContainsKey(new LuaValue(key));
 		}
 
 		/// <summary>
@@ -133,7 +133,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 		{
 			lock (_lock)
 			{
-				if (!_data.TryGetValue(new LuaString(oldKey), out var value))
+				if (!_data.TryGetValue(new LuaValue(oldKey), out var value))
 					return false;
 
 				if (oldKey == newKey)
@@ -157,7 +157,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 		{
 			lock (_lock)
 			{
-				if (!_data.TryGetValue(new LuaString(sourceKey), out var value))
+				if (!_data.TryGetValue(new LuaValue(sourceKey), out var value))
 					return false;
 
 				_data.Set(destinationKey, LuaStoreValueConverter.Clone(value));
@@ -183,13 +183,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 			{
 				foreach (var kvp in _data.Entries)
 				{
-					if (kvp.Key is not LuaString key)
+					if (kvp.Key.Type != LuaType.String)
 						continue;
 
-					if (prefix.Length > 0 && !key.Value.StartsWith(prefix, StringComparison.Ordinal))
+					var key = kvp.Key.AsStringUnsafe();
+					if (prefix.Length > 0 && !key.StartsWith(prefix, StringComparison.Ordinal))
 						continue;
 
-					matches.Add(key.Value);
+					matches.Add(key);
 				}
 			}
 
@@ -197,7 +198,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Store
 
 			var result = new LuaTable();
 			for (int i = 0; i < matches.Count; i++)
-				result[i + 1] = new LuaString(matches[i]);
+				result[i + 1] = new LuaValue(matches[i]);
 
 			return result;
 		}

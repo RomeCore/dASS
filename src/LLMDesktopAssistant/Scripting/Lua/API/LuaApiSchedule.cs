@@ -156,9 +156,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
 		{
-			ns["every"] = new LuaCallbackFunction((ctx, args) => Every(ctx, args, luaService));
-			ns["cron"] = new LuaCallbackFunction((ctx, args) => Cron(ctx, args, luaService));
-			ns["at"] = new LuaCallbackFunction((ctx, args) => At(ctx, args, luaService));
+			ns["every"] = new LuaCallbackFunction((ctx, rawArgs) => Every(ctx, rawArgs, luaService));
+			ns["cron"] = new LuaCallbackFunction((ctx, rawArgs) => Cron(ctx, rawArgs, luaService));
+			ns["at"] = new LuaCallbackFunction((ctx, rawArgs) => At(ctx, rawArgs, luaService));
 			ns["list"] = new LuaCallbackFunction(List);
 			ns["clear"] = new LuaCallbackFunction(Clear);
 			ns["on_failure"] = new LuaCallbackFunction(OnFailure);
@@ -172,102 +172,99 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// <summary>
 		/// Registers a grid job.
 		/// </summary>
-		private LuaTuple Every(LuaCallingContext ctx, LuaValue[] args, LuaService luaService)
+		private LuaValue[] Every(LuaCallingContext ctx, LuaValue[] rawArgs, LuaService luaService)
 		{
-			const string call = "dass.schedule.every(fn, options)";
-			var function = ReadFunction(args, call, out var options);
+			var args = new LuaApiArgs(rawArgs, "dass.schedule.every", "fn", "options");
+			var function = ReadFunction(args);
+			var options = args.RequireOptions(1);
 
-			if (options.Get("period") is not LuaNumber period)
-				throw new LuaRuntimeException($"{call}: 'period' is required and must be a number of milliseconds.");
+			var period = options.Require<double>("period");
+			if (period < minPeriodMs)
+				throw options.Error($"'period' must be at least {minPeriodMs} milliseconds.");
 
-			if (period.Value < minPeriodMs)
-				throw new LuaRuntimeException($"{call}: 'period' must be at least {minPeriodMs} milliseconds.");
+			var delay = options.Optional("delay", 0.0);
+			var from = options.Optional("from", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
+			var grid = options.Optional("grid", true);
 
-			var delay = ReadNumber(options, "delay") ?? 0;
-			var from = ReadNumber(options, "from") ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
-			var grid = ReadBoolean(options, "grid", true);
-
-			EnsureRoom(call);
+			EnsureRoom(args);
 
 			var handle = LuaScheduleHandle.ForEvery(scheduler, scheduler.TakeId(), function, luaService,
-				(long)Math.Round(period.Value),
+				(long)Math.Round(period),
 				(long)Math.Round(delay),
 				(long)Math.Round(from * 1000),
 				grid);
 
 			scheduler.Register(handle);
-			return new LuaTuple(LuaScheduleHandle.Wrap(handle));
+			return [LuaScheduleHandle.Wrap(handle)];
 		}
 
 		/// <summary>
 		/// Registers a calendar job.
 		/// </summary>
-		private LuaTuple Cron(LuaCallingContext ctx, LuaValue[] args, LuaService luaService)
+		private LuaValue[] Cron(LuaCallingContext ctx, LuaValue[] rawArgs, LuaService luaService)
 		{
-			const string call = "dass.schedule.cron(fn, options)";
-			var function = ReadFunction(args, call, out var options);
+			var args = new LuaApiArgs(rawArgs, "dass.schedule.cron", "fn", "options");
+			var function = ReadFunction(args);
+			var options = args.RequireOptions(1);
 
-			if (options.Get("expression") is not LuaString expression || string.IsNullOrWhiteSpace(expression.Value))
-				throw new LuaRuntimeException($"{call}: 'expression' is required and must be a non-empty string.");
+			var expression = options.Require<string>("expression");
+			if (string.IsNullOrWhiteSpace(expression))
+				throw options.Error("'expression' must be a non-empty string.");
 
 			CronExpression cron;
 			try
 			{
-				cron = CronExpression.Parse(expression.Value);
+				cron = CronExpression.Parse(expression);
 			}
 			catch (FormatException ex)
 			{
-				throw new LuaRuntimeException($"{call}: {ex.Message}.");
+				throw options.Error($"{ex.Message}.");
 			}
 
 			string? catchSlot = null;
-			var slot = options.Get("catch_slot");
-			if (slot is not LuaNil)
+			if (options.Has("catch_slot"))
 			{
-				if (slot is not LuaString slotName || string.IsNullOrWhiteSpace(slotName.Value))
-					throw new LuaRuntimeException($"{call}: 'catch_slot' must be a non-empty string.");
+				var slotName = options.Require<string>("catch_slot");
+				if (string.IsNullOrWhiteSpace(slotName))
+					throw options.Error("'catch_slot' must be a non-empty string.");
 
-				catchSlot = slotName.Value;
+				catchSlot = slotName;
 			}
 
-			EnsureRoom(call);
+			EnsureRoom(args);
 
 			var handle = LuaScheduleHandle.ForCron(scheduler, scheduler.TakeId(), function, luaService,
 				cron, catchSlot);
 
 			scheduler.Register(handle);
-			return new LuaTuple(LuaScheduleHandle.Wrap(handle));
+			return [LuaScheduleHandle.Wrap(handle)];
 		}
 
 		/// <summary>
 		/// Registers a one-shot job.
 		/// </summary>
-		private LuaTuple At(LuaCallingContext ctx, LuaValue[] args, LuaService luaService)
+		private LuaValue[] At(LuaCallingContext ctx, LuaValue[] rawArgs, LuaService luaService)
 		{
-			const string call = "dass.schedule.at(fn, timestamp)";
+			var args = new LuaApiArgs(rawArgs, "dass.schedule.at", "fn", "timestamp");
+			var function = ReadFunction(args);
 
-			if (args.Length == 0 || args[0] is not LuaFunction function)
-				throw new LuaRuntimeException($"{call}: a function is expected as the first argument.");
-
-			if (args.Length < 2 || args[1] is not LuaNumber timestamp)
-				throw new LuaRuntimeException($"{call}: a Unix timestamp is expected as the second argument.");
-
-			var atMs = (long)Math.Round(timestamp.Value * 1000);
+			var timestamp = args.Require<double>(1);
+			var atMs = (long)Math.Round(timestamp * 1000);
 			if (atMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
-				throw new LuaRuntimeException($"{call}: the timestamp is in the past.");
+				throw args.Error("the timestamp is in the past.");
 
-			EnsureRoom(call);
+			EnsureRoom(args);
 
 			var handle = LuaScheduleHandle.ForAt(scheduler, scheduler.TakeId(), function, luaService, atMs);
 
 			scheduler.Register(handle);
-			return new LuaTuple(LuaScheduleHandle.Wrap(handle));
+			return [LuaScheduleHandle.Wrap(handle)];
 		}
 
 		/// <summary>
 		/// Lists the jobs of the chat as handles.
 		/// </summary>
-		private LuaTuple List(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] List(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var table = new LuaTable();
 			var index = 1;
@@ -275,65 +272,48 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			foreach (var job in scheduler.Snapshot())
 				table.Set(index++, LuaScheduleHandle.Wrap(job));
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
 		/// <summary>
 		/// Cancels every job of the chat.
 		/// </summary>
-		private LuaTuple Clear(LuaCallingContext ctx, LuaValue[] args)
-			=> new(new LuaNumber(scheduler.Clear()));
+		private LuaValue[] Clear(LuaCallingContext ctx, LuaValue[] rawArgs)
+			=> [new LuaValue(scheduler.Clear())];
 
 		/// <summary>
 		/// Subscribes a function to the failures of every job of the chat.
 		/// </summary>
-		private LuaTuple OnFailure(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] OnFailure(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is not LuaFunction function)
-				throw new LuaRuntimeException("dass.schedule.on_failure(fn): a function is expected.");
-
-			return new LuaTuple(LuaCallbackRegistration.Wrap(scheduler.RegisterFailure(function, ctx)));
+			var args = new LuaApiArgs(rawArgs, "dass.schedule.on_failure", "fn");
+			return [LuaCallbackRegistration.Wrap(scheduler.RegisterFailure(ReadFunction(args), ctx))];
 		}
 
 		/// <summary>
 		/// Subscribes a function to the auto-disable of every job of the chat.
 		/// </summary>
-		private LuaTuple OnFailureDisable(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] OnFailureDisable(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is not LuaFunction function)
-				throw new LuaRuntimeException("dass.schedule.on_failure_disable(fn): a function is expected.");
-
-			return new LuaTuple(LuaCallbackRegistration.Wrap(scheduler.RegisterDisabled(function, ctx)));
+			var args = new LuaApiArgs(rawArgs, "dass.schedule.on_failure_disable", "fn");
+			return [LuaCallbackRegistration.Wrap(scheduler.RegisterDisabled(ReadFunction(args), ctx))];
 		}
 
 		/// <summary>
-		/// Reads the callback and the mandatory options table.
+		/// Reads the callback at <paramref name="args"/> position 0.
 		/// </summary>
-		private static LuaFunction ReadFunction(LuaValue[] args, string call, out LuaTable options)
+		private static LuaFunction ReadFunction(LuaApiArgs args)
 		{
-			if (args.Length == 0 || args[0] is not LuaFunction function)
-				throw new LuaRuntimeException($"{call}: a function is expected as the first argument.");
+			if (args[0].Type != LuaType.Function)
+				throw args.Error("argument 1 (fn) must be a function.");
 
-			if (args.Length < 2 || args[1] is not LuaTable table)
-				throw new LuaRuntimeException($"{call}: an options table is required as the second argument.");
-
-			options = table;
-			return function;
+			return args[0].AsFunctionUnsafe();
 		}
 
-		private static double? ReadNumber(LuaTable options, string key)
-			=> options.Get(key) is LuaNumber number ? number.Value : null;
-
-		private static bool ReadBoolean(LuaTable options, string key, bool fallback)
-		{
-			var value = options.Get(key);
-			return value is LuaNil ? fallback : value.ToBoolean();
-		}
-
-		private void EnsureRoom(string call)
+		private void EnsureRoom(LuaApiArgs args)
 		{
 			if (scheduler.Count >= maxJobs)
-				throw new LuaRuntimeException($"{call}: the chat already holds {maxJobs} scheduled jobs; cancel one first.");
+				throw args.Error($"the chat already holds {maxJobs} scheduled jobs; cancel one first.");
 		}
 	}
 }

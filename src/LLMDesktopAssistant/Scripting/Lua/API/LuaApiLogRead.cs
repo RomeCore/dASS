@@ -107,14 +107,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Count(LuaCallingContext ctx, LuaValue[] args)
-			=> new(new LuaNumber(LogBuffer.Count));
+		private LuaValue[] Count(LuaCallingContext ctx, LuaValue[] rawArgs)
+			=> [new LuaValue(LogBuffer.Count)];
 
-		private LuaTuple Query(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Query(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.log.query([filter])";
-
-			var filter = LuaLogFilter.Parse(args.Length > 0 ? args[0] : null, call);
+			var args = new LuaApiArgs(rawArgs, "dass.log.query", "[filter]");
+			var filter = LuaLogFilter.Parse(args[0], args.Call);
 
 			var matches = LogBuffer.GetAfter(filter.Since);
 			matches.RemoveAll(entry => !filter.Matches(entry));
@@ -127,31 +126,33 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			foreach (var entry in matches)
 				table.Append(entry.ToLua());
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private LuaTuple Subscribe(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Subscribe(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.log.subscribe([filter], callback)";
+			var args = new LuaApiArgs(rawArgs, "dass.log.subscribe", "[filter]", "callback");
 
-			if (args.Length == 0)
-				throw new LuaRuntimeException($"{call}: a callback is expected.");
-
-			LuaValue? filterValue = null;
-			var function = args[0] as LuaFunction;
-
-			if (function is null)
+			LuaFunction? function = null;
+			LuaValue filterValue;
+			if (args[0].Type == LuaType.Function)
+			{
+				filterValue = LuaValue.Nil;
+				function = args[0].AsFunctionUnsafe();
+			}
+			else
 			{
 				filterValue = args[0];
-				function = args.Length > 1 ? args[1] as LuaFunction : null;
+				if (args[1].Type == LuaType.Function)
+					function = args[1].AsFunctionUnsafe();
 			}
 
 			if (function is null)
-				throw new LuaRuntimeException($"{call}: a callback function is expected.");
+				throw args.Error("a callback function is expected.");
 
-			var filter = LuaLogFilter.Parse(filterValue, call);
+			var filter = LuaLogFilter.Parse(filterValue, args.Call);
 
-			return new LuaTuple(LuaCallbackRegistration.Wrap(feed.Subscribe(function, filter, ctx)));
+			return [LuaCallbackRegistration.Wrap(feed.Subscribe(function, filter, ctx))];
 		}
 	}
 }

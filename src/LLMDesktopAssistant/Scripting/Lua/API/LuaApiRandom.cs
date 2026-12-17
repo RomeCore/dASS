@@ -157,80 +157,68 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Number(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Number(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0)
-				throw new LuaRuntimeException("random.number([min], max): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "random.number", "[min]", "max");
 
-			if (args.Length == 1)
+			if (args.Count == 1)
 			{
-				if (args[0] is not LuaNumber max)
-					throw new LuaRuntimeException("random.number(max): max must be a number.");
-				return new LuaTuple(new LuaNumber(_rng.NextDouble() * max.Value));
+				var max = args.Require<double>(0);
+				return [new LuaValue(_rng.NextDouble() * max)];
 			}
 
-			if (args[0] is not LuaNumber min || args[1] is not LuaNumber max2)
-				throw new LuaRuntimeException("random.number(min, max): both arguments must be numbers.");
-			return new LuaTuple(new LuaNumber(min.Value + _rng.NextDouble() * (max2.Value - min.Value)));
+			var min = args.Require<double>(0);
+			var max2 = args.Require<double>(1);
+			return [new LuaValue(min + _rng.NextDouble() * (max2 - min))];
 		}
 
-		private LuaTuple Integer(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Integer(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0)
-				throw new LuaRuntimeException("random.integer([min], max): at least 1 argument expected.");
+			var args = new LuaApiArgs(rawArgs, "random.integer", "[min]", "max");
 
-			if (args.Length == 1)
+			if (args.Count == 1)
 			{
-				if (args[0] is not LuaNumber max)
-					throw new LuaRuntimeException("random.integer(max): max must be a number.");
-				return new LuaTuple(new LuaNumber(_rng.Next(1, (int)max.Value + 1)));
+				var max = args.Require<int>(0);
+				return [new LuaValue(_rng.Next(1, max + 1))];
 			}
 
-			if (args[0] is not LuaNumber min || args[1] is not LuaNumber max2)
-				throw new LuaRuntimeException("random.integer(min, max): both arguments must be numbers.");
-			return new LuaTuple(new LuaNumber(_rng.Next((int)min.Value, (int)max2.Value + 1)));
+			var min = args.Require<int>(0);
+			var max2 = args.Require<int>(1);
+			return [new LuaValue(_rng.Next(min, max2 + 1))];
 		}
 
-		private LuaTuple Boolean(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Boolean(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			double chance = 0.5;
-			if (args.Length > 0)
-			{
-				if (args[0] is not LuaNumber c)
-					throw new LuaRuntimeException("random.boolean([chance]): chance must be a number between 0 and 1.");
-				chance = c.Value;
-				if (chance < 0 || chance > 1)
-					throw new LuaRuntimeException("random.boolean([chance]): chance must be between 0 and 1.");
-			}
-			return new LuaTuple(LuaBoolean.FromBoolean(_rng.NextDouble() < chance));
+			var args = new LuaApiArgs(rawArgs, "random.boolean", "[chance]");
+
+			double chance = args.Optional(0, 0.5);
+			if (chance < 0 || chance > 1)
+				throw args.Error("argument 1 (chance) must be between 0 and 1.");
+
+			return [LuaValue.FromBoolean(_rng.NextDouble() < chance)];
 		}
 
-		private LuaTuple Choice(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Choice(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("random.choice(array, [n]): at least 1 argument expected.");
-
-			if (args[0] is not LuaTable array)
-				throw new LuaRuntimeException("random.choice(): first argument must be a table (array).");
+			var args = new LuaApiArgs(rawArgs, "random.choice", "array", "[n]");
+			var array = args.Require<LuaTable>(0);
 
 			var length = array.Length;
 			if (length == 0)
-				throw new LuaRuntimeException("random.choice(): array is empty.");
+				throw args.Error("the array is empty.");
 
-			// If n is nil or 1, return a single element
-			if (args.Length < 2 || args[1] is LuaNil)
+			// If n is nil, return a single element
+			if (args.Optional<double>(1) is not { } nValue)
 			{
-				return new LuaTuple(array.Get(_rng.Next(1, length + 1)));
+				return [array.Get(_rng.Next(1, length + 1))];
 			}
 
-			if (args[1] is not LuaNumber nVal)
-				throw new LuaRuntimeException("random.choice(array, n): n must be a number.");
-			int n = (int)nVal.Value;
+			int n = (int)nValue;
 
 			if (n < 1)
-				throw new LuaRuntimeException("random.choice(array, n): n must be at least 1.");
+				throw args.Error("argument 2 (n) must be at least 1.");
 			if (n > length)
-				throw new LuaRuntimeException($"random.choice(array, n): n ({n}) exceeds array length ({length}).");
+				throw args.Error($"argument 2 (n) ({n}) exceeds array length ({length}).");
 
 			// Fisher-Yates partial shuffle - pick first n elements
 			var result = new LuaTable();
@@ -252,20 +240,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				result[i + 1] = array.Get(indices[i]);
 			}
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private LuaTuple Shuffle(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Shuffle(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("random.shuffle(array): at least 1 argument expected.");
-
-			if (args[0] is not LuaTable t)
-				throw new LuaRuntimeException("random.shuffle(): first argument must be a table (array).");
+			var args = new LuaApiArgs(rawArgs, "random.shuffle", "array");
+			var t = args.Require<LuaTable>(0);
 
 			int len = t.Length;
 			if (len <= 1)
-				return new LuaTuple(t);
+				return [t];
 
 			// Fisher-Yates in-place
 			for (int i = len; i >= 2; i--)
@@ -277,54 +262,46 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				t.Set(j, tmp);
 			}
 
-			return new LuaTuple(t);
+			return [t];
 		}
 
-		private static LuaTuple Guid(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Guid(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			return new LuaTuple(new LuaString(System.Guid.NewGuid().ToString()));
+			return [new LuaValue(System.Guid.NewGuid().ToString())];
 		}
 
-		private LuaTuple Bytes(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Bytes(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("random.bytes(n): at least 1 argument expected.");
-
-			if (args[0] is not LuaNumber nVal)
-				throw new LuaRuntimeException("random.bytes(n): n must be a number.");
-			int n = (int)nVal.Value;
+			var args = new LuaApiArgs(rawArgs, "random.bytes", "n");
+			int n = args.Require<int>(0);
 			if (n < 0)
-				throw new LuaRuntimeException("random.bytes(n): n must be non-negative.");
+				throw args.Error("argument 1 (n) must be non-negative.");
 
 			var buffer = new byte[n];
 			_rng.NextBytes(buffer);
 
 			var result = new LuaTable();
 			for (int i = 0; i < n; i++)
-				result[i + 1] = new LuaNumber(buffer[i]);
+				result[i + 1] = new LuaValue(buffer[i]);
 
-			return new LuaTuple(result);
+			return [result];
 		}
 
-		private LuaTuple Dice(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Dice(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1 || args[0] is not LuaString expressionText)
-				throw new LuaRuntimeException("random.dice(expression, [repeat]): expression must be a string.");
+			var args = new LuaApiArgs(rawArgs, "random.dice", "expression", "[repeat]");
+			var expressionText = args.Require<string>(0);
 
-			if (args.Length > 1 && args[1] is not LuaNil && args[1] is not LuaNumber)
-				throw new LuaRuntimeException("random.dice(expression, [repeat]): repeat must be a number.");
-
-			var repeat = args.Length > 1 && args[1] is LuaNumber repeatValue ? (int)repeatValue.Value : 1;
+			var repeat = args.Optional<double>(1) is { } repeatValue ? (int)repeatValue : 1;
 			if (repeat < 1 || repeat > DiceLimits.MaxRepeat)
 			{
-				throw new LuaRuntimeException(
-					$"random.dice(expression, [repeat]): repeat must be between 1 and {DiceLimits.MaxRepeat}.");
+				throw args.Error($"argument 2 (repeat) must be between 1 and {DiceLimits.MaxRepeat}.");
 			}
 
 			DiceExpression expression;
 			try
 			{
-				expression = DiceExpressionParser.Parse(expressionText.Value);
+				expression = DiceExpressionParser.Parse(expressionText);
 			}
 			catch (DiceExpressionException exception)
 			{
@@ -334,13 +311,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var roller = new DiceRoller(_rng);
 
 			if (repeat == 1)
-				return new LuaTuple(ToLuaTable(roller.Roll(expression)));
+				return [ToLuaTable(roller.Roll(expression))];
 
 			var rolls = new LuaTable();
 			for (var index = 0; index < repeat; index++)
 				rolls[index + 1] = ToLuaTable(roller.Roll(expression));
 
-			return new LuaTuple(rolls);
+			return [rolls];
 		}
 
 		private static LuaTable ToLuaTable(DiceRollResult roll)
@@ -349,28 +326,28 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var index = 0;
 
 			foreach (var value in roll.KeptValues)
-				dice[++index] = new LuaNumber(value);
+				dice[++index] = new LuaValue(value);
 
 			var table = new LuaTable();
-			table["expression"] = new LuaString(roll.Expression.ToNotation());
-			table["total"] = new LuaNumber(roll.Total);
-			table["text"] = new LuaString(roll.ToText());
+			table["expression"] = new LuaValue(roll.Expression.ToNotation());
+			table["total"] = new LuaValue(roll.Total);
+			table["text"] = new LuaValue(roll.ToText());
 			table["dice"] = dice;
 			return table;
 		}
 
-		private LuaTuple Seed(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Seed(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length == 0 || args[0] is LuaNil)
+			var args = new LuaApiArgs(rawArgs, "random.seed", "[seed]");
+
+			if (args.Count == 0 || args[0].IsNil)
 			{
 				_rng = new();
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 			}
 
-			if (args[0] is not LuaNumber seedVal)
-				throw new LuaRuntimeException("random.seed([seed]): seed must be a number.");
-			_rng = new Random((int)seedVal.Value);
-			return new LuaTuple(LuaNil.Instance);
+			_rng = new Random(args.Require<int>(0));
+			return [LuaValue.Nil];
 		}
 	}
 }

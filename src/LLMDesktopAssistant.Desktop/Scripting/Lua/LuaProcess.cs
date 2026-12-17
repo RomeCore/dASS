@@ -151,39 +151,39 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 		/// <summary>
 		/// The whole standard output as a string (default) or as a table of lines.
 		/// </summary>
-		public LuaTuple Stdout(string? mode = null, CancellationToken cancellationToken = default)
-			=> new(Shape(_output.StdOut, ParseMode(mode, "process:stdout")));
+		public LuaValue[] Stdout(string? mode = null, CancellationToken cancellationToken = default)
+			=> [Shape(_output.StdOut, ParseMode(mode, "process:stdout"))];
 
 		/// <summary>
 		/// The whole standard error as a string (default) or as a table of lines.
 		/// </summary>
-		public LuaTuple Stderr(string? mode = null, CancellationToken cancellationToken = default)
-			=> new(Shape(_output.StdErr, ParseMode(mode, "process:stderr")));
+		public LuaValue[] Stderr(string? mode = null, CancellationToken cancellationToken = default)
+			=> [Shape(_output.StdErr, ParseMode(mode, "process:stderr"))];
 
 		/// <summary>
 		/// Both streams in arrival order as a string (default) or as a table of lines.
 		/// </summary>
-		public LuaTuple Output(string? mode = null, CancellationToken cancellationToken = default)
-			=> new(Shape(_output.Output, ParseMode(mode, "process:output")));
+		public LuaValue[] Output(string? mode = null, CancellationToken cancellationToken = default)
+			=> [Shape(_output.Output, ParseMode(mode, "process:output"))];
 
 		/// <summary>
 		/// Reads the standard output lines accumulated since the previous read.
 		/// </summary>
-		public Task<LuaTuple> ReadStdout(object? ms = null, string? mode = null,
+		public Task<LuaValue[]> ReadStdout(object? ms = null, string? mode = null,
 			CancellationToken cancellationToken = default)
 			=> ReadAsync(_stdout, ms, mode, "process:read_stdout", cancellationToken);
 
 		/// <summary>
 		/// Reads the standard error lines accumulated since the previous read.
 		/// </summary>
-		public Task<LuaTuple> ReadStderr(object? ms = null, string? mode = null,
+		public Task<LuaValue[]> ReadStderr(object? ms = null, string? mode = null,
 			CancellationToken cancellationToken = default)
 			=> ReadAsync(_stderr, ms, mode, "process:read_stderr", cancellationToken);
 
 		/// <summary>
 		/// Reads the lines of both streams, in arrival order, accumulated since the previous read.
 		/// </summary>
-		public Task<LuaTuple> ReadOutput(object? ms = null, string? mode = null,
+		public Task<LuaValue[]> ReadOutput(object? ms = null, string? mode = null,
 			CancellationToken cancellationToken = default)
 			=> ReadAsync(_merged, ms, mode, "process:read_output", cancellationToken);
 
@@ -246,7 +246,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 		/// Waits for the exit, optionally giving up after <paramref name="ms"/> milliseconds.
 		/// </summary>
 		/// <returns>The exit code, or <c>nil</c> when the wait timed out without killing the process.</returns>
-		public async Task<LuaTuple> Wait(object? ms = null, CancellationToken cancellationToken = default)
+		public async Task<LuaValue[]> Wait(object? ms = null, CancellationToken cancellationToken = default)
 		{
 			var timeout = LuaProcessArguments.ParseTimeout(ms, "process:wait");
 			if (timeout is { } milliseconds)
@@ -254,14 +254,14 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 				var winner = await Task.WhenAny(_exited, Task.Delay(milliseconds))
 					.WaitAsync(cancellationToken).ConfigureAwait(false);
 				if (winner != _exited)
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 			}
 			else
 			{
 				await _exited.WaitAsync(cancellationToken).ConfigureAwait(false);
 			}
 
-			return new LuaTuple(new LuaNumber(ExitCode ?? -1));
+			return [new LuaValue(ExitCode ?? -1)];
 		}
 
 		/// <summary>
@@ -314,7 +314,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 		/// <summary>
 		/// Reads one view incrementally, waiting for a pulse, the exit or the deadline.
 		/// </summary>
-		private async Task<LuaTuple> ReadAsync(LineView view, object? ms, string? mode, string function,
+		private async Task<LuaValue[]> ReadAsync(LineView view, object? ms, string? mode, string function,
 			CancellationToken cancellationToken)
 		{
 			var asTable = ParseMode(mode, function);
@@ -329,11 +329,11 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 
 				var batch = Take(view);
 				if (batch.Count > 0)
-					return new LuaTuple(Shape(batch, asTable), new LuaString("data"));
+					return [Shape(batch, asTable), new LuaValue("data")];
 				if (_descriptor.ExitCodeTask.IsCompleted)
-					return new LuaTuple(Shape([], asTable), new LuaString("eof"));
+					return [Shape([], asTable), new LuaValue("eof")];
 				if (timeout == 0)
-					return new LuaTuple(Shape([], asTable), new LuaString("timeout"));
+					return [Shape([], asTable), new LuaValue("timeout")];
 
 				var winner = timeout is { } milliseconds
 					? await Task.WhenAny(pulse, _exited, Task.Delay(milliseconds))
@@ -342,7 +342,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 						.WaitAsync(cancellationToken).ConfigureAwait(false);
 
 				if (winner != pulse && winner != _exited)
-					return new LuaTuple(Shape([], asTable), new LuaString("timeout"));
+					return [Shape([], asTable), new LuaValue("timeout")];
 			}
 		}
 
@@ -385,11 +385,11 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 			var buffer = new byte[table.Length];
 			for (var i = 0; i < buffer.Length; i++)
 			{
-				if (table[i + 1] is not LuaNumber number || number.Value < 0 || number.Value > 255
-					|| number.Value != Math.Floor(number.Value))
+				if (!table[i + 1].TryRead(out double number) || number < 0 || number > 255
+					|| number != Math.Floor(number))
 					throw new LuaRuntimeException("process:write(value): a byte table must contain integers 0..255.");
 
-				buffer[i] = (byte)number.Value;
+				buffer[i] = (byte)number;
 			}
 
 			return _descriptor.StandardInput?.WriteBytes(buffer) ?? false;
@@ -401,11 +401,11 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 		private static LuaValue Shape(IReadOnlyList<string> lines, bool asTable)
 		{
 			if (!asTable)
-				return new LuaString(string.Join("\n", lines));
+				return new LuaValue(string.Join("\n", lines));
 
 			var table = new LuaTable();
 			foreach (var line in lines)
-				table.Append(new LuaString(line));
+				table.Append(new LuaValue(line));
 			return table;
 		}
 

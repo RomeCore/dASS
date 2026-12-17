@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using AsyncLua;
 using AsyncLua.Values;
 using LiteDB;
 using LLMDesktopAssistant.MVVM;
@@ -163,18 +164,19 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 			if (luaService is null)
 				return null;
 
-			if (node.ToLuaValue() is not LuaTable table)
+			var lua = node.ToLuaValue();
+			if (lua.Type != LuaType.Table)
 				return null;
 
 			var context = luaService.GetState().CreateContext();
-			return new LuaValueDynamicViewModel(table, context);
+			return new LuaValueDynamicViewModel(lua.AsTableUnsafe(), context);
 		}
 
 		private static BsonValue BuildBsonFromViewModel(DynamicViewModel viewModel)
 		{
 			return viewModel switch
 			{
-				LuaValueDynamicViewModel lua => lua.Data.ToReactiveNodeValue(tolerant: true).ToBsonValue(),
+				LuaValueDynamicViewModel lua => new LuaValue(lua.Data).ToReactiveNodeValue(tolerant: true).ToBsonValue(),
 				NodeValueDynamicViewModel node => node.Root.ToBsonValue(),
 				DictionaryDynamicViewModel dictionary => BuildBsonFromDictionary(dictionary.GetSnapshot()),
 				_ => BsonValue.Null,

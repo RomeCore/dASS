@@ -26,9 +26,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.Converters
 		private static readonly ConditionalWeakTable<LuaImage, ImageDump> Dumps = [];
 
 		/// <inheritdoc/>
-		public override INodeValue? TryConvertFromLua(LuaValue? value, bool isConst)
+		public override INodeValue? TryConvertFromLua(LuaValue value, bool isConst)
 		{
-			if (value is not LuaUserData { Target: LuaImage image })
+			if (value.TryUnwrapUserData() is not LuaImage image)
 				return null;
 
 			string marker;
@@ -47,11 +47,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.Converters
 		}
 
 		/// <inheritdoc/>
-		public override LuaValue? TryConvertToLua(INodeValue? value)
+		public override bool TryConvertToLua(INodeValue? value, out LuaValue result)
 		{
 			if (value is INodeStringValue text && TryReviveImage(text.Value, out var image))
-				return LuaValueConverter.ToLuaValue(image);
-			return null;
+			{
+				result = LuaValueConverter.ToLuaValue(image);
+				return true;
+			}
+
+			result = LuaValue.Nil;
+			return false;
 		}
 
 		/// <summary>

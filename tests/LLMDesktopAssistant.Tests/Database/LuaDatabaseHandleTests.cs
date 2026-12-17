@@ -113,7 +113,7 @@ namespace LLMDesktopAssistant.Tests.Database
 			store.Set("db", userdata, null);
 			state.Globals.Set("h", store.Get("db"));
 
-			Assert.Same(userdata, store.Get("db"));
+			Assert.Equal(userdata, store.Get("db"));
 
 			var result = await state.ExecuteAsync("""
 				local before = tostring(h.is_closed)

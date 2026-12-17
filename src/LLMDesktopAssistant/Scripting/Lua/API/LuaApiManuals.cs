@@ -74,15 +74,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Namespaces(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Namespaces(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			bool isTable = false;
-			if (args.Length >= 1)
-			{
-				if (args[0] is not LuaString modeValue)
-					throw new LuaRuntimeException("namespaces([mode]): invalid argument type for 'mode' parameter. Expected 'string'.");
-				isTable = modeValue.Value == "table";
-			}
+			var args = new LuaApiArgs(rawArgs, "namespaces", "[mode]");
+			bool isTable = args.Optional<string>(0) == "table";
 
 			var lua = _services.GetRequiredService<LuaService>();
 
@@ -91,36 +86,37 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				var result = new LuaTable();
 				foreach (var ns in lua.Namespaces)
 					result.Append(ns ?? LuaVariables.GlobalTable);
-				return new LuaTuple(result);
+				return [result];
 			}
 			else
 			{
 				var result = new StringBuilder();
 				foreach (var ns in lua.Namespaces)
 					result.AppendLine(ns ?? LuaVariables.GlobalTable);
-				return new LuaTuple(new LuaString(result.ToString()));
+				return [new LuaValue(result.ToString())];
 			}
 		}
 
-		private LuaTuple PrintManuals(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] PrintManuals(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
+			var args = new LuaApiArgs(rawArgs, "manuals", "namespace");
 			var lua = _services.GetRequiredService<LuaService>();
 			var result = new StringBuilder();
 
-			for (int i = 0; i < args.Length; i++)
+			for (int i = 0; i < args.Count; i++)
 			{
 				var nsArg = args[i];
 				LuaNamespace? ns;
 
-				if (nsArg is LuaString str)
-					ns = lua.TryGetNamespace(str.Value);
-				else if (nsArg is LuaTable table)
-					ns = ResolveTable(lua, table);
+				if (nsArg.Type == LuaType.String)
+					ns = lua.TryGetNamespace(nsArg.AsStringUnsafe());
+				else if (nsArg.Type == LuaType.Table)
+					ns = ResolveTable(lua, nsArg.AsTableUnsafe());
 				else
-					return new LuaTuple(new LuaString($"Error: invalid namespace argument at index {i + 1}."));
+					return [new LuaValue($"Error: invalid namespace argument at index {i + 1}.")];
 
 				if (ns is null)
-					return new LuaTuple(new LuaString($"Error: namespace '{nsArg}' not found."));
+					return [new LuaValue($"Error: namespace '{nsArg}' not found.")];
 
 				var nsPath = ns.DisplayName;
 
@@ -138,7 +134,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				}
 			}
 
-			return new LuaTuple(new LuaString(result.ToString().TrimEnd()));
+			return [new LuaValue(result.ToString().TrimEnd())];
 		}
 
 		/// <summary>
@@ -155,12 +151,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (lua.GetNamespaceByTable(table) is { } live)
 				return live;
 
-			if (table.Metatable?.Get(LuaMetatableEvent.Name) is not LuaString name)
+			if (table.Metatable is not { } metatable)
 				return null;
 
-			var path = name.Value.StartsWith("namespace ", StringComparison.Ordinal)
-				? name.Value["namespace ".Length..]
-				: name.Value;
+			var name = metatable.Get(LuaMetatableEvent.Name);
+			if (name.Type != LuaType.String)
+				return null;
+
+			var nameText = name.AsStringUnsafe();
+			var path = nameText.StartsWith("namespace ", StringComparison.Ordinal)
+				? nameText["namespace ".Length..]
+				: nameText;
 
 			return lua.TryGetNamespace(path);
 		}

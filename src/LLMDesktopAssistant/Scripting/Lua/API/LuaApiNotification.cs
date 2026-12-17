@@ -120,71 +120,66 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple Push(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Push(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			const string call = "dass.notification.push({ content = ..., visible_to = {...}, mode = ... })";
+			var args = new LuaApiArgs(rawArgs, "dass.notification.push", "options");
+			var options = args.RequireOptions(0);
 
-			if (args.Length != 1 || args[0] is not LuaTable options)
-				throw new LuaRuntimeException($"{call}: a single table argument is expected.");
+			var content = options.Require<string>("content");
+			if (string.IsNullOrWhiteSpace(content))
+				throw options.Error("'content' must be a non-empty string.");
 
-			var contentValue = options.Get("content");
-			if (contentValue is not LuaString content || string.IsNullOrWhiteSpace(content.Value))
-				throw new LuaRuntimeException($"{call}: 'content' is required and must be a non-empty string.");
-
-			var isVisibleToWhiteList = ReadMode(options, call);
-			var visibleTo = ReadVisibleTo(options, call);
+			var isVisibleToWhiteList = ReadMode(options);
+			var visibleTo = ReadVisibleTo(options);
 
 			var notification = new PromptNotificationItem
 			{
 				CreatedAt = DateTime.Now,
-				Content = content.Value,
+				Content = content,
 				VisibleTo = visibleTo,
 				IsVisibleToWhiteList = isVisibleToWhiteList
 			};
 
 			notificationManager.Push(notification);
 
-			return new LuaTuple(LuaNotificationHandle.Wrap(new LuaNotificationHandle(notification)));
+			return [LuaNotificationHandle.Wrap(new LuaNotificationHandle(notification))];
 		}
 
 		/// <summary>
 		/// Reads <c>mode</c>. An unknown name is an error rather than a silent blacklist, because a typo in
 		/// <c>"whitelist"</c> would otherwise broadcast to everyone.
 		/// </summary>
-		private static bool ReadMode(LuaTable options, string call)
+		private static bool ReadMode(LuaApiOptions options)
 		{
-			var value = options.Get("mode");
-			if (value is LuaNil)
+			var mode = options.Optional<string>("mode");
+			if (mode is null)
 				return false;
 
-			if (value is not LuaString mode)
-				throw new LuaRuntimeException($"{call}: 'mode' must be a string.");
-
-			return mode.Value.Trim().ToLowerInvariant() switch
+			return mode.Trim().ToLowerInvariant() switch
 			{
 				"blacklist" => false,
 				"whitelist" => true,
-				_ => throw new LuaRuntimeException(
-					$"{call}: 'mode' must be 'whitelist' or 'blacklist', got '{mode.Value}'.")
+				_ => throw options.Error($"'mode' must be 'whitelist' or 'blacklist', got '{mode}'.")
 			};
 		}
 
-		private List<Guid> ReadVisibleTo(LuaTable options, string call)
+		private List<Guid> ReadVisibleTo(LuaApiOptions options)
 		{
-			var value = options.Get("visible_to");
-			if (value is LuaNil)
+			var entries = options.Optional<LuaTable>("visible_to");
+			if (entries is null)
 				return [];
-
-			if (value is not LuaTable entries)
-				throw new LuaRuntimeException($"{call}: 'visible_to' must be an array of agent names or ids.");
 
 			List<Guid> ids = [];
 			foreach (var entry in entries.Values)
 			{
-				if (entry is not LuaString text || string.IsNullOrWhiteSpace(text.Value))
-					throw new LuaRuntimeException($"{call}: 'visible_to' must be an array of agent names or ids.");
+				if (entry.Type != LuaType.String)
+					throw options.Error("'visible_to' must be an array of agent names or ids.");
 
-				ids.Add(ResolveAgentId(text.Value.Trim(), call));
+				var text = entry.AsStringUnsafe();
+				if (string.IsNullOrWhiteSpace(text))
+					throw options.Error("'visible_to' must be an array of agent names or ids.");
+
+				ids.Add(ResolveAgentId(text.Trim(), options));
 			}
 
 			return ids;
@@ -194,22 +189,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// Resolves one audience entry to an agent id. A look-alike of a GUID is read as an id, everything else as
 		/// a name, so a name can never be shadowed by an agent whose id happens to be spelled the same way.
 		/// </summary>
-		private Guid ResolveAgentId(string entry, string call)
+		private Guid ResolveAgentId(string entry, LuaApiOptions options)
 		{
 			var agents = agentManager.ListAgents().ToList();
 
 			if (Guid.TryParse(entry, out var id))
 			{
 				var agent = agents.FirstOrDefault(a => a.Agent.Id == id).Agent
-					?? throw new LuaRuntimeException($"{call}: there is no agent with id '{entry}'.");
+					?? throw options.Error($"there is no agent with id '{entry}'.");
 				return agent.Id;
 			}
 
 			var named = agents
 				.FirstOrDefault(a => string.Equals(a.Agent.Info.Name, entry, StringComparison.OrdinalIgnoreCase))
 				.Agent
-				?? throw new LuaRuntimeException(
-					$"{call}: there is no agent named '{entry}'. Use dass.agent.list_chat() to see the names.");
+				?? throw options.Error(
+					$"there is no agent named '{entry}'. Use dass.agent.list_chat() to see the names.");
 
 			return named.Id;
 		}

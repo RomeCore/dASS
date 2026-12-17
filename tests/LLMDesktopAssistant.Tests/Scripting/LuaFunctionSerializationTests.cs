@@ -13,7 +13,7 @@ public class LuaFunctionSerializationTests
 	private static LuaState NewState() => new LuaState().LoadDefaultLibraries();
 
 	private static LuaTable ExecuteReturningTable(LuaState state, string code) =>
-		(LuaTable)state.Execute(code).First;
+		state.Execute(code).FirstValue().Table();
 
 	[Fact]
 	public void Functions_AreDropped_WithoutConverters()
@@ -23,7 +23,7 @@ public class LuaFunctionSerializationTests
 			return { counter = 0, bump = function(self) self.counter = self.counter + 1 end }
 			""");
 
-		var node = table.ToConstNodeValue(tolerant: true, converters: [])!;
+		var node = new LuaValue(table).ToConstNodeValue(tolerant: true, converters: [])!;
 		var dictionary = Assert.IsType<ConstNodeDictionaryValue>(node);
 
 		Assert.True(dictionary.Items.ContainsKey("counter"));
@@ -45,13 +45,13 @@ public class LuaFunctionSerializationTests
 			}
 			""");
 
-		var node = table.ToReactiveNodeValue(tolerant: true, converters: [conv])!;
-		var revived = Assert.IsType<LuaTable>(node.ToLuaValue(converters: [conv]));
-		var bump = Assert.IsType<LuaNativeFunction>(revived.Get("bump"));
+		var node = new LuaValue(table).ToReactiveNodeValue(tolerant: true, converters: [conv])!;
+		var revived = node.ToLuaValue(converters: [conv]).Table();
+		var bump = Assert.IsType<LuaNativeFunction>(revived.Get("bump").Function());
 
 		var context = state.CreateContext();
-		Assert.Equal(1d, Assert.IsType<LuaNumber>(bump.Invoke(context, revived).First).Value);
-		Assert.Equal(2d, Assert.IsType<LuaNumber>(bump.Invoke(context, revived).First).Value);
+		Assert.Equal(1d, bump.Invoke(context, revived).FirstValue().Number());
+		Assert.Equal(2d, bump.Invoke(context, revived).FirstValue().Number());
 	}
 
 	[Fact]
@@ -64,12 +64,12 @@ public class LuaFunctionSerializationTests
 			return { get = function() return captured end }
 			""");
 
-		var node = table.ToConstNodeValue(converters: [conv])!;
-		var revived = Assert.IsType<LuaTable>(node.ToLuaValue(converters: [conv]));
-		var get = Assert.IsType<LuaNativeFunction>(revived.Get("get"));
+		var node = new LuaValue(table).ToConstNodeValue(converters: [conv])!;
+		var revived = node.ToLuaValue(converters: [conv]).Table();
+		var get = Assert.IsType<LuaNativeFunction>(revived.Get("get").Function());
 
 		// The upvalue slot exists but holds nothing: reading it does not throw, it yields nil.
-		Assert.IsType<LuaNil>(get.Invoke(state.CreateContext()).First);
+		get.Invoke(state.CreateContext()).FirstValue().IsNilValue();
 	}
 
 	[Fact]
@@ -79,13 +79,13 @@ public class LuaFunctionSerializationTests
 		var state = NewState();
 		var table = ExecuteReturningTable(state, "return { f = function() return 1 end }");
 
-		var node = table.ToConstNodeValue(converters: [conv])!;
+		var node = new LuaValue(table).ToConstNodeValue(converters: [conv])!;
 		var dumped = Assert.IsType<ConstNodeStringValue>(
 			Assert.IsType<ConstNodeDictionaryValue>(node).Items["f"]);
 
 		Assert.StartsWith(LuaFunctionNodeConverter.FunctionMarker, dumped.Value!);
-		Assert.IsType<LuaString>(dumped.ToLuaValue(converters: []));
-		Assert.IsType<LuaNativeFunction>(dumped.ToLuaValue(converters: [conv]));
+		dumped.ToLuaValue(converters: []).Str();
+		Assert.IsType<LuaNativeFunction>(dumped.ToLuaValue(converters: [conv]).Function());
 	}
 
 	[Fact]
@@ -103,9 +103,9 @@ public class LuaFunctionSerializationTests
 		Assert.IsType<ConstNodeStringValue>(snapshot.Items["bump"]);
 
 		var restored = LuaStoreValueConverter.Restore(snapshot);
-		var bump = Assert.IsType<LuaNativeFunction>(restored.Get("bump"));
+		var bump = Assert.IsType<LuaNativeFunction>(restored.Get("bump").Function());
 
-		Assert.Equal(1d, Assert.IsType<LuaNumber>(bump.Invoke(state.CreateContext(), restored).First).Value);
+		Assert.Equal(1d, bump.Invoke(state.CreateContext(), restored).FirstValue().Number());
 	}
 
 	[Fact]
@@ -113,8 +113,8 @@ public class LuaFunctionSerializationTests
 	{
 		var table = new LuaTable
 		{
-			["handler"] = new LuaCallbackFunction((ctx, args) => new LuaTuple(LuaNil.Instance)),
-			["note"] = new LuaString("kept"),
+			["handler"] = new LuaCallbackFunction((ctx, args) => [LuaValue.Nil]),
+			["note"] = new LuaValue("kept"),
 		};
 
 		var dropped = new AppendOnlyList<string>();
@@ -133,7 +133,6 @@ public class LuaFunctionSerializationTests
 		var node = new ConstNodeStringValue { Value = text };
 
 		// Nothing is lost: the caller keeps the marker, so the next save writes it back verbatim.
-		var value = Assert.IsType<LuaString>(node.ToLuaValue(converters: [conv]));
-		Assert.Equal(text, value.Value);
+		Assert.Equal(text, node.ToLuaValue(converters: [conv]).Str());
 	}
 }

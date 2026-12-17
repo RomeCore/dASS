@@ -142,21 +142,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Test(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Test(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("regex.test(pattern, text, [flags]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaString patternVal)
-				throw new LuaRuntimeException("regex.test(): first argument must be a string (pattern).");
-			if (args[1] is not LuaString textVal)
-				throw new LuaRuntimeException("regex.test(): second argument must be a string (text).");
+			var args = new LuaApiArgs(rawArgs, "regex.test", "pattern", "text", "[flags]");
+			var pattern = args.Require<string>(0);
+			var text = args.Require<string>(1);
 
 			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags, timeout);
-				return new LuaTuple(LuaBoolean.FromBoolean(regex.IsMatch(textVal.Value)));
+				var regex = new Regex(pattern, flags, timeout);
+				return [LuaValue.FromBoolean(regex.IsMatch(text))];
 			}
 			catch (ArgumentException ex)
 			{
@@ -164,25 +160,21 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Match(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Match(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("regex.match(pattern, text, [flags]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaString patternVal)
-				throw new LuaRuntimeException("regex.match(): first argument must be a string (pattern).");
-			if (args[1] is not LuaString textVal)
-				throw new LuaRuntimeException("regex.match(): second argument must be a string (text).");
+			var args = new LuaApiArgs(rawArgs, "regex.match", "pattern", "text", "[flags]");
+			var pattern = args.Require<string>(0);
+			var text = args.Require<string>(1);
 
 			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags, timeout);
-				var match = regex.Match(textVal.Value);
+				var regex = new Regex(pattern, flags, timeout);
+				var match = regex.Match(text);
 				if (!match.Success)
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 
-				return new LuaTuple(MatchToTable(regex, match));
+				return [MatchToTable(regex, match)];
 			}
 			catch (ArgumentException ex)
 			{
@@ -190,28 +182,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Matches(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Matches(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("regex.matches(pattern, text, [flags]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaString patternVal)
-				throw new LuaRuntimeException("regex.matches(): first argument must be a string (pattern).");
-			if (args[1] is not LuaString textVal)
-				throw new LuaRuntimeException("regex.matches(): second argument must be a string (text).");
+			var args = new LuaApiArgs(rawArgs, "regex.matches", "pattern", "text", "[flags]");
+			var pattern = args.Require<string>(0);
+			var text = args.Require<string>(1);
 
 			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags, timeout);
-				var matches = regex.Matches(textVal.Value);
+				var regex = new Regex(pattern, flags, timeout);
+				var matches = regex.Matches(text);
 
 				var resultArray = new LuaTable();
 				for (int i = 0; i < matches.Count; i++)
 				{
 					resultArray[i + 1] = MatchToTable(regex, matches[i]);
 				}
-				return new LuaTuple(resultArray);
+				return [resultArray];
 			}
 			catch (ArgumentException ex)
 			{
@@ -219,31 +207,26 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Replace(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Replace(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-				throw new LuaRuntimeException("regex.replace(pattern, replacement, text, [flags]): at least 3 arguments expected.");
-
-			if (args[0] is not LuaString patternVal)
-				throw new LuaRuntimeException("regex.replace(): first argument must be a string (pattern).");
-			if (args[1] is not LuaString replacementVal)
-				throw new LuaRuntimeException("regex.replace(): second argument must be a string (replacement).");
-			if (args[2] is not LuaString textVal)
-				throw new LuaRuntimeException("regex.replace(): third argument must be a string (text).");
+			var args = new LuaApiArgs(rawArgs, "regex.replace", "pattern", "replacement", "text", "[flags]");
+			var pattern = args.Require<string>(0);
+			var replacement = args.Require<string>(1);
+			var text = args.Require<string>(2);
 
 			var (regexOptions, timeout, countOne) = ParseFlags(args, 3);
 
 			try
 			{
-				var regex = new Regex(patternVal.Value, regexOptions, timeout);
+				var regex = new Regex(pattern, regexOptions, timeout);
 
 				string result;
 				if (countOne)
-					result = regex.Replace(textVal.Value, replacementVal.Value, 1);
+					result = regex.Replace(text, replacement, 1);
 				else
-					result = regex.Replace(textVal.Value, replacementVal.Value);
+					result = regex.Replace(text, replacement);
 
-				return new LuaTuple(new LuaString(result));
+				return [new LuaValue(result)];
 			}
 			catch (ArgumentException ex)
 			{
@@ -251,28 +234,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Split(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Split(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("regex.split(pattern, text, [flags]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaString patternVal)
-				throw new LuaRuntimeException("regex.split(): first argument must be a string (pattern).");
-			if (args[1] is not LuaString textVal)
-				throw new LuaRuntimeException("regex.split(): second argument must be a string (text).");
+			var args = new LuaApiArgs(rawArgs, "regex.split", "pattern", "text", "[flags]");
+			var pattern = args.Require<string>(0);
+			var text = args.Require<string>(1);
 
 			var (flags, timeout, _) = ParseFlags(args, 2);
 			try
 			{
-				var regex = new Regex(patternVal.Value, flags, timeout);
-				var parts = regex.Split(textVal.Value);
+				var regex = new Regex(pattern, flags, timeout);
+				var parts = regex.Split(text);
 
 				var resultArray = new LuaTable();
 				for (int i = 0; i < parts.Length; i++)
 				{
-					resultArray[i + 1] = new LuaString(parts[i]);
+					resultArray[i + 1] = new LuaValue(parts[i]);
 				}
-				return new LuaTuple(resultArray);
+				return [resultArray];
 			}
 			catch (ArgumentException ex)
 			{
@@ -280,17 +259,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple Escape(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Escape(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("regex.escape(text): at least 1 argument expected.");
-
-			if (args[0] is not LuaString textVal)
-				throw new LuaRuntimeException("regex.escape(): first argument must be a string (text).");
+			var args = new LuaApiArgs(rawArgs, "regex.escape", "text");
+			var text = args.Require<string>(0);
 
 			try
 			{
-				return new LuaTuple(new LuaString(Regex.Escape(textVal.Value)));
+				return [new LuaValue(Regex.Escape(text))];
 			}
 			catch (ArgumentException ex)
 			{
@@ -298,15 +274,15 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static (RegexOptions Options, TimeSpan Timeout, bool CountOne) ParseFlags(LuaValue[] args, int flagsIndex)
+		private static (RegexOptions Options, TimeSpan Timeout, bool CountOne) ParseFlags(LuaApiArgs args, int flagsIndex)
 		{
 			var options = RegexOptions.None;
 			var timeout = Regex.InfiniteMatchTimeout;
 			bool countOne = false;
 
-			if (args.Length > flagsIndex && args[flagsIndex] is LuaString flagsStr)
+			if (args.Optional<string>(flagsIndex) is { } flags)
 			{
-				foreach (char c in flagsStr.Value)
+				foreach (char c in flags)
 				{
 					switch (c)
 					{
@@ -318,7 +294,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 						case 'o': timeout = TimeSpan.FromSeconds(1); break;
 						case 'f': countOne = true; break;
 						default:
-							throw new LuaRuntimeException($"Unknown regex flag: '{c}'. Supported: i, m, s, x, b, o, f");
+							throw args.Error($"unknown regex flag '{c}'. Supported: i, m, s, x, b, o, f.");
 					}
 				}
 			}
@@ -330,10 +306,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var t = new LuaTable();
 
-			t["value"] = new LuaString(match.Value);
-			t["start"] = new LuaNumber(match.Index + 1);
-			t["stop"] = new LuaNumber(match.Index + match.Length);
-			t["length"] = new LuaNumber(match.Length);
+			t["value"] = new LuaValue(match.Value);
+			t["start"] = new LuaValue(match.Index + 1);
+			t["stop"] = new LuaValue(match.Index + match.Length);
+			t["length"] = new LuaValue(match.Length);
 
 			// Group names list
 			var groupNamesTable = new LuaTable();
@@ -343,7 +319,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			{
 				if (!int.TryParse(name, out _))
 				{
-					groupNamesTable[nameIdx] = new LuaString(name);
+					groupNamesTable[nameIdx] = new LuaValue(name);
 					nameIdx++;
 				}
 			}
@@ -358,17 +334,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				if (group.Success)
 				{
-					groupTable["value"] = new LuaString(group.Value);
-					groupTable["start"] = new LuaNumber(group.Index + 1);
-					groupTable["end"] = new LuaNumber(group.Index + group.Length);
-					groupTable["length"] = new LuaNumber(group.Length);
+					groupTable["value"] = new LuaValue(group.Value);
+					groupTable["start"] = new LuaValue(group.Index + 1);
+					groupTable["end"] = new LuaValue(group.Index + group.Length);
+					groupTable["length"] = new LuaValue(group.Length);
 				}
 				else
 				{
-					groupTable["value"] = LuaNil.Instance;
-					groupTable["start"] = LuaNil.Instance;
-					groupTable["stop"] = LuaNil.Instance;
-					groupTable["length"] = new LuaNumber(0);
+					groupTable["value"] = LuaValue.Nil;
+					groupTable["start"] = LuaValue.Nil;
+					groupTable["stop"] = LuaValue.Nil;
+					groupTable["length"] = new LuaValue(0);
 				}
 
 				if (int.TryParse(name, out int numericKey))

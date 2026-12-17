@@ -24,48 +24,26 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// <param name="expectation">What the call expects instead of a table, for the error message.</param>
 		/// <returns>The table, ready to be read.</returns>
 		/// <exception cref="LuaRuntimeException">The argument is not a table or carries a key outside the allow-list.</exception>
-		protected static LuaTable OpenTable(object? value, string call, string[] allowedKeys, string expectation)
+		protected static LuaTable OpenTable(LuaValue value, string call, string[] allowedKeys, string expectation)
 		{
-			if (value is not LuaTable table)
+			if (value.Type != LuaType.Table)
 				throw new LuaRuntimeException($"{call}: {expectation}");
 
+			var table = value.AsTableUnsafe();
 			foreach (var (key, _) in table)
 			{
-				if (key is not LuaString name)
+				if (key.Type != LuaType.String)
 					throw new LuaRuntimeException(
 						$"{call}: keys must be strings. Expected one of: {string.Join(", ", allowedKeys)}.");
 
-				if (!allowedKeys.Contains(name.Value))
+				var name = key.AsStringUnsafe();
+				if (!allowedKeys.Contains(name))
 					throw new LuaRuntimeException(
-						$"{call}: '{name.Value}' is unknown. Expected one of: {string.Join(", ", allowedKeys)}.");
+						$"{call}: '{name}' is unknown. Expected one of: {string.Join(", ", allowedKeys)}.");
 			}
 
 			return table;
 		}
-
-		/// <summary>
-		/// Reads a string member, or <see langword="null"/> when the script did not set it.
-		/// </summary>
-		/// <exception cref="LuaRuntimeException">The member holds a value of another type.</exception>
-		protected static string? ReadString(LuaTable table, string key, string call)
-			=> table.Get(key) switch
-			{
-				LuaNil => null,
-				LuaString value => value.Value,
-				_ => throw new LuaRuntimeException($"{call}: '{key}' must be a string.")
-			};
-
-		/// <summary>
-		/// Reads a boolean member, or <see langword="null"/> when the script did not set it.
-		/// </summary>
-		/// <exception cref="LuaRuntimeException">The member holds a value of another type.</exception>
-		protected static bool? ReadBool(LuaTable table, string key, string call)
-			=> table.Get(key) switch
-			{
-				LuaNil => null,
-				LuaBoolean value => value.Value,
-				_ => throw new LuaRuntimeException($"{call}: '{key}' must be a boolean.")
-			};
 
 		/// <summary>
 		/// Resolves an icon name against the icon catalogue, dropping a name the catalogue cannot render.

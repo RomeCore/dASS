@@ -164,7 +164,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Scheduling
 			if (snapshot.Length == 0)
 				return;
 
-			LuaValue[] arguments = [LuaScheduleHandle.Wrap(job), new LuaString(error), new LuaNumber(failCount)];
+			LuaValue[] arguments = [LuaScheduleHandle.Wrap(job), new LuaValue(error), new LuaValue(failCount)];
 
 			await RaiseAsync(snapshot, CreateContext(lua, "subscription"), arguments).ConfigureAwait(false);
 		}
@@ -185,7 +185,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Scheduling
 			if (snapshot.Length == 0)
 				return;
 
-			LuaValue[] arguments = [LuaScheduleHandle.Wrap(job), new LuaString(error)];
+			LuaValue[] arguments = [LuaScheduleHandle.Wrap(job), new LuaValue(error)];
 
 			await RaiseAsync(snapshot, CreateContext(lua, "subscription"), arguments).ConfigureAwait(false);
 		}

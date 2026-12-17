@@ -80,86 +80,82 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private LuaTuple LogVerbose(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogVerbose(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			LogWithLevel(args, (t, p) => _logger.Verbose(t, p));
-			return new LuaTuple(LuaNil.Instance);
+			LogWithLevel(rawArgs, "dass.log.verbose", (t, p) => _logger.Verbose(t, p));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple LogDebug(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogDebug(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			LogWithLevel(args, (t, p) => _logger.Debug(t, p));
-			return new LuaTuple(LuaNil.Instance);
+			LogWithLevel(rawArgs, "dass.log.debug", (t, p) => _logger.Debug(t, p));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple LogInfo(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogInfo(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			LogWithLevel(args, (t, p) => _logger.Information(t, p));
-			return new LuaTuple(LuaNil.Instance);
+			LogWithLevel(rawArgs, "dass.log.info", (t, p) => _logger.Information(t, p));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple LogWarning(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogWarning(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			LogWithLevel(args, (t, p) => _logger.Warning(t, p));
-			return new LuaTuple(LuaNil.Instance);
+			LogWithLevel(rawArgs, "dass.log.warning", (t, p) => _logger.Warning(t, p));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple LogError(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogError(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			LogWithLevel(args, (t, p) => _logger.Error(t, p));
-			return new LuaTuple(LuaNil.Instance);
+			LogWithLevel(rawArgs, "dass.log.error", (t, p) => _logger.Error(t, p));
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple LogFatal(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] LogFatal(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			LogWithLevel(args, (t, p) => _logger.Fatal(t, p));
-			return new LuaTuple(LuaNil.Instance);
+			LogWithLevel(rawArgs, "dass.log.fatal", (t, p) => _logger.Fatal(t, p));
+			return [LuaValue.Nil];
 		}
 
-		private static void LogWithLevel(LuaValue[] args, System.Action<string, object[]> logAction)
+		private static void LogWithLevel(LuaValue[] rawArgs, string call, System.Action<string, object[]> logAction)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("dass.log.LEVEL(template, ...): at least 1 argument expected (template).");
+			var args = new LuaApiArgs(rawArgs, call, "template");
+			var template = args.Require<string>(0);
 
-			if (args[0] is not LuaString templateVal)
-				throw new LuaRuntimeException("dass.log.LEVEL(): first argument must be a string (template).");
-
-			if (args.Length == 1)
+			if (args.Count == 1)
 			{
-				logAction(templateVal.Value, []);
+				logAction(template, []);
 				return;
 			}
 
-			var propertyValues = new object[args.Length - 1];
-			for (int i = 1; i < args.Length; i++)
+			var propertyValues = new object[args.Count - 1];
+			for (int i = 1; i < args.Count; i++)
 			{
 				propertyValues[i - 1] = LuaValueToObject(args[i]);
 			}
 
-			logAction(templateVal.Value, propertyValues);
+			logAction(template, propertyValues);
 		}
 
 		private static object LuaValueToObject(LuaValue val)
 		{
-			if (val is LuaNil)
-				return null!;
-			if (val is LuaBoolean boolean)
-				return boolean.Value;
-			if (val is LuaNumber number)
-				return number.Value;
-			if (val is LuaString str)
-				return str.Value;
-			if (val is LuaTable t)
+			return val.Type switch
 			{
+				LuaType.Nil => null!,
+				LuaType.Boolean => val.AsBooleanUnsafe(),
+				LuaType.Number => val.AsNumberUnsafe(),
+				LuaType.String => val.AsStringUnsafe(),
 				// Convert to simple dict/array for readability
-				var dict = new Dictionary<string, object?>();
-				foreach (var kv in t.Entries)
-				{
-					dict.Add(kv.Key.ToString() ?? "?", LuaValueToObject(kv.Value));
-				}
-				return dict;
-			}
-			return val.ToString() ?? "?";
+				LuaType.Table => TableToDictionary(val.AsTableUnsafe()),
+				_ => val.ToString() ?? "?",
+			};
+		}
+
+		private static Dictionary<string, object?> TableToDictionary(LuaTable table)
+		{
+			var dict = new Dictionary<string, object?>();
+			foreach (var kv in table.Entries)
+				dict.Add(kv.Key.ToString() ?? "?", LuaValueToObject(kv.Value));
+			return dict;
 		}
 	}
 }

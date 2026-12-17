@@ -17,26 +17,26 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 			var parameters = hook.ResolveParams();
 
 			var luaPayload = hook.InputMode is ScriptInputMode.Json
-				? new LuaString(payload.ToJsonNode()?.ToJsonString() ?? "null")
+				? new LuaValue(payload.ToJsonNode()?.ToJsonString() ?? "null")
 				: payload.ToLuaValue();
 			var luaPrevious = hook.InputMode is ScriptInputMode.Json
-				? new LuaString(previous.ToJsonNode()?.ToJsonString() ?? "null")
+				? new LuaValue(previous.ToJsonNode()?.ToJsonString() ?? "null")
 				: previous.ToLuaValue();
 
-			LuaTuple scriptResult;
+			LuaValue[] scriptResult;
 			try
 			{
 				scriptResult = await luaService.ExecuteAsync(hook.Body, _ => { }, globals =>
 				{
 					globals["payload"] = luaPayload;
 					globals["previous"] = luaPrevious;
-					globals["hook_type"] = new LuaString(hookType);
-					globals["hook_target"] = string.IsNullOrEmpty(hookTarget) ? LuaNil.Instance : new LuaString(hookTarget);
+					globals["hook_type"] = new LuaValue(hookType);
+					globals["hook_target"] = string.IsNullOrEmpty(hookTarget) ? LuaValue.Nil : new LuaValue(hookTarget);
 
 					if (parameters is not null)
 					{
 						globals["params"] = hook.InputMode is ScriptInputMode.Json
-							? new LuaString(parameters.ToJsonNode()?.ToJsonString() ?? "null")
+							? new LuaValue(parameters.ToJsonNode()?.ToJsonString() ?? "null")
 							: parameters.ToLuaValue();
 					}
 				}, cancellationToken);

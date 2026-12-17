@@ -143,34 +143,27 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["appsession"] = CreateStoreTable(registry.AppSession);
 			ns["chat"] = CreateStoreTable(chatStore.GetStore());
 			ns["file"] = new LuaCallbackFunction(File);
-			ns["workdir"] = CreateNamedStoreTable("store.workdir()", ResolveWorkdirStore);
-			ns["user"] = CreateNamedStoreTable("store.user()", ResolveUserStore);
+			ns["workdir"] = CreateNamedStoreTable("store.workdir", ResolveWorkdirStore);
+			ns["user"] = CreateNamedStoreTable("store.user", ResolveUserStore);
 			return null;
 		}
 
-		private LuaTuple File(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] File(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			var path = RequireString("store.file()", args, 0, "path");
-			if (path.Length == 0)
-				throw new LuaRuntimeException("store.file(): the path must not be empty.");
-
-			var fullPath = workingDirectory.GetFullPath(path);
-			if (Directory.Exists(fullPath))
-				throw new LuaRuntimeException($"store.file(): '{path}' is a directory, not a file.");
-
-			return new LuaTuple(CreateStoreTable(registry.GetFileStore(fullPath)));
+			var args = new LuaApiArgs(rawArgs, "store.file", "path");
+			return [CreateStoreTable(registry.GetFileStore(ResolveDataPath(args)))];
 		}
 
 		private LuaStore ResolveWorkdirStore(string name)
 		{
 			var directory = Path.Combine(workingDirectory.GetFullPath(string.Empty), Directories.WorkingHome, WorkdirStoreRoot);
-			return registry.GetFileStore(Path.Combine(directory, EncodeStoreName("store.workdir()", name) + ".json"));
+			return registry.GetFileStore(Path.Combine(directory, EncodeStoreName("store.workdir", name) + ".json"));
 		}
 
 		private LuaStore ResolveUserStore(string name)
 		{
 			var directory = Path.Combine(Directories.LocalAppData, UserStoreRoot);
-			return registry.GetFileStore(Path.Combine(directory, EncodeStoreName("store.user()", name) + ".json"));
+			return registry.GetFileStore(Path.Combine(directory, EncodeStoreName("store.user", name) + ".json"));
 		}
 
 		private LuaTable CreateNamedStoreTable(string function, Func<string, LuaStore> factory)
@@ -178,13 +171,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var table = CreateStoreTable(factory(DefaultStoreName));
 
 			var metatable = new LuaTable();
-			metatable.Set(LuaMetatableEvent.Call, new LuaCallbackFunction((ctx, args) =>
+			metatable.Set(LuaMetatableEvent.Call, new LuaCallbackFunction((ctx, rawArgs) =>
 			{
-				var name = args.Length > 1 && args[1] is not LuaNil
-					? RequireString(function, args, 1, "name")
-					: DefaultStoreName;
+				var args = new LuaApiArgs(rawArgs, function, "[store]", "[name]");
+				var name = args.Optional(1, DefaultStoreName);
 
-				return new LuaTuple(CreateNamedStoreTable(function, factory, name));
+				return [CreateNamedStoreTable(function, factory, name)];
 			}));
 
 			table.Metatable = metatable;
@@ -196,13 +188,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var table = CreateStoreTable(factory(name));
 
 			var metatable = new LuaTable();
-			metatable.Set(LuaMetatableEvent.Call, new LuaCallbackFunction((ctx, args) =>
+			metatable.Set(LuaMetatableEvent.Call, new LuaCallbackFunction((ctx, rawArgs) =>
 			{
-				var next = args.Length > 1 && args[1] is not LuaNil
-					? RequireString(function, args, 1, "name")
-					: DefaultStoreName;
+				var args = new LuaApiArgs(rawArgs, function, "[store]", "[name]");
+				var next = args.Optional(1, DefaultStoreName);
 
-				return new LuaTuple(CreateNamedStoreTable(function, factory, next));
+				return [CreateNamedStoreTable(function, factory, next)];
 			}));
 
 			table.Metatable = metatable;
@@ -213,122 +204,116 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var table = new LuaTable
 			{
-				["get"] = new LuaCallbackFunction((ctx, args) =>
-					new LuaTuple(store.Get(RequireString("store.get()", args, 0, "key")))),
-
-				["get_or_add"] = new LuaCallbackFunction((ctx, args) =>
+				["get"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
-					var key = RequireString("store.get_or_add()", args, 0, "key");
-					var defaultValue = args.Length > 1 && args[1] is not LuaNil ? args[1] : new LuaTable();
-					return new LuaTuple(store.GetOrAdd(key, defaultValue, ctx.Warn));
+					var args = new LuaApiArgs(rawArgs, "store.get", "key");
+					return [store.Get(args.Require<string>(0))];
 				}),
 
-				["set"] = new LuaCallbackFunction((ctx, args) =>
+				["get_or_add"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
-					if (args.Length < 2)
-						throw new LuaRuntimeException("store.set(key, value): at least 2 arguments expected.");
-
-					store.Set(RequireString("store.set()", args, 0, "key"), args[1], ctx.Warn);
-					return new LuaTuple(LuaNil.Instance);
+					var args = new LuaApiArgs(rawArgs, "store.get_or_add", "key", "[default]");
+					var key = args.Require<string>(0);
+					LuaValue defaultValue = args.Has(1) ? args[1] : new LuaValue(new LuaTable());
+					return [store.GetOrAdd(key, defaultValue, ctx.Warn)];
 				}),
 
-				["remove"] = new LuaCallbackFunction((ctx, args) =>
-					new LuaTuple(LuaBoolean.FromBoolean(
-						store.Remove(RequireString("store.remove()", args, 0, "key"), ctx.Warn)))),
+				["set"] = new LuaCallbackFunction((ctx, rawArgs) =>
+				{
+					var args = new LuaApiArgs(rawArgs, "store.set", "key", "value");
+					store.Set(args.Require<string>(0), args[1], ctx.Warn);
+					return [LuaValue.Nil];
+				}),
 
-				["save"] = new LuaCallbackFunction((ctx, args) =>
+				["remove"] = new LuaCallbackFunction((ctx, rawArgs) =>
+				{
+					var args = new LuaApiArgs(rawArgs, "store.remove", "key");
+					return [LuaValue.FromBoolean(store.Remove(args.Require<string>(0), ctx.Warn))];
+				}),
+
+				["save"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
 					store.Save(ctx.Warn);
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 				}),
 
-				["contains"] = new LuaCallbackFunction((ctx, args) =>
-					new LuaTuple(LuaBoolean.FromBoolean(
-						store.Contains(RequireString("store.contains()", args, 0, "key"))))),
-
-				["move"] = new LuaCallbackFunction((ctx, args) =>
-					new LuaTuple(LuaBoolean.FromBoolean(
-						store.Move(RequireKeyPair("store.move()", args), RequireString("store.move()", args, 1, "new key"), ctx.Warn)))),
-
-				["copy"] = new LuaCallbackFunction((ctx, args) =>
-					new LuaTuple(LuaBoolean.FromBoolean(
-						store.Copy(RequireKeyPair("store.copy()", args), RequireString("store.copy()", args, 1, "destination key"), ctx.Warn)))),
-
-				["keys"] = new LuaCallbackFunction((ctx, args) =>
+				["contains"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
-					var prefix = args.Length > 0 && args[0] is not LuaNil
-						? RequireString("store.keys()", args, 0, "prefix")
-						: string.Empty;
-
-					return new LuaTuple(store.Keys(prefix));
+					var args = new LuaApiArgs(rawArgs, "store.contains", "key");
+					return [LuaValue.FromBoolean(store.Contains(args.Require<string>(0)))];
 				}),
 
-				["size"] = new LuaCallbackFunction((ctx, args) => new LuaTuple(new LuaNumber(store.Size()))),
+				["move"] = new LuaCallbackFunction((ctx, rawArgs) =>
+				{
+					var args = new LuaApiArgs(rawArgs, "store.move", "old", "new");
+					return [LuaValue.FromBoolean(store.Move(args.Require<string>(0), args.Require<string>(1), ctx.Warn))];
+				}),
 
-				["clear"] = new LuaCallbackFunction((ctx, args) =>
+				["copy"] = new LuaCallbackFunction((ctx, rawArgs) =>
+				{
+					var args = new LuaApiArgs(rawArgs, "store.copy", "source", "destination");
+					return [LuaValue.FromBoolean(store.Copy(args.Require<string>(0), args.Require<string>(1), ctx.Warn))];
+				}),
+
+				["keys"] = new LuaCallbackFunction((ctx, rawArgs) =>
+				{
+					var args = new LuaApiArgs(rawArgs, "store.keys", "[prefix]");
+					var prefix = args.Optional(0, string.Empty);
+					return [store.Keys(prefix)];
+				}),
+
+				["size"] = new LuaCallbackFunction((ctx, args) => [new LuaValue(store.Size())]),
+
+				["clear"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
 					store.Clear(ctx.Warn);
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 				}),
 
-				["reload"] = new LuaCallbackFunction((ctx, args) =>
+				["reload"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
 					store.Reload();
-					return new LuaTuple(LuaNil.Instance);
+					return [LuaValue.Nil];
 				}),
 
-				["import"] = new LuaCallbackFunction((ctx, args) =>
+				["import"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
-					var path = ResolveDataPath("store.import()", args);
+					var args = new LuaApiArgs(rawArgs, "store.import", "path");
+					var path = ResolveDataPath(args);
 					try
 					{
-						return new LuaTuple(LuaBoolean.True, new LuaNumber(store.Import(path, ctx.Warn)));
+						return [LuaValue.True, new LuaValue(store.Import(path, ctx.Warn))];
 					}
 					catch (Exception exception) when (exception is System.Text.Json.JsonException or FormatException)
 					{
-						throw new LuaRuntimeException($"store.import(): '{path}' is not a valid store file: {exception.Message}");
+						throw args.Error($"'{path}' is not a valid store file: {exception.Message}");
 					}
 				}),
 
-				["export"] = new LuaCallbackFunction((ctx, args) =>
+				["export"] = new LuaCallbackFunction((ctx, rawArgs) =>
 				{
-					var path = ResolveDataPath("store.export()", args);
-					return new LuaTuple(LuaBoolean.True, new LuaNumber(store.Export(path, ctx.Warn)));
+					var args = new LuaApiArgs(rawArgs, "store.export", "path");
+					var path = ResolveDataPath(args);
+					return [LuaValue.True, new LuaValue(store.Export(path, ctx.Warn))];
 				}),
 
-				["path"] = store.FilePath is null ? LuaNil.Instance : new LuaString(store.FilePath),
+				["path"] = store.FilePath is null ? LuaValue.Nil : new LuaValue(store.FilePath),
 			};
 
 			return table;
 		}
 
-		private string ResolveDataPath(string function, LuaValue[] args)
+		private string ResolveDataPath(LuaApiArgs args)
 		{
-			var path = RequireString(function, args, 0, "path");
+			var path = args.Require<string>(0);
 			if (path.Length == 0)
-				throw new LuaRuntimeException($"{function}: the path must not be empty.");
+				throw args.Error("the path must not be empty.");
 
 			var fullPath = workingDirectory.GetFullPath(path);
 			if (Directory.Exists(fullPath))
-				throw new LuaRuntimeException($"{function}: '{path}' is a directory, not a file.");
+				throw args.Error($"'{path}' is a directory, not a file.");
 
 			return fullPath;
-		}
-
-		private static string RequireKeyPair(string function, LuaValue[] args)
-		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException($"{function}: at least 2 arguments expected.");
-
-			return RequireString(function, args, 0, "key");
-		}
-
-		private static string RequireString(string function, LuaValue[] args, int index, string name)
-		{
-			if (args.Length <= index || args[index] is not LuaString value)
-				throw new LuaRuntimeException($"{function}: argument {index + 1} must be a string ({name}).");
-
-			return value.Value;
 		}
 
 		private static string EncodeStoreName(string function, string name)

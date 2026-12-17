@@ -110,50 +110,40 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Md5(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Md5(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.md5(data): at least 1 argument expected.");
-			var data = GetBytes(args[0]);
-			return new LuaTuple(new LuaString(HexEncode(MD5.HashData(data))));
+			var args = new LuaApiArgs(rawArgs, "crypto.md5", "data");
+			return [new LuaValue(HexEncode(MD5.HashData(GetBytes(args, 0))))];
 		}
 
-		private static LuaTuple Sha1(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Sha1(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.sha1(data): at least 1 argument expected.");
-			var data = GetBytes(args[0]);
-			return new LuaTuple(new LuaString(HexEncode(SHA1.HashData(data))));
+			var args = new LuaApiArgs(rawArgs, "crypto.sha1", "data");
+			return [new LuaValue(HexEncode(SHA1.HashData(GetBytes(args, 0))))];
 		}
 
-		private static LuaTuple Sha256(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Sha256(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.sha256(data): at least 1 argument expected.");
-			var data = GetBytes(args[0]);
-			return new LuaTuple(new LuaString(HexEncode(SHA256.HashData(data))));
+			var args = new LuaApiArgs(rawArgs, "crypto.sha256", "data");
+			return [new LuaValue(HexEncode(SHA256.HashData(GetBytes(args, 0))))];
 		}
 
-		private static LuaTuple Sha512(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Sha512(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.sha512(data): at least 1 argument expected.");
-			var data = GetBytes(args[0]);
-			return new LuaTuple(new LuaString(HexEncode(SHA512.HashData(data))));
+			var args = new LuaApiArgs(rawArgs, "crypto.sha512", "data");
+			return [new LuaValue(HexEncode(SHA512.HashData(GetBytes(args, 0))))];
 		}
 
-		private static LuaTuple Hmac(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Hmac(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 3)
-				throw new LuaRuntimeException("crypto.hmac(key, data, algorithm): at least 3 arguments expected.");
+			var args = new LuaApiArgs(rawArgs, "crypto.hmac", "key", "data", "algorithm");
 
-			var key = GetBytes(args[0]);
-			var data = GetBytes(args[1]);
-			if (args[2] is not LuaString algorithmVal)
-				throw new LuaRuntimeException("crypto.hmac(): third argument must be a string (algorithm: md5, sha1, sha256, sha512).");
+			var key = GetBytes(args, 0);
+			var data = GetBytes(args, 1);
+			var algorithm = args.Require<string>(2);
 
 			byte[] hash;
-			switch (algorithmVal.Value.ToLowerInvariant())
+			switch (algorithm.ToLowerInvariant())
 			{
 				case "md5":
 					hash = HMACMD5.HashData(key, data);
@@ -168,70 +158,59 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 					hash = HMACSHA512.HashData(key, data);
 					break;
 				default:
-					throw new LuaRuntimeException($"crypto.hmac(): unknown algorithm '{algorithmVal.Value}'. Supported: md5, sha1, sha256, sha512.");
+					throw args.Error($"unknown algorithm '{algorithm}'. Supported: md5, sha1, sha256, sha512.");
 			}
 
-			return new LuaTuple(new LuaString(HexEncode(hash)));
+			return [new LuaValue(HexEncode(hash))];
 		}
 
-		private static LuaTuple Base64Encode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Base64Encode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.base64_encode(data): at least 1 argument expected.");
-			var data = GetBytes(args[0]);
-			return new LuaTuple(new LuaString(Convert.ToBase64String(data)));
+			var args = new LuaApiArgs(rawArgs, "crypto.base64_encode", "data");
+			return [new LuaValue(Convert.ToBase64String(GetBytes(args, 0)))];
 		}
 
-		private static LuaTuple Base64Decode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Base64Decode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.base64_decode(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("crypto.base64_decode(): first argument must be a string.");
-			var bytes = Convert.FromBase64String(strVal.Value);
-			return new LuaTuple(new LuaString(Encoding.UTF8.GetString(bytes)));
+			var args = new LuaApiArgs(rawArgs, "crypto.base64_decode", "str");
+			var bytes = Convert.FromBase64String(args.Require<string>(0));
+			return [new LuaValue(Encoding.UTF8.GetString(bytes))];
 		}
 
-		private static LuaTuple Base64DecodeBytes(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Base64DecodeBytes(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.base64_decode_bytes(str): at least 1 argument expected.");
-			if (args[0] is not LuaString strVal)
-				throw new LuaRuntimeException("crypto.base64_decode_bytes(): first argument must be a string.");
-			var bytes = Convert.FromBase64String(strVal.Value);
+			var args = new LuaApiArgs(rawArgs, "crypto.base64_decode_bytes", "str");
+			var bytes = Convert.FromBase64String(args.Require<string>(0));
 			var result = new LuaTable();
 			for (int i = 0; i < bytes.Length; i++)
-				result[i + 1] = new LuaNumber(bytes[i]);
-			return new LuaTuple(result);
+				result[i + 1] = new LuaValue(bytes[i]);
+			return [result];
 		}
 
-		private static LuaTuple RandomHex(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] RandomHex(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("crypto.random_hex(n): at least 1 argument expected.");
-			if (args[0] is not LuaNumber nVal)
-				throw new LuaRuntimeException("crypto.random_hex(): first argument must be a number.");
-			var n = (int)nVal.Value;
-			var bytes = RandomNumberGenerator.GetBytes(n);
-			return new LuaTuple(new LuaString(HexEncode(bytes)));
+			var args = new LuaApiArgs(rawArgs, "crypto.random_hex", "n");
+			var bytes = RandomNumberGenerator.GetBytes(args.Require<int>(0));
+			return [new LuaValue(HexEncode(bytes))];
 		}
 
-		private static byte[] GetBytes(LuaValue value)
+		private static byte[] GetBytes(LuaApiArgs args, int index)
 		{
-			if (value is LuaString str)
-				return Encoding.UTF8.GetBytes(str.Value);
-			if (value is LuaTable table)
+			var value = args[index];
+			if (value.Type == LuaType.String)
+				return Encoding.UTF8.GetBytes(value.AsStringUnsafe());
+			if (value.Type == LuaType.Table)
 			{
+				var table = value.AsTableUnsafe();
 				var bytes = new byte[table.Length];
 				for (int i = 0; i < table.Length; i++)
 				{
-					var item = table.Get(i + 1);
-					if (item is LuaNumber num)
-						bytes[i] = (byte)num.Value;
+					if (table.Get(i + 1).TryRead(out double num))
+						bytes[i] = (byte)num;
 				}
 				return bytes;
 			}
-			throw new LuaRuntimeException("expected a string or table of bytes.");
+			throw args.Error($"argument {index + 1} must be a string or a table of bytes.");
 		}
 
 		private static string HexEncode(byte[] bytes)

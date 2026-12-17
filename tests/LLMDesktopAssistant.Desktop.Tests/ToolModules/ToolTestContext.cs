@@ -64,8 +64,12 @@ namespace LLMDesktopAssistant.Desktop.Tests.ToolModules
 
 		private sealed class DeniedConfirmationSink : IConfirmationSink
 		{
-			public Task<ToolApprovalResult> RequestAsync(IToolExecutionContext ctx, CancellationToken ct) =>
+			public Task<ToolApprovalResult> RequestAsync(IToolExecutionContext ctx, ToolApprovalContext? approval, CancellationToken ct) =>
 				Task.FromResult(ToolApprovalResult.DeniedOnce("Tests do not confirm tool executions."));
+
+			public bool IsPending(IToolExecutionContext ctx) => false;
+
+			public bool TryResolve(IToolExecutionContext ctx, ToolApprovalResult result) => false;
 		}
 	}
 }

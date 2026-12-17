@@ -19,7 +19,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var mode = ResizeMode.Stretch;
 			if (optionsTable != null)
 			{
-				var modeStr = optionsTable.Get("mode") is LuaString modeStrVal ? modeStrVal.Value : null;
+				var modeValue = optionsTable.Get("mode");
+				var modeStr = modeValue.TryRead(out string text) ? text : null;
 				mode = modeStr?.ToLowerInvariant() switch
 				{
 					"stretch" => ResizeMode.Stretch,
@@ -95,9 +96,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			EnsureNotDisposed();
 			var result = new LuaTable();
-			result["width"] = new LuaNumber(Width);
-			result["height"] = new LuaNumber(Height);
-			result["format"] = new LuaString(Format);
+			result["width"] = new LuaValue(Width);
+			result["height"] = new LuaValue(Height);
+			result["format"] = new LuaValue(Format);
 			return result;
 		}
 	}

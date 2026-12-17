@@ -91,11 +91,8 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			var actual = handle switch
 			{
-				null or LuaNil => "nil",
-				LuaString => "string",
-				LuaNumber => "number",
-				LuaTable => "table",
-				LuaBoolean => "boolean",
+				null => "nil",
+				LuaValue value => value.TypeName,
 				_ => handle.GetType().Name,
 			};
 

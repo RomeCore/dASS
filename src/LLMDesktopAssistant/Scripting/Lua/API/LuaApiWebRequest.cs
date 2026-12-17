@@ -258,15 +258,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private async Task<LuaTuple> RequestAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> RequestAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("web.request() requires at least method and url arguments.");
-
-			if (args[0] is not LuaString methodVal)
-				throw new LuaRuntimeException("First argument must be a string (HTTP method).");
-			if (args[1] is not LuaString urlVal)
-				throw new LuaRuntimeException("Second argument must be a string (URL).");
+			var args = new LuaApiArgs(rawArgs, "web.request", "method", "url", "[options]");
+			var method = args.Require<string>(0);
+			var url = args.Require<string>(1);
+			var opts = args.OptionalOptions(2);
 
 			string? content = null;
 			string contentType = "application/json";
@@ -276,47 +273,39 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			int? timeout = DefaultTimeout;
 			StreamRequest? stream = null;
 
-			if (args.Length > 2 && args[2] is LuaTable opts)
+			if (opts is { } options)
 			{
-				if (opts.Get("use_pure_client") is LuaBoolean upc)
-					usePureClient = upc.Value;
+				usePureClient = options.Optional("use_pure_client", false);
 
-				if (opts.Get("content") is LuaValue cv)
+				var contentValue = options.Get("content");
+				if (contentValue.Type == LuaType.String)
+					content = contentValue.AsStringUnsafe();
+				else if (contentValue.Type == LuaType.Table)
 				{
-					if (cv is LuaString cvStr)
-						content = cvStr.Value;
-					else if (cv is LuaTable)
-					{
-						var jsonNode = cv.ToConstNodeValue(tolerant: true).ToJsonNode();
-						content = jsonNode?.ToJsonString() ?? "{}";
-					}
+					var jsonNode = contentValue.ToConstNodeValue(tolerant: true).ToJsonNode();
+					content = jsonNode?.ToJsonString() ?? "{}";
 				}
 
-				if (opts.Get("content_type") is LuaString ct)
-					contentType = ct.Value;
+				contentType = options.Optional("content_type", contentType);
 
-				if (opts.Get("headers") is LuaTable hv)
+				if (options.Optional<LuaTable>("headers") is { } hv)
 				{
 					headers = new Dictionary<string, string>();
 					foreach (var kv in hv.Entries)
 					{
-						if (kv.Key is LuaString keyStr && kv.Value is LuaString valStr)
-							headers[keyStr.Value] = valStr.Value;
+						if (kv.Key.Type == LuaType.String && kv.Value.TryRead(out string val))
+							headers[kv.Key.AsStringUnsafe()] = val;
 					}
 				}
 
-				if (opts.Get("timeout") is LuaNumber to)
+				if (options.Optional<double>("timeout") is { } to)
 				{
 					timeoutSpecified = true;
-
-					if (to.Value <= 0)
-						timeout = null;
-					else
-						timeout = (int)to.Value;
+					timeout = to <= 0 ? null : (int)to;
 				}
 
-				if (opts.Get("stream") is LuaTable streamTable)
-					stream = ParseStreamRequest(streamTable);
+				if (options.Optional<LuaTable>("stream") is { } streamTable)
+					stream = ParseStreamRequest(streamTable, options.Call);
 			}
 
 			// A stream is supposed to outlive the buffered default: the idle deadline is what notices a dead one.
@@ -325,16 +314,16 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			try
 			{
-				var httpMethod = methodVal.Value.ToUpperInvariant() switch
+				var httpMethod = method.ToUpperInvariant() switch
 				{
 					"GET" => HttpMethod.Get,
 					"POST" => HttpMethod.Post,
 					"PUT" => HttpMethod.Put,
 					"DELETE" => HttpMethod.Delete,
-					_ => throw new LuaRuntimeException($"Invalid HTTP method: '{methodVal.Value}'. Supported: GET, POST, PUT, DELETE.")
+					_ => throw args.Error($"invalid HTTP method '{method}'. Supported: GET, POST, PUT, DELETE.")
 				};
 
-				using var request = new HttpRequestMessage(httpMethod, urlVal.Value);
+				using var request = new HttpRequestMessage(httpMethod, url);
 
 				if (!string.IsNullOrEmpty(content))
 					request.Content = new StringContent(content, Encoding.UTF8, contentType);
@@ -353,7 +342,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				using var response = await client.SendAsync(request, cts.Token);
 				var responseContent = await response.Content.ReadAsStringAsync(cts.Token);
 
-				return new LuaTuple(BuildResponseTable(response, responseContent));
+				return [BuildResponseTable(response, responseContent)];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (OperationCanceledException) when (ctx.CancellationToken.IsCancellationRequested) { throw; }
@@ -378,7 +367,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// A non-success response is an error payload rather than an event stream, so it is buffered and read
 		/// whole: running an SSE decoder over a JSON error body would turn the error into zero events.
 		/// </remarks>
-		private async Task<LuaTuple> RequestStreamAsync(LuaCallingContext ctx, HttpRequestMessage request,
+		private async Task<LuaValue[]> RequestStreamAsync(LuaCallingContext ctx, HttpRequestMessage request,
 			bool usePureClient, int? timeout, StreamRequest stream)
 		{
 			using var cts = CreateRequestTimeout(ctx.CancellationToken, timeout);
@@ -390,7 +379,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (!response.IsSuccessStatusCode)
 			{
 				var errorBody = await response.Content.ReadAsStringAsync(cts.Token);
-				return new LuaTuple(BuildResponseTable(response, errorBody));
+				return [BuildResponseTable(response, errorBody)];
 			}
 
 			var counter = new CountingStream(await response.Content.ReadAsStreamAsync(cts.Token));
@@ -406,7 +395,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				firstEventMs ??= stopwatch.Elapsed.TotalMilliseconds;
 
 				var returned = await ctx.CallAsync(stream.Handler, ToEventTable(item));
-				if (returned.Count > 0 && returned.First is LuaBoolean { Value: false })
+				if (returned.Length > 0 && returned[0].Type == LuaType.Boolean && !returned[0].AsBooleanUnsafe())
 				{
 					stopped = "handler";
 					break;
@@ -415,59 +404,60 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			var result = BuildResponseTable(response, null);
 			var streamTable = new LuaTable();
-			streamTable["events"] = new LuaNumber(events);
-			streamTable["bytes"] = new LuaNumber(counter.BytesRead);
-			streamTable["stopped"] = new LuaString(stopped);
+			streamTable["events"] = new LuaValue(events);
+			streamTable["bytes"] = new LuaValue(counter.BytesRead);
+			streamTable["stopped"] = new LuaValue(stopped);
 
 			if (firstEventMs is { } first)
-				streamTable["first_event_ms"] = new LuaNumber(Math.Round(first, 2));
+				streamTable["first_event_ms"] = new LuaValue(Math.Round(first, 2));
 
 			result["stream"] = streamTable;
-			return new LuaTuple(result);
+			return [result];
 		}
 
 		/// <summary>
 		/// Reads the <c>stream</c> option table and validates it before a single byte is sent.
 		/// </summary>
-		private static StreamRequest ParseStreamRequest(LuaTable table)
+		private static StreamRequest ParseStreamRequest(LuaTable table, string call)
 		{
-			if (table.Get("on_event") is not LuaFunction handler)
-				throw new LuaRuntimeException("web.request(): stream.on_event must be a function.");
+			var options = new LuaApiOptions(call, table, "stream");
 
-			if (table.Get("mode") is not LuaString modeValue)
-				throw new LuaRuntimeException("web.request(): stream.mode is required: \"sse\", \"jsonl\" or \"raw-lines\".");
+			var handlerValue = options.Get("on_event");
+			if (handlerValue.Type != LuaType.Function)
+				throw options.Error("'on_event' must be a function.");
 
-			var mode = modeValue.Value switch
+			var modeValue = options.Require<string>("mode");
+			var mode = modeValue switch
 			{
 				"sse" => StreamMode.Sse,
 				"jsonl" => StreamMode.JsonLines,
 				"raw-lines" => StreamMode.RawLines,
-				_ => throw new LuaRuntimeException(
-					$"web.request(): unknown stream.mode '{modeValue.Value}'. Supported: \"sse\", \"jsonl\", \"raw-lines\".")
+				_ => throw options.Error(
+					$"unknown mode '{modeValue}'. Supported: \"sse\", \"jsonl\", \"raw-lines\".")
 			};
 
 			var policy = StreamParseErrorPolicy.Report;
-			if (table.Get("on_error") is LuaString policyValue)
+			if (options.Optional<string>("on_error") is { } policyValue)
 			{
-				policy = policyValue.Value switch
+				policy = policyValue switch
 				{
 					"ignore" => StreamParseErrorPolicy.Ignore,
 					"report" => StreamParseErrorPolicy.Report,
 					"abort" => StreamParseErrorPolicy.Abort,
-					_ => throw new LuaRuntimeException(
-						$"web.request(): unknown stream.on_error '{policyValue.Value}'. Supported: \"ignore\", \"report\", \"abort\".")
+					_ => throw options.Error(
+						$"unknown on_error '{policyValue}'. Supported: \"ignore\", \"report\", \"abort\".")
 				};
 			}
 
 			TimeSpan? idleTimeout = TimeSpan.FromSeconds(StreamIdleTimeoutSeconds);
-			if (table.Get("idle_timeout") is LuaNumber idleValue)
-				idleTimeout = idleValue.Value <= 0 ? null : TimeSpan.FromSeconds(idleValue.Value);
+			if (options.Optional<double>("idle_timeout") is { } idleValue)
+				idleTimeout = idleValue <= 0 ? null : TimeSpan.FromSeconds(idleValue);
 
-			return new StreamRequest(handler, new StreamReadOptions
+			return new StreamRequest(handlerValue.AsFunctionUnsafe(), new StreamReadOptions
 			{
 				Mode = mode,
-				Comments = table.Get("comments") is LuaBoolean comments && comments.Value,
-				ParseJson = table.Get("json") is LuaBoolean json && json.Value,
+				Comments = options.Optional("comments", false),
+				ParseJson = options.Optional("json", false),
 				OnError = policy,
 				IdleTimeout = idleTimeout
 			});
@@ -480,24 +470,24 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var table = new LuaTable
 			{
-				["index"] = new LuaNumber(item.Index)
+				["index"] = new LuaValue(item.Index)
 			};
 
 			if (item.Line is not null)
-				table["line"] = new LuaString(item.Line);
+				table["line"] = new LuaValue(item.Line);
 			if (item.Event is not null)
-				table["event"] = new LuaString(item.Event);
+				table["event"] = new LuaValue(item.Event);
 			if (item.Id is not null)
-				table["id"] = new LuaString(item.Id);
+				table["id"] = new LuaValue(item.Id);
 			if (item.Comment is not null)
-				table["comment"] = new LuaString(item.Comment);
+				table["comment"] = new LuaValue(item.Comment);
 			if (item.Error is not null)
-				table["error"] = new LuaString(item.Error);
+				table["error"] = new LuaValue(item.Error);
 
 			if (item.IsJsonDecoded)
-				table["data"] = item.Json?.ToConstNodeValue().ToLuaValue() ?? LuaNil.Instance;
+				table["data"] = item.Json?.ToConstNodeValue().ToLuaValue() ?? LuaValue.Nil;
 			else if (item.Data is not null)
-				table["data"] = new LuaString(item.Data);
+				table["data"] = new LuaValue(item.Data);
 
 			return table;
 		}
@@ -510,25 +500,25 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			var result = new LuaTable
 			{
-				["status_code"] = new LuaNumber((int)response.StatusCode),
-				["status_description"] = new LuaString(response.StatusCode.ToString())
+				["status_code"] = new LuaValue((int)response.StatusCode),
+				["status_description"] = new LuaValue(response.StatusCode.ToString())
 			};
 
 			var headersTable = new LuaTable();
 			foreach (var h in response.Headers)
-				headersTable[h.Key] = new LuaString(string.Join(", ", h.Value));
+				headersTable[h.Key] = new LuaValue(string.Join(", ", h.Value));
 			foreach (var h in response.Content.Headers)
-				headersTable[h.Key] = new LuaString(string.Join(", ", h.Value));
+				headersTable[h.Key] = new LuaValue(string.Join(", ", h.Value));
 			result["headers"] = headersTable;
 
 			result["content_length"] = content is null
-				? new LuaNumber(response.Content.Headers.ContentLength ?? -1)
-				: new LuaNumber(content.Length);
+				? new LuaValue(response.Content.Headers.ContentLength ?? -1)
+				: new LuaValue(content.Length);
 
 			if (content is not null)
-				result["content"] = new LuaString(content);
+				result["content"] = new LuaValue(content);
 
-			result["content_type"] = new LuaString(response.Content.Headers.ContentType?.ToString() ?? string.Empty);
+			result["content_type"] = new LuaValue(response.Content.Headers.ContentType?.ToString() ?? string.Empty);
 
 			return result;
 		}
@@ -550,17 +540,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// </summary>
 		private sealed record StreamRequest(LuaFunction Handler, StreamReadOptions Options);
 
-		private async Task<LuaTuple> StatusAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> StatusAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("web.status(url, [timeout]): at least 1 argument expected.");
-
-			if (args[0] is not LuaString urlVal)
-				throw new LuaRuntimeException("First argument must be a string (URL).");
-
-			int timeout = DefaultTimeout;
-			if (args.Length > 1 && args[1] is LuaNumber tv)
-				timeout = (int)tv.Value;
+			var args = new LuaApiArgs(rawArgs, "web.status", "url", "[timeout]");
+			var url = args.Require<string>(0);
+			var timeout = (int)args.Optional(1, (double)DefaultTimeout);
 
 			try
 			{
@@ -568,32 +552,32 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				cts.CancelAfter(TimeSpan.FromSeconds(timeout));
 				var startTime = DateTime.UtcNow;
 
-				var response = await _httpClient.GetAsync(urlVal.Value, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+				var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
 				var endTime = DateTime.UtcNow;
 
 				var result = new LuaTable();
-				result["url"] = new LuaString(urlVal.Value);
-				result["status_code"] = new LuaNumber((int)response.StatusCode);
-				result["status_description"] = new LuaString(response.StatusCode.ToString());
-				result["is_accessible"] = LuaBoolean.FromBoolean(response.IsSuccessStatusCode);
-				result["response_time_ms"] = new LuaNumber(Math.Round((endTime - startTime).TotalMilliseconds, 2));
-				result["content_type"] = new LuaString(response.Content.Headers.ContentType?.ToString() ?? string.Empty);
-				result["content_length"] = new LuaNumber(response.Content.Headers.ContentLength ?? -1);
-				result["server"] = new LuaString(response.Headers.Server?.ToString() ?? "Unknown");
-				return new LuaTuple(result);
+				result["url"] = new LuaValue(url);
+				result["status_code"] = new LuaValue((int)response.StatusCode);
+				result["status_description"] = new LuaValue(response.StatusCode.ToString());
+				result["is_accessible"] = LuaValue.FromBoolean(response.IsSuccessStatusCode);
+				result["response_time_ms"] = new LuaValue(Math.Round((endTime - startTime).TotalMilliseconds, 2));
+				result["content_type"] = new LuaValue(response.Content.Headers.ContentType?.ToString() ?? string.Empty);
+				result["content_length"] = new LuaValue(response.Content.Headers.ContentLength ?? -1);
+				result["server"] = new LuaValue(response.Headers.Server?.ToString() ?? "Unknown");
+				return [result];
 			}
 			catch (TaskCanceledException)
 			{
 				var result = new LuaTable();
-				result["url"] = new LuaString(urlVal.Value);
-				result["status_code"] = new LuaNumber(0);
-				result["status_description"] = new LuaString("Timeout");
-				result["is_accessible"] = LuaBoolean.False;
-				result["response_time_ms"] = new LuaNumber(timeout * 1000);
-				result["content_type"] = LuaNil.Instance;
-				result["content_length"] = new LuaNumber(-1);
-				result["server"] = LuaNil.Instance;
-				return new LuaTuple(result);
+				result["url"] = new LuaValue(url);
+				result["status_code"] = new LuaValue(0);
+				result["status_description"] = new LuaValue("Timeout");
+				result["is_accessible"] = LuaValue.False;
+				result["response_time_ms"] = new LuaValue(timeout * 1000);
+				result["content_type"] = LuaValue.Nil;
+				result["content_length"] = new LuaValue(-1);
+				result["server"] = LuaValue.Nil;
+				return [result];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -602,25 +586,18 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private async Task<LuaTuple> FetchAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> FetchAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 1)
-				throw new LuaRuntimeException("web.fetch(url, [content_type], [fetch_level]): at least 1 argument expected.");
-
-			if (args[0] is not LuaString urlVal)
-				throw new LuaRuntimeException("First argument must be a string (URL).");
-
-			string contentType = "markdown";
-			if (args.Length > 1 && args[1] is LuaString ctVal)
-				contentType = ctVal.Value;
-
+			var args = new LuaApiArgs(rawArgs, "web.fetch", "url", "[content_type]", "[fetch_level]");
+			var url = args.Require<string>(0);
+			var contentType = args.Optional(1, "markdown");
 			var fetchLevel = ParseFetchLevel(args, 2);
 
 			try
 			{
-				var fetchResult = await _webFetcher.FetchAsync(urlVal.Value, fetchLevel, ctx.CancellationToken);
+				var fetchResult = await _webFetcher.FetchAsync(url, fetchLevel, ctx.CancellationToken);
 				if (fetchResult.HttpStatus is >= 400)
-					throw new HttpRequestException($"HTTP {fetchResult.HttpStatus} loading {urlVal.Value}.");
+					throw new HttpRequestException($"HTTP {fetchResult.HttpStatus} loading {url}.");
 
 				string content = fetchResult.Html;
 
@@ -635,12 +612,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				}
 
 				var result = new LuaTable();
-				result["url"] = new LuaString(urlVal.Value);
-				result["content_type"] = new LuaString(contentType);
-				result["content_length"] = new LuaNumber(content.Length);
-				result["content"] = new LuaString(content);
+				result["url"] = new LuaValue(url);
+				result["content_type"] = new LuaValue(contentType);
+				result["content_length"] = new LuaValue(content.Length);
+				result["content"] = new LuaValue(content);
 
-				return new LuaTuple(result);
+				return [result];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -649,47 +626,42 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private async Task<LuaTuple> ParseAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> ParseAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("web.parse(url, selector, [fetch_level]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaString urlVal)
-				throw new LuaRuntimeException("First argument must be a string (URL).");
-			if (args[1] is not LuaString selectorVal)
-				throw new LuaRuntimeException("Second argument must be a string (CSS selector).");
-
+			var args = new LuaApiArgs(rawArgs, "web.parse", "url", "selector", "[fetch_level]");
+			var url = args.Require<string>(0);
+			var selector = args.Require<string>(1);
 			var fetchLevel = ParseFetchLevel(args, 2);
 
 			try
 			{
-				var fetchResult = await _webFetcher.FetchAsync(urlVal.Value, fetchLevel, ctx.CancellationToken);
+				var fetchResult = await _webFetcher.FetchAsync(url, fetchLevel, ctx.CancellationToken);
 				if (fetchResult.HttpStatus is >= 400)
-					throw new HttpRequestException($"HTTP {fetchResult.HttpStatus} loading {urlVal.Value}.");
+					throw new HttpRequestException($"HTTP {fetchResult.HttpStatus} loading {url}.");
 				var html = fetchResult.Html;
 				var parser = new HtmlParser();
 				var document = await parser.ParseDocumentAsync(html, ctx.CancellationToken);
-				var elements = document.QuerySelectorAll(selectorVal.Value);
+				var elements = document.QuerySelectorAll(selector);
 
 				var result = new LuaTable();
-				result["url"] = new LuaString(urlVal.Value);
-				result["selector"] = new LuaString(selectorVal.Value);
+				result["url"] = new LuaValue(url);
+				result["selector"] = new LuaValue(selector);
 
 				var matchCount = elements.Length;
-				result["match_count"] = new LuaNumber(matchCount);
+				result["match_count"] = new LuaValue(matchCount);
 
 				var contentsTable = new LuaTable();
 				int i = 1;
 				foreach (var el in elements)
 				{
-					contentsTable[i++] = new LuaString(el.TextContent.Trim());
+					contentsTable[i++] = new LuaValue(el.TextContent.Trim());
 				}
 				result["contents"] = contentsTable;
 
 				var combinedHtml = string.Join("\n\n", elements.Select(e => e.OuterHtml));
-				result["html"] = new LuaString(combinedHtml);
+				result["html"] = new LuaValue(combinedHtml);
 
-				return new LuaTuple(result);
+				return [result];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -698,39 +670,33 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private async Task<LuaTuple> DownloadAsync(LuaCallingContext ctx, LuaValue[] args)
+		private async Task<LuaValue[]> DownloadAsync(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
-			if (args.Length < 2)
-				throw new LuaRuntimeException("web.download(url, save_path, [options]): at least 2 arguments expected.");
-
-			if (args[0] is not LuaString urlVal)
-				throw new LuaRuntimeException("First argument must be a string (URL).");
-			if (args[1] is not LuaString savePathVal)
-				throw new LuaRuntimeException("Second argument must be a string (save path).");
+			var args = new LuaApiArgs(rawArgs, "web.download", "url", "save_path", "[options]");
+			var url = args.Require<string>(0);
+			var savePath = args.Require<string>(1);
+			var opts = args.OptionalOptions(2);
 
 			Dictionary<string, string>? headers = null;
-			if (args.Length > 2 && args[2] is LuaTable opts)
+			if (opts is { } options && options.Optional<LuaTable>("headers") is { } hv)
 			{
-				if (opts.Get("headers") is LuaTable hv)
+				headers = new Dictionary<string, string>();
+				foreach (var kv in hv.Entries)
 				{
-					headers = new Dictionary<string, string>();
-					foreach (var kv in hv.Entries)
-					{
-						if (kv.Key is LuaString keyStr && kv.Value is LuaString valStr)
-							headers[keyStr.Value] = valStr.Value;
-					}
+					if (kv.Key.Type == LuaType.String && kv.Value.TryRead(out string val))
+						headers[kv.Key.AsStringUnsafe()] = val;
 				}
 			}
 
 			try
 			{
-				var fullSavePath = _fileAccess.GetFullPath(savePathVal.Value);
+				var fullSavePath = _fileAccess.GetFullPath(savePath);
 
 				var dir = Path.GetDirectoryName(fullSavePath);
 				if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
 					Directory.CreateDirectory(dir);
 
-				using var request = new HttpRequestMessage(HttpMethod.Get, urlVal.Value);
+				using var request = new HttpRequestMessage(HttpMethod.Get, url);
 				if (headers != null)
 				{
 					foreach (var header in headers)
@@ -743,11 +709,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 				if (!response.IsSuccessStatusCode)
 				{
-					result["url"] = new LuaString(urlVal.Value);
-					result["file_size"] = new LuaNumber(0);
-					result["status_code"] = new LuaNumber((int)response.StatusCode);
-					result["success"] = LuaBoolean.False;
-					return new LuaTuple(result);
+					result["url"] = new LuaValue(url);
+					result["file_size"] = new LuaValue(0);
+					result["status_code"] = new LuaValue((int)response.StatusCode);
+					result["success"] = LuaValue.False;
+					return [result];
 				}
 
 				using var downloadStream = await response.Content.ReadAsStreamAsync(ctx.CancellationToken);
@@ -755,12 +721,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				await downloadStream.CopyToAsync(fileStream);
 				var fileSize = fileStream.Length;
 
-				result["url"] = new LuaString(urlVal.Value);
-				result["file_size"] = new LuaNumber(fileSize);
-				result["status_code"] = new LuaNumber((int)response.StatusCode);
-				result["success"] = LuaBoolean.True;
+				result["url"] = new LuaValue(url);
+				result["file_size"] = new LuaValue(fileSize);
+				result["status_code"] = new LuaValue((int)response.StatusCode);
+				result["success"] = LuaValue.True;
 
-				return new LuaTuple(result);
+				return [result];
 			}
 			catch (LuaRuntimeException) { throw; }
 			catch (Exception ex)
@@ -769,11 +735,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static WebFetchLevel ParseFetchLevel(LuaValue[] args, int index)
+		private static WebFetchLevel ParseFetchLevel(LuaApiArgs args, int index)
 		{
-			if (args.Length > index && args[index] is LuaString levelVal)
-				return KebabEnumNames<WebFetchLevel>.Deserialize(levelVal.Value, WebFetchLevel.HttpClient);
-			return WebFetchLevel.HttpClient;
+			return args[index].Type == LuaType.String
+				? KebabEnumNames<WebFetchLevel>.Deserialize(args[index].AsStringUnsafe(), WebFetchLevel.HttpClient)
+				: WebFetchLevel.HttpClient;
 		}
 
 		private static HttpClient CreateClient(bool addHeaders, int? timeoutSeconds)

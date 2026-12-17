@@ -225,121 +225,136 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return LuaExecutionContext.ToolResult;
 		}
 
-		private LuaTuple Available(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Available(LuaCallingContext ctx, LuaValue[] args)
 		{
-			return new LuaTuple(LuaBoolean.FromBoolean(GetResult(ctx) != null));
+			return [LuaValue.FromBoolean(GetResult(ctx) != null)];
 		}
 
-		private LuaTuple Get(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Get(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var table = new LuaTable();
 
-			table["content"] = new LuaString(result.Content);
-			table["is_completed"] = LuaBoolean.FromBoolean(result.IsCompleted);
+			table["content"] = new LuaValue(result.Content);
+			table["is_completed"] = LuaValue.FromBoolean(result.IsCompleted);
 			table["success"] = result.IsCompleted
-				? LuaBoolean.FromBoolean(result.Success == true) as LuaValue
-				: LuaNil.Instance;
+				? LuaValue.FromBoolean(result.Success == true)
+				: LuaValue.Nil;
 			table["progress"] = result.Progress.HasValue
-				? new LuaNumber(result.Progress.Value) as LuaValue
-				: LuaNil.Instance;
-			table["progress_min"] = new LuaNumber(result.ProgressMin);
-			table["progress_max"] = new LuaNumber(result.ProgressMax);
+				? new LuaValue(result.Progress.Value)
+				: LuaValue.Nil;
+			table["progress_min"] = new LuaValue(result.ProgressMin);
+			table["progress_max"] = new LuaValue(result.ProgressMax);
 			if (result.StatusIcon != null)
-				table["status_icon"] = new LuaString(result.StatusIcon.ToString()!);
+				table["status_icon"] = new LuaValue(result.StatusIcon.ToString()!);
 			if (result.StatusTitle != null)
-				table["status_title"] = new LuaString(result.StatusTitle);
-			table["use_markdown"] = LuaBoolean.FromBoolean(result.UseMarkdown);
+				table["status_title"] = new LuaValue(result.StatusTitle);
+			table["use_markdown"] = LuaValue.FromBoolean(result.UseMarkdown);
 
-			return new LuaTuple(table);
+			return [table];
 		}
 
-		private LuaTuple Write(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			if (args.Length > 0 && args[0] is LuaString text && result != null)
-				result.Write(text.Value);
-			return new LuaTuple(LuaNil.Instance);
-		}
-
-		private LuaTuple WriteLines(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Write(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			if (args.Length > 0 && args[0] is LuaTable lines)
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.write", "[text]");
+			if (args.Optional<string>(0) is { } text)
+				result.Write(text);
+
+			return [LuaValue.Nil];
+		}
+
+		private LuaValue[] WriteLines(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var result = GetResult(ctx);
+			if (result == null)
+				return [LuaValue.Nil];
+
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.write_lines", "[lines]");
+			if (args.Optional<LuaTable>(0) is { } lines)
 			{
 				foreach (var value in lines.Values)
 				{
-					if (value is LuaString text)
-						result.Write(text.Value);
+					if (value.Type == LuaType.String)
+						result.Write(value.AsStringUnsafe());
 				}
 			}
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple SetContent(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			if (args.Length > 0 && args[0] is LuaString text && result != null)
-				result.SetContent(text.Value);
-			return new LuaTuple(LuaNil.Instance);
-		}
-
-		private LuaTuple SetProgress(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] SetContent(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			if (args.Length > 0)
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_content", "[content]");
+			if (args.Optional<string>(0) is { } text)
+				result.SetContent(text);
+
+			return [LuaValue.Nil];
+		}
+
+		private LuaValue[] SetProgress(LuaCallingContext ctx, LuaValue[] rawArgs)
+		{
+			var result = GetResult(ctx);
+			if (result == null)
+				return [LuaValue.Nil];
+
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_progress", "[value]", "[min]", "[max]");
+
+			if (args.Count > 0)
 			{
 				var value = args[0];
-				if (value is LuaNumber num)
-					result.SetProgress(num.Value);
-				else if (value is LuaNil)
+				if (value.Type == LuaType.Number)
+					result.SetProgress(value.AsNumberUnsafe());
+				else if (value.IsNil)
 					result.SetProgress(null);
 			}
 
-			if (args.Length >= 2 && args[1] is LuaNumber minNum)
-				result.SetProgress(result.Progress, minNum.Value);
-			if (args.Length >= 3 && args[2] is LuaNumber maxNum)
-				result.SetProgress(result.Progress, null, maxNum.Value);
+			if (args.Optional<double>(1) is { } minNum)
+				result.SetProgress(result.Progress, minNum);
+			if (args.Optional<double>(2) is { } maxNum)
+				result.SetProgress(result.Progress, null, maxNum);
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple GetProgress(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] GetProgress(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			var table = new LuaTable();
 			table["value"] = result.Progress.HasValue
-				? new LuaNumber(result.Progress.Value) as LuaValue
-				: LuaNil.Instance;
-			table["min"] = new LuaNumber(result.ProgressMin);
-			table["max"] = new LuaNumber(result.ProgressMax);
-			return new LuaTuple(table);
+				? new LuaValue(result.Progress.Value)
+				: LuaValue.Nil;
+			table["min"] = new LuaValue(result.ProgressMin);
+			table["max"] = new LuaValue(result.ProgressMax);
+			return [table];
 		}
 
-		private LuaTuple SetStatus(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] SetStatus(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			if (args.Length > 0 && args[0] is LuaString iconArg && !string.IsNullOrEmpty(iconArg.Value))
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_status", "[icon]", "[title]");
+
+			if (args.Optional<string>(0) is { Length: > 0 } iconName)
 			{
 				try
 				{
-					var icon = VisualIconKind.Parse(iconArg.Value);
+					var icon = VisualIconKind.Parse(iconName);
 					result.SetStatusIcon(VisualIconDataHandler.Resolve(icon).IsOk ? icon : null);
 				}
 				catch
@@ -348,41 +363,43 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				}
 			}
 
-			if (args.Length > 1 && args[1] is LuaString titleArg && !string.IsNullOrEmpty(titleArg.Value))
-				result.SetStatusTitle(titleArg.Value);
+			if (args.Optional<string>(1) is { Length: > 0 } title)
+				result.SetStatusTitle(title);
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple SetStructured(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] SetStructured(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			if (args.Length > 0)
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_structured", "[data]");
+			if (args.Count > 0)
 			{
 				var data = args[0];
-				if (data is LuaTable || data is LuaNil)
+				if (data.Type == LuaType.Table || data.IsNil)
 				{
 					var jsonNode = data.ToConstNodeValue(tolerant: true).ToJsonNode();
 					result.SetStructured(jsonNode);
 				}
 			}
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple AppendData(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] AppendData(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			const string call = "dass.tool.result.append_data(handle, options)";
 
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			var handle = args.Length > 0 ? Unwrap(args[0]) : null;
-			var options = LuaAttachmentDataOptions.Parse(args.Length > 1 ? args[1] : null, call);
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.append_data", "handle", "[options]");
+			var handle = args[0].TryUnwrapUserData() ?? args[0];
+			var options = LuaAttachmentDataOptions.Parse(args[1], call);
 			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
 			var hostKind = result.Host is ToolCall
 				? LuaAttachmentHostKind.ChatToolCall
@@ -393,83 +410,83 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			if (!LuaAttachmentDataOptions.IsAlreadyAttached(result.Host, item))
 				result.Host.AddAttachment(item);
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple RemoveData(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] RemoveData(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaBoolean.False);
+				return [LuaValue.False];
 
-			var handle = args.Length > 0 ? Unwrap(args[0]) : null;
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.remove_data", "handle");
+			var handle = args[0].TryUnwrapUserData() ?? args[0];
 
 			var removed = _dispatcher.TryRemove(result.Host, handle);
-			return new LuaTuple(removed ? LuaBoolean.True : LuaBoolean.False);
+			return [removed ? LuaValue.True : LuaValue.False];
 		}
 
-		private LuaTuple UseMarkdown(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] UseMarkdown(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			if (args.Length > 0)
-				result.UseMarkdown = args[0] is LuaBoolean bVal && bVal.Value;
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.use_markdown", "[enabled]");
+			if (args.Count > 0)
+				result.UseMarkdown = args[0].Type == LuaType.Boolean && args[0].AsBooleanUnsafe();
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Complete(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Complete(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			var success = args.Length == 0 || args[0] is LuaNil || (args[0] is LuaBoolean bVal && bVal.Value);
-			result.Complete(success);
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.complete", "[success]");
+			result.Complete(args.Optional(0, true));
 
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple CompleteWithSuccess(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] CompleteWithSuccess(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = GetResult(ctx);
 			result?.Complete(true);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple CompleteWithError(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] CompleteWithError(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = GetResult(ctx);
 			result?.Complete(false);
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple Clear(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] Clear(LuaCallingContext ctx, LuaValue[] args)
 		{
 			var result = GetResult(ctx);
 			if (result is null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
 			result.Clear();
 			result.Host.ClearAttachments();
-			return new LuaTuple(LuaNil.Instance);
+			return [LuaValue.Nil];
 		}
 
-		private LuaTuple AppendPart(LuaCallingContext ctx, LuaValue[] args)
+		private LuaValue[] AppendPart(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			var result = GetResult(ctx);
 			if (result == null)
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 
-			var part = LuaAttachmentPartAppender.Append(result.Host, args.Length > 0 ? args[0] : null,
+			var args = new LuaApiArgs(rawArgs, "dass.tool.result.append_part", "spec");
+			var part = LuaAttachmentPartAppender.Append(result.Host, args[0],
 				"dass.tool.result.append_part(spec)");
 
-			return new LuaTuple(LuaChatPart.Wrap(new LuaChatPart(result.Host, part)));
+			return [LuaChatPart.Wrap(new LuaChatPart(result.Host, part))];
 		}
-
-		private static object? Unwrap(LuaValue value)
-			=> value is LuaUserData userData ? userData.Target : value;
 	}
 }

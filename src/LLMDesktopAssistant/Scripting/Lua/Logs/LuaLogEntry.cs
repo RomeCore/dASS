@@ -15,17 +15,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.Logs
 		{
 			var properties = new LuaTable();
 			foreach (var (key, value) in entry.Properties)
-				properties[key] = new LuaString(value);
+				properties[key] = new LuaValue(value);
 
 			return new LuaTable
 			{
-				["seq"] = new LuaNumber(entry.Sequence),
-				["timestamp"] = new LuaNumber(entry.Timestamp.ToUnixTimeMilliseconds() / 1000.0),
-				["level"] = new LuaString(LuaLogLevels.Name(entry.Level)),
-				["message"] = new LuaString(entry.Rendered),
-				["template"] = new LuaString(entry.Template),
+				["seq"] = new LuaValue(entry.Sequence),
+				["timestamp"] = new LuaValue(entry.Timestamp.ToUnixTimeMilliseconds() / 1000.0),
+				["level"] = new LuaValue(LuaLogLevels.Name(entry.Level)),
+				["message"] = new LuaValue(entry.Rendered),
+				["template"] = new LuaValue(entry.Template),
 				["properties"] = properties,
-				["exception"] = entry.Exception is { } exception ? new LuaString(exception.ToString()) : LuaNil.Instance,
+				["exception"] = entry.Exception is { } exception ? new LuaValue(exception.ToString()) : LuaValue.Nil,
 			};
 		}
 	}

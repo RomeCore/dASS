@@ -122,18 +122,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			return null;
 		}
 
-		private static LuaTuple Decode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Decode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("json.decode(str): at least 1 argument expected.");
-
-				if (args[0] is not LuaString jsonStr)
-					throw new LuaRuntimeException($"json.decode(str): expected a string, got {args[0].TypeName}.");
-
-				var node = JsonNode.Parse(jsonStr.Value);
-				return new LuaTuple(node.ToConstNodeValue().ToLuaValue());
+				var args = new LuaApiArgs(rawArgs, "json.decode", "str");
+				var node = JsonNode.Parse(args.Require<string>(0));
+				return [node.ToConstNodeValue().ToLuaValue()];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -145,18 +140,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 		}
 
-		private static LuaTuple DecodeTolerant(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] DecodeTolerant(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("json.decode_tolerant(str): at least 1 argument expected.");
-
-				if (args[0] is not LuaString jsonStr)
-					throw new LuaRuntimeException($"json.decode_tolerant(str): expected a string, got {args[0].TypeName}.");
-
-				var node = TolerantJsonParser.Parse(jsonStr.Value);
-				return new LuaTuple(node.ToConstNodeValue().ToLuaValue());
+				var args = new LuaApiArgs(rawArgs, "json.decode_tolerant", "str");
+				var node = TolerantJsonParser.Parse(args.Require<string>(0));
+				return [node.ToConstNodeValue().ToLuaValue()];
 			}
 			catch (LuaRuntimeException)
 			{
@@ -164,26 +154,22 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			}
 			catch (Exception)
 			{
-				return new LuaTuple(LuaNil.Instance);
+				return [LuaValue.Nil];
 			}
 		}
 
-		private static LuaTuple Encode(LuaCallingContext ctx, LuaValue[] args)
+		private static LuaValue[] Encode(LuaCallingContext ctx, LuaValue[] rawArgs)
 		{
 			try
 			{
-				if (args.Length < 1)
-					throw new LuaRuntimeException("json.encode(value, [indented]): at least 1 argument expected.");
-
-				bool indented = false;
-				if (args.Length > 1 && args[1] is LuaBoolean bVal && bVal.Value)
-					indented = true;
+				var args = new LuaApiArgs(rawArgs, "json.encode", "value", "[indented]");
+				bool indented = args.Optional(1, false);
 
 				var value = args[0];
 				var node = value.ToConstNodeValue(tolerant: true).ToJsonNode();
 				var options = indented ? _indentedSerializationOptions : _serializationOptions;
 				string s = node?.ToJsonString(options) ?? "null";
-				return new LuaTuple(new LuaString(s));
+				return [new LuaValue(s)];
 			}
 			catch (LuaRuntimeException)
 			{
