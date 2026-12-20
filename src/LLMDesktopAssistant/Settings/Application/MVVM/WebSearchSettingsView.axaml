@@ -1,0 +1,215 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+						 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+						 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+						 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+						 xmlns:local="using:LLMDesktopAssistant.Settings.Application.MVVM"
+						 xmlns:loc="using:LLMDesktopAssistant.Localization"
+						 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+						 xmlns:ctrl="using:LLMDesktopAssistant.Controls"
+						 x:Class="LLMDesktopAssistant.Settings.Application.MVVM.WebSearchSettingsView"
+						 x:DataType="local:WebSearchSettingsViewModel">
+
+	<StackPanel Margin="10" Spacing="{DynamicResource SpacingL}">
+
+		<StackPanel Spacing="{DynamicResource SpacingS}">
+			<TextBlock Text="{loc:Loc appsettings.search.title}"
+								 FontWeight="Bold"
+								 FontSize="{DynamicResource FontSizeL}"/>
+			<TextBlock Text="{loc:Loc appsettings.search.hint}"
+								 Foreground="{DynamicResource TextSecondary}"
+								 FontSize="{DynamicResource FontSizeS}"
+								 TextWrapping="Wrap"/>
+		</StackPanel>
+
+		<!-- Filter and bulk actions -->
+		<Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SpacingM}">
+			<TextBox Grid.Column="0"
+							 Text="{Binding FilterText, Mode=TwoWay}"
+							 PlaceholderText="{loc:Loc appsettings.search.filter.placeholder}"
+							 VerticalAlignment="Center">
+				<TextBox.InnerLeftContent>
+					<ico:VisualIcon Kind="TextBoxSearch"
+													Width="16" Height="16"
+													Margin="6,0"
+													VerticalAlignment="Center"
+													Opacity="0.5"/>
+				</TextBox.InnerLeftContent>
+			</TextBox>
+
+			<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SpacingS}">
+				<Button Content="{loc:Loc appsettings.search.enable_all}"
+								Command="{Binding EnableAllCommand}"
+								VerticalAlignment="Center"/>
+				<Button Content="{loc:Loc appsettings.search.disable_all}"
+								Command="{Binding DisableAllCommand}"
+								VerticalAlignment="Center"/>
+				<Button Content="{loc:Loc appsettings.search.reset}"
+								Command="{Binding ResetDefaultsCommand}"
+								ToolTip.Tip="{loc:Loc appsettings.search.reset.hint}"
+								VerticalAlignment="Center"/>
+			</StackPanel>
+		</Grid>
+
+		<TextBlock Text="{loc:Loc appsettings.search.weight.hint}"
+				   Foreground="{DynamicResource TextSecondary}"
+				   FontSize="{DynamicResource FontSizeS}"
+				   TextWrapping="Wrap"/>
+
+		<!-- Engine groups -->
+		<ItemsControl ItemsSource="{Binding Groups}">
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="local:WebSearchEngineGroupViewModel">
+					<Expander Header="{loc:Loc {Binding Title}}"
+										IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+										HorizontalAlignment="Stretch"
+										Margin="0,0,0,6">
+						<ItemsControl ItemsSource="{Binding Engines}" Margin="0,4,0,0">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="local:WebSearchEngineItemViewModel">
+									<Border Background="{DynamicResource CardBackground}"
+													BorderBrush="{DynamicResource BorderSubtle}"
+													BorderThickness="1"
+													CornerRadius="{DynamicResource RadiusM}"
+													Padding="{DynamicResource PaddingM}"
+													Margin="0,0,0,4">
+										<StackPanel Spacing="{DynamicResource SpacingS}">
+
+											<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource SpacingM}">
+
+												<CheckBox Grid.Column="0"
+																	IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+																	ToolTip.Tip="{loc:Loc appsettings.search.enabled.tooltip}"
+																	VerticalAlignment="Center"/>
+
+												<StackPanel Grid.Column="1" Spacing="{DynamicResource SpacingXs}">
+
+													<StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpacingS}">
+														<TextBlock Text="{Binding DisplayName}"
+																			 FontWeight="Medium"
+																			 VerticalAlignment="Center"/>
+														<TextBlock Text="{Binding Name}"
+																			 Foreground="{DynamicResource TextTertiary}"
+																			 FontSize="{DynamicResource FontSizeXs}"
+																			 VerticalAlignment="Center"/>
+													</StackPanel>
+
+													<WrapPanel ItemSpacing="{DynamicResource FontSizeXs}">
+														
+														<!-- Supported categories: the primary badge of the row -->
+														<ItemsControl ItemsSource="{Binding Categories}">
+															<ItemsControl.ItemsPanel>
+																<ItemsPanelTemplate>
+																	<WrapPanel ItemSpacing="{DynamicResource FontSizeXs}"/>
+																</ItemsPanelTemplate>
+															</ItemsControl.ItemsPanel>
+															<ItemsControl.ItemTemplate>
+																<DataTemplate x:DataType="loc:LocaleKeyBase">
+																	<Border Background="{DynamicResource AccentSubtle}"
+																					BorderBrush="{DynamicResource AccentBorder}"
+																					BorderThickness="1"
+																					CornerRadius="{DynamicResource RadiusS}"
+																					Padding="{DynamicResource PaddingXs}">
+																		<TextBlock Text="{Binding Value}"
+																							 Foreground="{DynamicResource AccentBase}"
+																							 FontSize="{DynamicResource FontSizeXs}"/>
+																	</Border>
+																</DataTemplate>
+															</ItemsControl.ItemTemplate>
+														</ItemsControl>
+
+														<Border Background="{DynamicResource StatusWarningSubtle}"
+																		BorderBrush="{DynamicResource StatusWarningBorder}"
+																		BorderThickness="1"
+																		CornerRadius="{DynamicResource RadiusS}"
+																		Padding="{DynamicResource PaddingXs}"
+																		IsVisible="{Binding RequiresKey}">
+															<TextBlock Text="{loc:Loc appsettings.search.status.requires_key}"
+																				 Foreground="{DynamicResource StatusWarningBase}"
+																				 FontSize="{DynamicResource FontSizeXs}"/>
+															</Border>
+
+														<Border Background="{DynamicResource StatusSuccessSubtle}"
+																		BorderBrush="{DynamicResource StatusSuccessBorder}"
+																		BorderThickness="1"
+																		CornerRadius="{DynamicResource RadiusS}"
+																		Padding="{DynamicResource PaddingXs}"
+																		IsVisible="{Binding HasKey}">
+															<TextBlock Text="{loc:Loc appsettings.search.status.has_key}"
+																				 Foreground="{DynamicResource StatusSuccessBase}"
+																				 FontSize="{DynamicResource FontSizeXs}"/>
+															</Border>
+
+														<!-- Engine capabilities: secondary, muted text -->
+														<ItemsControl ItemsSource="{Binding Capabilities}"
+																					IsVisible="{Binding HasCapabilities}"
+																					VerticalAlignment="Center">
+															<ItemsControl.ItemsPanel>
+																<ItemsPanelTemplate>
+																	<WrapPanel ItemSpacing="{DynamicResource FontSizeXs}"/>
+																</ItemsPanelTemplate>
+															</ItemsControl.ItemsPanel>
+															<ItemsControl.ItemTemplate>
+																<DataTemplate x:DataType="loc:LocaleKeyBase">
+																	<TextBlock Text="{Binding Value}"
+																						 Foreground="{DynamicResource TextTertiary}"
+																						 FontSize="{DynamicResource FontSizeXs}"
+																						 VerticalAlignment="Center"/>
+																</DataTemplate>
+															</ItemsControl.ItemTemplate>
+														</ItemsControl>
+													</WrapPanel>
+												</StackPanel>
+
+												<NumericUpDown Grid.Column="2"
+																			 Value="{Binding Weight, Mode=TwoWay}"
+																			 Minimum="0.1"
+																			 Maximum="10"
+																			 Increment="0.1"
+																			 FormatString="0.0"
+																			 Width="120"
+																			 VerticalAlignment="Center"
+																			 ToolTip.Tip="{loc:Loc appsettings.search.weight.tooltip}"/>
+											</Grid>
+
+											<!-- Credential fields of paid engines and SearXNG instances -->
+											<Expander IsVisible="{Binding HasCredentialFields}"
+																IsExpanded="{Binding IsCredentialsExpanded, Mode=TwoWay}"
+																Header="{loc:Loc appsettings.search.credentials}"
+																HorizontalAlignment="Stretch">
+												<ItemsControl ItemsSource="{Binding Credentials}" Margin="0,4,0,0">
+													<ItemsControl.ItemTemplate>
+														<DataTemplate x:DataType="local:WebSearchCredentialFieldViewModel">
+															<Grid ColumnDefinitions="200,*"
+																		ColumnSpacing="{DynamicResource SpacingM}"
+																		Margin="0,0,0,6">
+																<TextBlock Grid.Column="0"
+																					 Text="{loc:Loc {Binding LabelKey}}"
+																					 Foreground="{DynamicResource TextSecondary}"
+																					 VerticalAlignment="Center"/>
+														<ctrl:ApiKeySelectorControl Grid.Column="1"
+																												ApiKeyId="{Binding ApiKeyId, Mode=TwoWay}"
+																												IsVisible="{Binding IsSecret}"/>
+														<TextBox Grid.Column="1"
+																		 Text="{Binding Text, Mode=TwoWay}"
+																		 PlaceholderText="{loc:Loc {Binding PlaceholderKey}}"
+																		 IsVisible="{Binding IsText}"/>
+															</Grid>
+														</DataTemplate>
+													</ItemsControl.ItemTemplate>
+												</ItemsControl>
+											</Expander>
+
+										</StackPanel>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</Expander>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+
+	</StackPanel>
+
+</UserControl>

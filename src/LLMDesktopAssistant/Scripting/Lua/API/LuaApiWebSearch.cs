@@ -2,6 +2,7 @@ using System.Globalization;
 using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Web.Search;
 using SearXSharp;
 using SearXSharp.Models;
 
@@ -191,7 +192,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				}
 			}
 
-			var searchQuery = BuildSearchQuery(query, page, language, timeRange, safeSearch, category, engines, maxResults);
+			var validationError = WebSearchRequestValidator.Validate(_searchManager, category, engines, out var searchCategory);
+			if (validationError is not null)
+				throw new LuaRuntimeException(validationError);
+
+			var searchQuery = BuildSearchQuery(query, page, language, timeRange, safeSearch, searchCategory, engines, maxResults);
 
 			SearchResultList resultList;
 			try
@@ -321,26 +326,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 		private static SearchQuery BuildSearchQuery(
 			string query, int page, string language, string? timeRange, string safeSearch,
-			string category, string[]? engines, int maxResults)
+			SearchCategory searchCategory, string[]? engines, int maxResults)
 		{
-			var searchCategory = category?.ToLowerInvariant() switch
-			{
-				"all" => SearchCategory.General,
-				"web" => SearchCategory.Web,
-				"images" => SearchCategory.Images,
-				"videos" => SearchCategory.Videos,
-				"news" => SearchCategory.News,
-				"science" => SearchCategory.Science,
-				"it" => SearchCategory.IT,
-				"files" => SearchCategory.Files,
-				"socialmedia" => SearchCategory.SocialMedia,
-				"music" => SearchCategory.Music,
-				"map" => SearchCategory.Map,
-				"repos" => SearchCategory.Repos,
-				"packages" => SearchCategory.Packages,
-				_ => SearchCategory.General,
-			};
-
 			var safeSearchLevel = safeSearch switch
 			{
 				"none" => SafeSearchLevel.None,

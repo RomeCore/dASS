@@ -1,6 +1,6 @@
 ﻿using Serilog;
 
-namespace LLMDesktopAssistant.Utils
+namespace LLMDesktopAssistant.Web.Search
 {
 	public class SearXSharpLoggerAdapter : SearXSharp.ILogger
 	{

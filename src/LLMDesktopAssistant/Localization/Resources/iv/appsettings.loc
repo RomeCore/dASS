@@ -22,6 +22,45 @@ web.installed: Installed
 web.not_installed: Not installed
 web.install: Install
 
+search.title: Search engines
+search.hint: Global for all chats: which search engines the web-search tool and the Lua web API use, their ranking weight, and the credentials of paid engines.
+search.filter.placeholder: Filter by name or category...
+search.enable_all: Enable all
+search.disable_all: Disable all
+search.reset: Reset to defaults
+search.reset.hint: Resets the enable state and weights only; credentials are kept.
+search.weight.hint: Weight is the ranking priority of the engine in merged results (0.1 - 10); it does not change how many results the engine returns.
+search.weight.tooltip: Ranking priority (0.1 - 10)
+search.enabled.tooltip: Enable or disable the engine
+search.credentials: Credentials
+search.status.requires_key: API key required
+search.status.has_key: Key provided
+search.status.paging: Paging
+search.status.time_range: Time range
+search.status.safe_search: Safe search
+search.field.api_key: API key
+search.field.cx: Search engine ID (cx)
+search.field.folderId: Folder ID
+search.field.login: Login
+search.field.password: Password
+search.field.location: Location
+search.field.url: Instance URL
+search.placeholder.location: 2840
+search.placeholder.url: https://searx.example.com/search
+search.category.web: Web
+search.category.images: Images
+search.category.videos: Videos
+search.category.news: News
+search.category.science: Science
+search.category.it: IT
+search.category.files: Files
+search.category.socialmedia: Social media
+search.category.music: Music
+search.category.map: Map
+search.category.repos: Repositories
+search.category.packages: Packages
+search.category.all: All
+
 appearance.title: Appearance
 appearance.show_splash: Show the startup splash screen
 appearance.theme: Theme

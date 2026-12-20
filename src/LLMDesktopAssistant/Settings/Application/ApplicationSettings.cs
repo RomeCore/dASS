@@ -34,5 +34,15 @@ namespace LLMDesktopAssistant.Settings.Application
 			get => _webFetch;
 			set => SetProperty(ref _webFetch, value);
 		}
+
+		private WebSearchSettings _webSearch = new();
+		/// <summary>
+		/// Gets or sets the web search settings of the application.
+		/// </summary>
+		public WebSearchSettings WebSearch
+		{
+			get => _webSearch;
+			set => SetProperty(ref _webSearch, value);
+		}
 	}
 }

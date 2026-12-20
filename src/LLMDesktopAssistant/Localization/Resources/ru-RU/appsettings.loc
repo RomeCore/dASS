@@ -22,6 +22,45 @@ web.installed: Установлен
 web.not_installed: Не установлен
 web.install: Установить
 
+search.title: Поисковые движки
+search.hint: Глобально для всех чатов: какие поисковые движки используют инструмент web-search и Lua web API, их вес в ранжировании и учётные данные платных движков.
+search.filter.placeholder: Фильтр по имени или категории...
+search.enable_all: Включить все
+search.disable_all: Выключить все
+search.reset: Сбросить к умолчаниям
+search.reset.hint: Сбрасывает только включение и веса; учётные данные сохраняются.
+search.weight.hint: Вес - приоритет движка в ранжировании объединённых результатов (0.1 - 10); он не меняет количество результатов движка.
+search.weight.tooltip: Приоритет в ранжировании (0.1 - 10)
+search.enabled.tooltip: Включить или выключить движок
+search.credentials: Учётные данные
+search.status.requires_key: Нужен API-ключ
+search.status.has_key: Ключ задан
+search.status.paging: Пагинация
+search.status.time_range: Дата
+search.status.safe_search: Safe search
+search.field.api_key: API-ключ
+search.field.cx: ID поисковика (cx)
+search.field.folderId: ID каталога
+search.field.login: Логин
+search.field.password: Пароль
+search.field.location: Локация
+search.field.url: URL инстанса
+search.placeholder.location: 2840
+search.placeholder.url: https://searx.example.com/search
+search.category.web: Веб
+search.category.images: Изображения
+search.category.videos: Видео
+search.category.news: Новости
+search.category.science: Наука
+search.category.it: IT
+search.category.files: Файлы
+search.category.socialmedia: Соцсети
+search.category.music: Музыка
+search.category.map: Карты
+search.category.repos: Репозитории
+search.category.packages: Пакеты
+search.category.all: Все
+
 appearance.title: Внешний вид
 appearance.show_splash: Показывать заставку при запуске
 appearance.theme: Тема

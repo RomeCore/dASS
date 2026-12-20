@@ -61,6 +61,11 @@ namespace LLMDesktopAssistant.Settings.Application.MVVM
 				new SettingsLeafNode(Locale.Get("appsettings.web.fetch.title"),
 				MaterialIconKind.Web,
 				() => new WebFetchSettingsViewModel()));
+
+			SettingsTree.Add(
+				new SettingsLeafNode(Locale.Get("appsettings.search.title"),
+				MaterialIconKind.Search,
+				() => new WebSearchSettingsViewModel()));
 		}
 
 		/// <inheritdoc/>
