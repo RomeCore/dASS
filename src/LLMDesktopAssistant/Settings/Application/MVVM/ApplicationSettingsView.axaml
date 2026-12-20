@@ -7,6 +7,7 @@
 			 xmlns:set="using:LLMDesktopAssistant.Settings"
 			 xmlns:loc="using:LLMDesktopAssistant.Localization"
 			 xmlns:ico="using:LLMDesktopAssistant.Controls.Icons"
+			 xmlns:scroll="using:LLMDesktopAssistant.Controls.Scrolling"
 			 x:Class="LLMDesktopAssistant.Settings.Application.MVVM.ApplicationSettingsView"
 			 x:DataType="local:ApplicationSettingsViewModel">
 
@@ -66,11 +67,11 @@
 			</Border>
 
 			<!-- Content area -->
-			<ScrollViewer VerticalScrollBarVisibility="Auto">
+			<scroll:SmoothScrollViewer VerticalScrollBarVisibility="Auto">
 				<ContentControl Content="{Binding SelectedNode.ViewModel}"
 												HorizontalContentAlignment="Stretch"
 												VerticalContentAlignment="Stretch"/>
-			</ScrollViewer>
+			</scroll:SmoothScrollViewer>
 
 		</DockPanel>
 
