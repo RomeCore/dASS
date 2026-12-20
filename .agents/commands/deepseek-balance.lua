@@ -158,7 +158,7 @@ end
 -- The docs render the price table as cells only, so the column count comes from the
 -- first pricing row and the model names from the header row above it.
 local async function fetch_prices()
-	local res = await web.parse(PRICING_URL, "table td, table th")
+	local res = await web.fetch_and_parse(PRICING_URL, "table td, table th")
 	local cells = res.contents or {}
 	if #cells == 0 then
 		return nil, "the pricing page returned no cells"
