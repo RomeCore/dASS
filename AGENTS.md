@@ -174,21 +174,23 @@ the level is still `Application` is silently ignored by the getter.
 
 ## Addons
 
-Skills, sub-agents, tools, prompt contexts, templates, Lua scripts and slash commands are all *addons*,
-discovered from *addon packs* on disk. Infra is in `src/LLMDesktopAssistant/Addons/`; each kind's model,
-parser and locator live in that kind's domain folder. A pack is a directory scanned for one folder per
-kind:
+Skills, sub-agents, tools, memory blocks, prompt contexts, slash commands, hooks, templates, Lua scripts
+and help pages are all *addons*, discovered from *addon packs* on disk. Infra is in
+`src/LLMDesktopAssistant/Addons/`; each kind's model, parser and locator live in that kind's domain
+folder. A pack is a directory scanned for one folder per kind:
 
 | Kind | Folder | Layout |
 |---|---|---|
 | `Skill` | `skills/` | `skills/<name>/SKILL.md` or `skills/<name>.md` (`.md`, `.mdx`) |
 | `SubAgent` | `agents/` | `agents/<name>/AGENT.md` or `agents/<name>.md` |
 | `Tool` | `tools/` | extensions of the registered script engines - see *Scriptable languages* below |
+| `MemoryBlock` | `memory/` | `memory/<name>/BLOCK.md`, plus optional `data/**/*` |
 | `LuaScript` | `scripts/lua/` | `.lua`, `.alua` |
 | `Template` | `templates/` | LLT template extensions |
 | `PromptContext` | `context/` | `context/<name>.<ext>` - one script per context |
 | `SlashCommand` | `commands/` | `commands/<name>.<ext>` - a single file, no folder form |
 | `Hook` | `hooks/` | `hooks/<name>.<ext>` - one script per tool-pipeline event, no folder form |
+| `Help` | `help/` | any `.md` at any depth under `help/` - the folder tree is the page tree, `assets/` skipped |
 
 Packs are discovered under the working directories, the user profile and `Directories.AddonPacks`, plus
 other runtimes' home folders (`.agents`, `.claude`, `.gemini`, `.codex`, `.github`, `.cursor`, ...) -
@@ -196,16 +198,15 @@ other runtimes' home folders (`.agents`, `.claude`, `.gemini`, `.codex`, `.githu
 
 Adding a kind = `<X>Info : AddonBase<X>` + parser + `IAddonFileLocator<X>` (`Folders`, `Extensions`,
 `AllowShortFormat`, `FullFormatName`) + `IAddonTypeDescriptor` marked `[AddonTypeDescriptor]` +
-`AddonSetCollectorBase<X, TChange>`, plus an optional card factory and search provider. `MemoryBlock`
-is declared but reserved.
+`AddonSetCollectorBase<X, TChange>`, plus an optional card factory and search provider.
 
 ### Hot reload
 
 Addon managers are invalidated after every write to an addon file and after every script tool call
 (`shell-*`, `python-execute`, `lua-execute`, a Lua tool). That covers every kind of addon: a
-skill, sub-agent, tool, slash command, hook, prompt context or template is recollected, announced to the
-agent in the next prompt and usable before the next agent step, so `/addon-reload` is redundant and
-can be used as the last escape hatch.
+skill, sub-agent, tool, memory block, slash command, hook, prompt context, template or help page is
+recollected, announced to the agent in the next prompt and usable before the next agent step, so
+`/addon-reload` is redundant and can be used as the last escape hatch.
 
 A Lua script is the one kind with live state behind the file, and that state is **re-run**, not merely
 re-read. The old chunk is told first: a script returns `before_update, before_disable` (or one function,
