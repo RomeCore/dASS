@@ -31,8 +31,14 @@ namespace LLMDesktopAssistant.ApiKeys
 		public ApiKeyStorageScheme Scheme
 		{
 			get => _scheme;
-			set => SetProperty(ref _scheme, value);
+			set
+			{
+				if (SetProperty(ref _scheme, value))
+					RaisePropertyChanged(nameof(RevealKey));
+			}
 		}
+
+		public bool RevealKey => Scheme is not ApiKeyStorageScheme.Encrypted;
 
 		private string? _errorMessage;
 		public string? ErrorMessage
