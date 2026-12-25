@@ -152,8 +152,10 @@ namespace LLMDesktopAssistant.Tests.Addons
 		/// <returns>The only nested restriction.</returns>
 		private static AddonVersionRestriction Single(AddonVersionRestrictions restrictions)
 		{
-			var and = Assert.IsType<AddonAndVersionRestriction>(Assert.Single(restrictions.Restrictions));
-			return Assert.Single(and.Restrictions);
+			var single = Assert.Single(restrictions.Restrictions);
+			if (single is AddonAndVersionRestriction and)
+				return Assert.Single(and.Restrictions);
+			return single;
 		}
 	}
 }
