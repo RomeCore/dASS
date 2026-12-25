@@ -88,7 +88,3 @@ The addon's own arguments stay separate: `tool_args` / `command_args` carry the 
 - Scriptable tools: `tool-authoring`. Slash commands: `command-authoring`. Prompt contexts: `context-authoring`. Hooks: `hook-authoring`. Shared Lua libraries: `lua-script-authoring`.
 - The schema implementation: `src/LLMDesktopAssistant/StructuredValues/Parameterization/`.
 - Value resolution for scripts: `src/LLMDesktopAssistant/Scripting/ScriptAddonParameters.cs`.
-
----
-
-**Note**: all paths in the skill are relative to skill's home path: *E:\CSharp Projects\LLMDesktopAssistant\.agents\skills\addon-parameterization*
