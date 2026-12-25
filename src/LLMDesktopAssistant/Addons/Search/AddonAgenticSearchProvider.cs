@@ -62,11 +62,15 @@ namespace LLMDesktopAssistant.Addons.Search
 		protected abstract void AppendAddon(StringBuilder builder, TAddon addon, AddonSearchDetailLevel level);
 
 		/// <inheritdoc/>
-		public string? List(ChatAgentDescriptor? agent)
+		public string? List(ChatAgentDescriptor? agent, bool descriptions)
 		{
 			var builder = new StringBuilder();
 			foreach (var addon in GetCandidates(agent).Where(Include))
+			{
 				builder.Append("- `").Append(addon.Name).AppendLine("`");
+				if (descriptions)
+					builder.Append("  ").AppendLine(AddonSearchFormatting.Inline(addon.Description, 400));
+			}
 
 			var body = builder.ToString().TrimEnd();
 			return body.Length == 0 ? null : body;

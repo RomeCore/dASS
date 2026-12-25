@@ -43,10 +43,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 		private const int MaxResultsLimit = 25;
 
 		private readonly IAgentManagementService _agentManager;
-		private readonly IReadOnlyList<IAddonAgenticSearchProvider> _providers;
-		private readonly IReadOnlyDictionary<string, AddonKind> _kindByType;
-		private readonly IReadOnlyList<string> _searchableTypes;
-		private readonly AddonKind _allSearchableKinds;
+		private readonly List<IAddonAgenticSearchProvider> _providers;
+		private readonly Dictionary<string, AddonKind> _kindByType;
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="AddonToolModule"/> class.
@@ -59,28 +57,21 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 			_providers = [.. providers.OrderBy(provider => (int)provider.Kind)];
 
 			var kindByType = new Dictionary<string, AddonKind>(StringComparer.OrdinalIgnoreCase);
-			var searchableTypes = new List<string>();
-			var allSearchableKinds = AddonKind.None;
 
 			// The filter values are the addon type strings (for example, 'skills', 'agents' or
 			// 'scripts/lua') of the descriptors that have a provider - the same source
 			// the addon system itself uses.
 			foreach (var provider in _providers)
 			{
-				allSearchableKinds |= provider.Kind;
-
 				foreach (var descriptor in addonTypeDescriptors
 					.Where(descriptor => descriptor.Kind == provider.Kind)
 					.OrderBy(descriptor => descriptor.Type, StringComparer.OrdinalIgnoreCase))
 				{
-					if (kindByType.TryAdd(NormalizeType(descriptor.Type), descriptor.Kind))
-						searchableTypes.Add(descriptor.Type);
+					kindByType.TryAdd(NormalizeType(descriptor.Type), descriptor.Kind);
 				}
 			}
 
 			_kindByType = kindByType;
-			_searchableTypes = [.. searchableTypes];
-			_allSearchableKinds = allSearchableKinds;
 
 			AddTool(new ToolInitializationInfo
 			{
@@ -139,7 +130,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 			if (string.IsNullOrWhiteSpace(query))
 				return CreateError(ctx.Call, "The search query must not be empty.");
 
-			var kindsError = TryParseKinds(kinds, out var kindsFilter);
+			var kindsError = TryParseKinds(kinds, out var kindsFilter, out var allKinds);
 			if (kindsError is not null)
 				return CreateError(ctx.Call, kindsError);
 
@@ -152,7 +143,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 			var builder = new StringBuilder();
 			foreach (var provider in _providers)
 			{
-				if ((kindsFilter & provider.Kind) == 0)
+				if (!allKinds && (kindsFilter & provider.Kind) == 0)
 					continue;
 
 				var body = provider.Search(query, agent, detailed, maxResults, maxDetailedResults: 10);
@@ -162,7 +153,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				if (builder.Length > 0)
 					builder.AppendLine();
 
-				builder.Append("**").Append(provider.Title).Append("** - ")
+				var kindStr = _kindByType.First(k => k.Value == provider.Kind).Key;
+				builder.Append("**").Append(provider.Title).Append($" (`{kindStr}`)").Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
 				builder.AppendLine(body);
 			}
@@ -173,7 +165,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 			if (builder.Length == 0)
 			{
 				ctx.Call.SetResult($"No addons matched \"{query}\". Try different or fewer terms" +
-					(kindsFilter == _allSearchableKinds ? "." : " or omit the 'kinds' filter."));
+					(allKinds ? "." : " or omit the 'kinds' filter."));
 				return ToolExecutionResult.Succeeded;
 			}
 
@@ -184,9 +176,11 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 		private ToolExecutionResult ListAvailableAddons(
 			IToolExecutionContext ctx,
 			[Description("Optional filters by addon type. Omit the parameter to use all available kinds.")]
-			string[]? kinds = null)
+			string[]? kinds = null,
+			[Description("Include short descriptions of every addon listed.")]
+			bool descriptions = false)
 		{
-			var kindsError = TryParseKinds(kinds, out var kindsFilter);
+			var kindsError = TryParseKinds(kinds, out var kindsFilter, out var allKinds);
 			if (kindsError is not null)
 				return CreateError(ctx.Call, kindsError, MaterialIconKind.FormatListBulleted);
 
@@ -197,17 +191,18 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 			var builder = new StringBuilder();
 			foreach (var provider in _providers)
 			{
-				if ((kindsFilter & provider.Kind) == 0)
+				if (!allKinds && (kindsFilter & provider.Kind) == 0)
 					continue;
 
-				var body = provider.List(agent);
+				var body = provider.List(agent, descriptions);
 				if (string.IsNullOrWhiteSpace(body))
 					continue;
 
 				if (builder.Length > 0)
 					builder.AppendLine();
 
-				builder.Append("**").Append(provider.Title).Append("** - ")
+				var kindStr = _kindByType.First(k => k.Value == provider.Kind).Key;
+				builder.Append("**").Append(provider.Title).Append($" (`{kindStr}`)").Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
 				builder.AppendLine(body);
 			}
@@ -217,7 +212,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 
 			if (builder.Length == 0)
 			{
-				ctx.Call.SetResult(kindsFilter == _allSearchableKinds
+				ctx.Call.SetResult(allKinds
 					? "No addons are available to you."
 					: "No addons are available for the specified kinds.");
 				return ToolExecutionResult.Succeeded;
@@ -228,7 +223,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 		}
 
 		private ToolExecutionResult GetAddonInfo(
-			[Description("The exact addon name, it can be a tool name or skill name.")]
+			[Description("The exact addon name, it can be a tool name or skill name, optionally prefixed with kind, e.g. 'skills/<skill name>'.")]
 			[MainArgument]
 			string name,
 			IToolExecutionContext ctx)
@@ -242,17 +237,39 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				: null;
 
 			var builder = new StringBuilder();
-			foreach (var provider in _providers)
+			bool TryAppendInfo(IAddonAgenticSearchProvider provider, string name)
 			{
 				var body = provider.Info(name, agent);
 				if (string.IsNullOrWhiteSpace(body))
-					continue;
+					return false;
 
 				if (builder.Length > 0)
 					builder.AppendLine();
 				builder.Append("**").Append(provider.Title).Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
 				builder.AppendLine(body);
+				return true;
+			}
+
+			foreach (var (kindString, kind) in _kindByType)
+			{
+				if (name.Length > kindString.Length + 1 &&
+					name.StartsWith(kindString + "/", StringComparison.OrdinalIgnoreCase))
+				{
+					foreach (var provider in _providers)
+					{
+						if (provider.Kind != kind)
+							continue;
+
+						var realName = name[(kindString.Length + 1)..];
+						TryAppendInfo(provider, realName);
+					}
+				}
+			}
+
+			foreach (var provider in _providers)
+			{
+				TryAppendInfo(provider, name);
 			}
 
 			ctx.Call.SetStatus(MaterialIconKind.Information, $"**{name}**");
@@ -282,7 +299,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 			var kindsProperty = schema;
 
 			var values = new JsonArray();
-			foreach (var type in _searchableTypes)
+			foreach (var type in _kindByType.Keys)
 				values.Add(type);
 
 			if (kindsProperty["items"] is JsonObject items)
@@ -291,7 +308,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				kindsProperty["items"] = new JsonObject { ["type"] = "string", ["enum"] = values };
 
 			kindsProperty["description"] =
-				$"Optional filters by addon type: {string.Join(", ", _searchableTypes.Select(type => $"'{type}'"))}. " +
+				$"Optional filters by addon type: {string.Join(", ", _kindByType.Keys.Select(type => $"'{type}'"))}. " +
 				"Omit the parameter to use all available kinds.";
 		}
 
@@ -300,21 +317,26 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 		/// empty filter selects every available kind.
 		/// </summary>
 		/// <returns>The error message of the unknown filter values, or <see langword="null"/> when the filters are valid.</returns>
-		private string? TryParseKinds(IEnumerable<string>? values, out AddonKind kinds)
+		private string? TryParseKinds(IEnumerable<string>? values, out AddonKind kinds, out bool allKinds)
 		{
-			kinds = _allSearchableKinds;
-
 			if (values is null)
+			{
+				kinds = AddonKind.None;
+				allKinds = true;
 				return null;
+			}
 
 			var result = AddonKind.None;
+			kinds = AddonKind.None;
+			allKinds = false;
+
 			foreach (var value in values)
 			{
 				if (string.IsNullOrWhiteSpace(value))
 					continue;
 
 				if (!_kindByType.TryGetValue(NormalizeType(value), out var kind))
-					return $"Unknown addon kind '{value}'. Valid kinds: {string.Join(", ", _searchableTypes)}.";
+					return $"Unknown addon kind '{value}'. Valid kinds: {string.Join(", ", _kindByType.Keys)}.";
 
 				result |= kind;
 			}

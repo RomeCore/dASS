@@ -59,7 +59,8 @@ namespace LLMDesktopAssistant.Addons.Search
 		/// list body (without the group header), or <see langword="null"/> when there are no addons.
 		/// </summary>
 		/// <param name="agent">The agent the addons are resolved for. Use <see langword="null"/> to disable agent-specific filters.</param>
-		string? List(ChatAgentDescriptor? agent);
+		/// <param name="descriptions">Whether to include the descriptions of the addons.</param>
+		string? List(ChatAgentDescriptor? agent, bool descriptions);
 
 		/// <summary>
 		/// Renders the precise representation of the addon with the exact specified name as a markdown
