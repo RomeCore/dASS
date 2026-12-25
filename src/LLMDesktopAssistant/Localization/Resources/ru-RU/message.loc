@@ -72,3 +72,77 @@ chip.preview.truncated: … ещё {0} символов
 chip.media.image: Изображение
 chip.media.audio: Аудио
 chip.media.video: Видео
+
+// Ссылки: подсказки при наведении, веб-превью, действия контекстного меню и их результаты.
+link.failed.title: Не удалось выполнить действие со ссылкой
+link.menu.reveal: Показать в проводнике
+link.menu.open: Открыть…
+link.menu.run: Запустить…
+link.menu.open_with: Открыть с помощью…
+link.menu.save_as: Сохранить копию…
+link.menu.reveal_parent: Открыть существующую папку
+link.menu.open_browser: Открыть в браузере
+link.menu.copy_path: Скопировать путь
+link.menu.copy_address: Скопировать адрес
+link.menu.copy_text: Скопировать текст ссылки
+link.hover.network """
+Сетевое расположение - не проверяется при наведении
+{0}
+"""
+link.hover.unsupported """
+{0}
+{1}
+"""
+link.preview.restricted: Превью доступны только для публичных веб-адресов без учётных данных.
+link.preview.busy: Другие превью ещё загружаются. Попробуйте через мгновение.
+link.preview.timeout: Время ожидания загрузки превью истекло.
+link.preview.fetch_failed: Не удалось загрузить превью страницы.
+link.preview.read_failed: Не удалось прочитать превью страницы.
+link.preview.restricted_request: Запрос превью обратился к запрещённому адресу.
+link.preview.too_many_redirects: Слишком много перенаправлений или некорректное перенаправление.
+link.preview.insecure_redirect: Превью отклонило небезопасное перенаправление.
+link.preview.no_anonymous: Эта страница не разрешает анонимное превью.
+link.preview.unsupported_format: Сервер вернул неподдерживаемый формат превью.
+link.preview.too_large: Ответ превью превысил допустимый размер.
+link.confirm.run.title: Запустить этот файл?
+link.confirm.run.description """
+Продолжайте, только если доверяете этому файлу и его источнику.
+
+{0}
+"""
+link.confirm.run.button: Запустить
+link.confirm.run.open_with_title: Выбрать приложение для исполняемого файла?
+link.confirm.run.open_with_button: Выбрать приложение…
+link.result.no_window: Представление не прикреплено к окну.
+link.result.no_clipboard: Буфер обмена недоступен.
+link.result.copied: Скопировано в буфер обмена.
+link.result.unsupported: Неподдерживаемый адрес.
+link.result.local_only: Это действие доступно только для локальных файлов.
+link.result.browser_accepted: Система приняла запрос на открытие браузера.
+link.result.no_parent: Доступная родительская папка не найдена.
+link.result.reveal_accepted: Система приняла запрос на показ файла.
+link.result.no_file_ops: Для локальных путей нужен десктопный хост.
+link.result.save_no_dir: Сохранение копии поддерживает файлы, а не каталоги целиком.
+link.result.save_no_dialog: Диалоги сохранения файлов недоступны на этом хосте.
+link.result.save_canceled: Сохранение отменено.
+link.result.save_accepted: Сохранена точная копия файла. Оригинал не изменён.
+link.result.open_with_file_only: Выбор приложения доступен только для файлов.
+link.result.open_with_unavailable: Выбор приложения недоступен на этой платформе.
+link.result.open_with_canceled: Выбор приложения отменён.
+link.result.open_with_accepted: Запрос открытия с помощью принят. Ассоциация по умолчанию не изменена.
+link.result.canceled: Отменено.
+link.result.rejected: Система не приняла запрос. Возможно, нет подходящего приложения.
+link.result.run_accepted: Система приняла запрос на запуск.
+link.result.open_accepted: Система приняла запрос на открытие.
+link.result.missing: Цель больше не существует. Скопируйте адрес или откройте существующую родительскую папку.
+link.unsupported.empty: Адрес пуст или содержит управляющие символы.
+link.unsupported.windows_path: Этот путь Windows не относится к текущей платформе.
+link.unsupported.unix_path: Путь Unix нельзя разрешить как локальный путь Windows.
+link.unsupported.relative: Нужен абсолютный адрес. Относительные пути без базы не разрешаются.
+link.unsupported.invalid_path: Путь не является корректным локальным путём.
+link.unsupported.foreign_file_host: Этот file-URI указывает на другой хост, а не на смонтированный локальный путь.
+link.unsupported.relative_file_uri: File-URI не содержит абсолютного локального пути.
+link.unsupported.drive_in_file_uri: Этот file-URI содержит путь с буквой диска Windows.
+link.unsupported.scheme: Схема '{0}' не включена.
+link.unsupported.control_characters: Decoded-путь содержит управляющие символы.
+link.unsupported.device_path: Пути устройств не поддерживаются.

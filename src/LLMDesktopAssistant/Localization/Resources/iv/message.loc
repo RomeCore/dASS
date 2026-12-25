@@ -72,3 +72,77 @@ chip.preview.truncated: … {0} more characters
 chip.media.image: Image
 chip.media.audio: Audio
 chip.media.video: Video
+
+// Links: hover hints, web previews, context-menu actions and their results.
+link.failed.title: Link action failed
+link.menu.reveal: Reveal in file manager
+link.menu.open: Open…
+link.menu.run: Run…
+link.menu.open_with: Open with…
+link.menu.save_as: Save a copy…
+link.menu.reveal_parent: Reveal existing parent
+link.menu.open_browser: Open in browser
+link.menu.copy_path: Copy path
+link.menu.copy_address: Copy address
+link.menu.copy_text: Copy link text
+link.hover.network """
+Network location - not probed on hover
+{0}
+"""
+link.hover.unsupported """
+{0}
+{1}
+"""
+link.preview.restricted: Previews are limited to public web addresses without credentials.
+link.preview.busy: Other previews are loading. Try again in a moment.
+link.preview.timeout: Preview loading timed out.
+link.preview.fetch_failed: Could not load this page preview.
+link.preview.read_failed: Could not read this page preview.
+link.preview.restricted_request: A preview request targeted a restricted address.
+link.preview.too_many_redirects: This page redirected too many times or provided an invalid redirect.
+link.preview.insecure_redirect: The preview refused an insecure redirect.
+link.preview.no_anonymous: This page does not allow an anonymous preview.
+link.preview.unsupported_format: The server did not return a supported preview format.
+link.preview.too_large: The preview response exceeded its size limit.
+link.confirm.run.title: Run this file?
+link.confirm.run.description """
+Only continue if you trust this file and its source.
+
+{0}
+"""
+link.confirm.run.button: Run
+link.confirm.run.open_with_title: Choose an application for this executable target?
+link.confirm.run.open_with_button: Choose application…
+link.result.no_window: The view is not attached to a window.
+link.result.no_clipboard: Clipboard access is unavailable.
+link.result.copied: Copied to the clipboard.
+link.result.unsupported: Unsupported address.
+link.result.local_only: This action is only available for local files.
+link.result.browser_accepted: Browser open request accepted.
+link.result.no_parent: No accessible parent directory was found.
+link.result.reveal_accepted: File selection request accepted.
+link.result.no_file_ops: Local path operations require the desktop host.
+link.result.save_no_dir: Save a copy supports files, not recursive directory copies.
+link.result.save_no_dialog: Save file dialogs are unavailable on this host.
+link.result.save_canceled: Save canceled.
+link.result.save_accepted: Saved a byte-for-byte copy. The original file is unchanged.
+link.result.open_with_file_only: Choose an application is only available for files.
+link.result.open_with_unavailable: Choose an application is not available on this platform.
+link.result.open_with_canceled: Application selection canceled.
+link.result.open_with_accepted: Open-with request accepted. The default association is unchanged.
+link.result.canceled: Canceled.
+link.result.rejected: The system did not accept the request. No associated application may be available.
+link.result.run_accepted: Run request accepted.
+link.result.open_accepted: Open request accepted.
+link.result.missing: This target no longer exists. Copy its address or reveal an existing parent directory.
+link.unsupported.empty: The address is empty or contains control characters.
+link.unsupported.windows_path: This Windows path does not belong to the current platform.
+link.unsupported.unix_path: A Unix path cannot be resolved as a local Windows path.
+link.unsupported.relative: An absolute address is required. Relative paths have no base here.
+link.unsupported.invalid_path: The path is not a valid local path.
+link.unsupported.foreign_file_host: This file URI names another host, not a mounted local path.
+link.unsupported.relative_file_uri: The file URI does not contain an absolute local path.
+link.unsupported.drive_in_file_uri: This file URI contains a Windows drive path.
+link.unsupported.scheme: The '{0}' scheme is not enabled.
+link.unsupported.control_characters: The decoded path contains control characters.
+link.unsupported.device_path: Device paths are not supported.

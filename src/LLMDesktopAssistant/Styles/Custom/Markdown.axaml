@@ -13,11 +13,28 @@
 	</Design.PreviewWith>
 
 	<Style Selector="md|MarkdownRenderer">
-		
-		<Style Selector="^ StackPanel">
+
+		<Style Selector="^ StackPanel.MarkdownDocument">
 			<Setter Property="Spacing" Value="16"/>
 		</Style>
-		
+
+		<Style Selector="^ md|Link">
+			<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+			<Setter Property="TextDecorations" Value="Underline"/>
+
+			<Style Selector="^:pointerover">
+				<Setter Property="TextDecorations">
+					<TextDecorationCollection>
+						<TextDecoration Location="Underline" StrokeThickness="1" StrokeDashArray="2,2"/>
+					</TextDecorationCollection>
+				</Setter>
+			</Style>
+
+			<Style Selector="^:clicked">
+				<Setter Property="Foreground" Value="{DynamicResource AccentPressed}"/>
+			</Style>
+		</Style>
+
 	</Style>
 	
 	<!-- The library paints its own text selection in a fixed blue; the chat selection is a role like any other. -->
@@ -40,6 +57,76 @@
 	
 	<Style Selector="ctrls|ExtendedCodeBlock">
 		<Setter Property="FontFamily" Value="Consolas, 'Courier New', monospace"/>
+	</Style>
+
+	<Style Selector="md|MarkdownTableCell">
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+
+	<!-- Link hover tooltip and web preview card -->
+	<Style Selector="Border.LinkHoverTooltip">
+		<Setter Property="Background" Value="{DynamicResource PopupBackground}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="6"/>
+		<Setter Property="Padding" Value="12,8"/>
+	</Style>
+
+	<Style Selector="TextBlock.LinkHoverText">
+		<Setter Property="MaxWidth" Value="520"/>
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+	</Style>
+
+	<Style Selector="Border.LinkPreviewCard">
+		<Setter Property="Background" Value="{DynamicResource PopupBackground}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="ClipToBounds" Value="True"/>
+	</Style>
+
+	<Style Selector="TextBlock.LinkPreviewAddress">
+		<Setter Property="FontWeight" Value="SemiBold"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+	</Style>
+
+	<Style Selector="Border.LinkPreviewDetails">
+		<Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}"/>
+		<Setter Property="BorderThickness" Value="0,1,0,0"/>
+	</Style>
+
+	<Style Selector="Image.LinkPreviewCover">
+		<Setter Property="MaxHeight" Value="190"/>
+		<Setter Property="Stretch" Value="UniformToFill"/>
+	</Style>
+
+	<Style Selector="TextBlock.LinkPreviewTitle">
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="FontWeight" Value="SemiBold"/>
+		<Setter Property="MaxLines" Value="2"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+	</Style>
+
+	<Style Selector="TextBlock.LinkPreviewDescription">
+		<Setter Property="MaxLines" Value="3"/>
+		<Setter Property="Opacity" Value="0.8"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+	</Style>
+
+	<Style Selector="TextBlock.LinkPreviewNote">
+		<Setter Property="FontSize" Value="12"/>
+		<Setter Property="MaxLines" Value="2"/>
+		<Setter Property="Opacity" Value="0.7"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
 	</Style>
 
 	<!-- Code block tab chip: a flat label, the active one filled -->
