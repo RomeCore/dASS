@@ -1,3 +1,5 @@
+using LLMDesktopAssistant.Utils;
+
 namespace LLMDesktopAssistant.Addons.Use
 {
 	/// <summary>
@@ -19,7 +21,7 @@ namespace LLMDesktopAssistant.Addons.Use
 
 				---
 
-				**Note**: all paths in the {label} are relative to its home path: *{homeDirectory}*
+				**Note**: all paths in the {label} are relative to its home path: *{homeDirectory.MarkdownEscape()}*
 				""";
 		}
 	}
