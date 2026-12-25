@@ -3,8 +3,9 @@ using LLMDesktopAssistant.Controls.Markdown;
 using LLMDesktopAssistant.Controls.Markdown.CodeBlocks;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Services;
+using Mermaider.Models;
 
-namespace LLMDesktopAssistant.Desktop.Markdown
+namespace LLMDesktopAssistant.Markdown
 {
 	/// <summary>
 	/// Gives a <c>```mermaid</c> fence its diagram tab.
@@ -40,7 +41,12 @@ namespace LLMDesktopAssistant.Desktop.Markdown
 		/// </summary>
 		public MermaidPreview()
 		{
-			_presenter = new MermaidPresenter { Classes = { "MermaidBlock" } };
+			// Mermaider 0.19 defaults to strict parsing; LLM-produced diagrams rely on the legacy lenient mode.
+			_presenter = new MermaidPresenter
+			{
+				Classes = { "MermaidBlock" },
+				RenderOptions = new RenderOptions { ParseMode = ParseMode.Lenient }
+			};
 			Content = new PanAndZoom
 			{
 				Classes = { "MermaidBlock" },

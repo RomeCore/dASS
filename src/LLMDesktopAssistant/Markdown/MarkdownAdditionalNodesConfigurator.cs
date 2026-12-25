@@ -33,6 +33,7 @@ public class MarkdownAdditionalNodesConfigurator
 			.Unregister<CodeBlockNode>());
 
 		AsyncImageLoader.DefaultCache = new RamBasedAsyncImageLoaderCache();
+		AsyncImageLoader.DefaultDecoders = [SvgImageDecoder.Shared, DefaultBitmapDecoder.Shared];
 	}
 
 	private static void ConfigurePipeline(Markdig.MarkdownPipelineBuilder pipeline)

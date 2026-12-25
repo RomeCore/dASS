@@ -1,7 +1,7 @@
 ﻿using LiveMarkdown.Avalonia;
 using LLMDesktopAssistant.Services;
 
-namespace LLMDesktopAssistant.Desktop.Services
+namespace LLMDesktopAssistant.Markdown
 {
 	/// <summary>
 	/// The dummy service that just adds Math nodes to the markdown renderer.

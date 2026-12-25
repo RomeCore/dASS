@@ -134,10 +134,14 @@ public class MarkdownCodeBlockHighlightConfigurator
 		{
 			var shType = typeof(SyntaxHighlighting);
 
-			var registryField = shType.GetField("RegistryOptions",
+			// The shared registry lives in a Lazy<(RegistryOptions Options, Registry Registry)> field.
+			var stateField = shType.GetField("RegistryState",
 				BindingFlags.Static | BindingFlags.NonPublic);
+			var lazyState = stateField?.GetValue(null);
+			var stateTuple = lazyState?.GetType().GetProperty("Value")?.GetValue(lazyState);
+			var registry = stateTuple?.GetType().GetField("Item1")?.GetValue(stateTuple) as RegistryOptions;
 
-			if (registryField?.GetValue(null) is not RegistryOptions registry)
+			if (registry is null)
 			{
 				Log.Error("[MarkdownCodeBlockHighlightConfigurator] RegistryOptions not found via reflection");
 				return;
