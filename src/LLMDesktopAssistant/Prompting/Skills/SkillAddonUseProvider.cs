@@ -58,7 +58,7 @@ namespace LLMDesktopAssistant.Prompting.Skills
 			{
 				case SkillInfo skill:
 					name = skill.Name;
-					body = skill.BodyGetter(skill);
+					body = skill.Body;
 					homeDirectory = skill.HomeDirectory;
 					break;
 
