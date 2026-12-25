@@ -8,11 +8,13 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
 using LLMDesktopAssistant.Controls.Markdown.CodeBlocks;
+using LLMDesktopAssistant.Controls.Markdown.Links;
 using LLMDesktopAssistant.Controls.Markdown.Selection;
 using LLMDesktopAssistant.LLM.Domain;
 using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Services.Instances;
 using LLMDesktopAssistant.Utils;
+using LLMDesktopAssistant.Web.Preview;
 
 namespace LLMDesktopAssistant.Controls;
 
@@ -48,14 +50,17 @@ public partial class MarkdownControl : UserControl
 		set => SetValue(OpenLinkProperty, value);
 	}
 
-	public static readonly StyledProperty<string> ImageBasePathProperty =
-		AvaloniaProperty.Register<MarkdownControl, string>(
-			nameof(ImageBasePath));
+	public static readonly StyledProperty<string?> BasePathProperty =
+		AvaloniaProperty.Register<MarkdownControl, string?>(
+			nameof(BasePath));
 
-	public string ImageBasePath
+	/// <summary>
+	/// Gets or sets the base directory used to resolve relative image and link targets.
+	/// </summary>
+	public string? BasePath
 	{
-		get => GetValue(ImageBasePathProperty);
-		set => SetValue(ImageBasePathProperty, value);
+		get => GetValue(BasePathProperty);
+		set => SetValue(BasePathProperty, value);
 	}
 
 	public static readonly StyledProperty<bool> AnimateBlocksProperty =
@@ -168,8 +173,9 @@ public partial class MarkdownControl : UserControl
 		OwnerProperty.AddOwner<MarkdownRenderer>();
 
 		MarkdownTextProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.MarkdownTextChanged(e.NewValue as string, o.UsePlaintext));
+		IsStreamingProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.UpdateStreamingReveal((bool)e.NewValue!));
 		UsePlaintextProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.MarkdownTextChanged(o.MarkdownText, (bool)e.NewValue!));
-		ImageBasePathProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.MarkdownRenderer.ImageBasePath = e.GetNewValue<string?>());
+		BasePathProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.MarkdownRenderer.ImageBasePath = e.GetNewValue<string?>());
 		SelectionProcessorsProviderProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.SelectionToolbar.SelectionProcessorsProvider = e.GetNewValue<IMarkdownSelectionProcessorsProvider?>());
 		
 		OwnerProperty.Changed.AddClassHandler<MarkdownControl>((o, e) => o.SelectionToolbar.Owner = e.NewValue);
@@ -193,6 +199,8 @@ public partial class MarkdownControl : UserControl
 	/// </summary>
 	private readonly HashSet<Panel> _trackedBlockPanels = [];
 
+	private MarkdownLinkInteraction? _linkInteraction;
+
 	public MarkdownControl()
 	{
 		InitializeComponent();
@@ -200,14 +208,20 @@ public partial class MarkdownControl : UserControl
 		var thisRef = new WeakReference<MarkdownControl>(this);
 		void MarkdownRenderer_LinkClick(object? sender, LinkClickedEventArgs e)
 		{
-			if (thisRef.TryGetTarget(out var markdownControl))
+			if (thisRef.TryGetTarget(out var markdownControl) && e.HRef is { } href)
 			{
-				if (e.HRef != null)
+				if (markdownControl.OpenLink?.Invoke(href) is true)
 				{
-					if (markdownControl.OpenLink?.Invoke(e.HRef) is true)
-						return;
-					ServiceRegistry.Provider.GetService<ILinkOpener>()?.OpenLink(e.HRef);
+					e.Handled = true;
+					return;
 				}
+				if (markdownControl._linkInteraction?.TryHandleLinkClick(href) is true)
+				{
+					e.Handled = true;
+					return;
+				}
+				ServiceRegistry.Provider?.GetService<ILinkOpener>()?.OpenLink(href);
+				e.Handled = true;
 			}
 		}
 		MarkdownRenderer.LinkClick += MarkdownRenderer_LinkClick;
@@ -215,14 +229,38 @@ public partial class MarkdownControl : UserControl
 		MarkdownRenderer.ImageBasePath = null;
 		MarkdownRenderer.CodeBlockColorTheme = TextMateSharp.Grammars.ThemeName.Monokai;
 		MarkdownRenderer.MarkdownBuilder = _markdownBuilder;
+		MarkdownRenderer.StreamingRevealMode = IsStreaming ? MarkdownStreamingRevealMode.Character : MarkdownStreamingRevealMode.None;
 		SelectionToolbar.Renderer = MarkdownRenderer;
 		SelectionToolbar.SelectionProcessorsProvider = SelectionProcessorsProvider;
 		SelectionToolbar.Owner = Owner;
 
-		// The root block container ("MarkdownDocument") already exists at this point.
-		foreach (var panel in MarkdownRenderer.GetVisualChildren().OfType<Panel>())
-			TrackBlockPanel(panel);
+		// The document panel is the renderer's content; template realization puts it behind a ContentPresenter.
+		if (MarkdownRenderer.Content is Panel documentPanel)
+			TrackBlockPanel(documentPanel);
 	}
+
+	/// <inheritdoc />
+	protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnAttachedToVisualTree(e);
+		_linkInteraction ??= new MarkdownLinkInteraction(this, MarkdownRenderer, ServiceRegistry.Provider?.GetService<LinkPreviewService>(), () => BasePath);
+	}
+
+	/// <inheritdoc />
+	protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		_linkInteraction?.Dispose();
+		_linkInteraction = null;
+		base.OnDetachedFromVisualTree(e);
+	}
+
+	/// <summary>
+	/// Makes streamed text appear character by character; a complete document still renders immediately.
+	/// </summary>
+	private void UpdateStreamingReveal(bool isStreaming)
+		=> MarkdownRenderer.StreamingRevealMode = isStreaming
+			? MarkdownStreamingRevealMode.Character
+			: MarkdownStreamingRevealMode.None;
 
 	/// <summary>
 	/// Starts observing the children of a Markdown block container so that
@@ -244,7 +282,7 @@ public partial class MarkdownControl : UserControl
 		foreach (var child in e.NewItems.OfType<Control>())
 		{
 			// Nested containers (a list inside the document) host their own animated blocks.
-			if (child is Panel nested && IsBlockContainer(nested))
+			if (TryGetBlockPanel(child, out var nested))
 				TrackBlockPanel(nested);
 
 			if (AnimateBlocks)
@@ -253,11 +291,38 @@ public partial class MarkdownControl : UserControl
 	}
 
 	/// <summary>
+	/// Resolves the block container a newly added control hosts its child blocks in, if any.
+	/// </summary>
+	/// <remarks>
+	/// Semantic block wrappers (a list, a quote) are content controls, so their block container is the
+	/// <see cref="ContentControl.Content"/> panel rather than the control itself.
+	/// </remarks>
+	private static bool TryGetBlockPanel(Control control, out Panel panel)
+	{
+		if (control is Panel direct && IsBlockContainer(direct))
+		{
+			panel = direct;
+			return true;
+		}
+
+		if (control is ContentControl { Content: Panel inner } && IsBlockContainer(inner))
+		{
+			panel = inner;
+			return true;
+		}
+
+		panel = null!;
+		return false;
+	}
+
+	/// <summary>
 	/// Determines whether the panel is a Markdown block container
-	/// (the document root or a list) rather than an internal part of a single block.
+	/// (the document root, a list, or a nested block stack) rather than an internal part of a single block.
 	/// </summary>
 	private static bool IsBlockContainer(Panel panel) =>
-		panel.Classes.Contains("MarkdownDocument") || panel.Classes.Contains("ListBlock");
+		panel.Classes.Contains("MarkdownDocument")
+		|| panel.Classes.Contains("ListBlock")
+		|| panel.Classes.Contains("MarkdownBlocks");
 
 	/// <summary>
 	/// Makes the control appear with a short opacity transition instead of popping in instantly.

@@ -1,9 +1,10 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-					xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+					xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+					xmlns:md="using:LiveMarkdown.Avalonia">
 
 	<!--
-		Only the surfaces that are genuinely markdown-specific live here: the alert colours now resolve to
-		the Status* and Primary role families, and the type scale comes from TypographyProvider.
+		Everything the Markdown renderer reads from resources, mapped onto dASS roles so tables, quotes and
+		inline code follow the active palette. The dictionary is merged into MarkdownControl, not the app.
 	-->
 
 	<ResourceDictionary.ThemeDictionaries>
@@ -13,6 +14,12 @@
 			<SolidColorBrush x:Key="CodeBlockBarBackground" Color="#FFEAEEF2"/>
 			<SolidColorBrush x:Key="CodeBlockBorderBrush" Color="#FFD0D7DE"/>
 			<SolidColorBrush x:Key="CodeBlockTabSelectedBackground" Color="#FFD0D7DE"/>
+			<SolidColorBrush x:Key="CardBackgroundColor" Color="{DynamicResource Neutral50}"/>
+			<SolidColorBrush x:Key="SecondaryCardBackgroundColor" Color="{DynamicResource Neutral100}"/>
+			<SolidColorBrush x:Key="BorderColor" Color="{DynamicResource Neutral300}"/>
+			<SolidColorBrush x:Key="ForegroundColor" Color="{DynamicResource Neutral1000}"/>
+			<SolidColorBrush x:Key="CodeInlineColor" Color="{DynamicResource Accent600}"/>
+			<SolidColorBrush x:Key="QuoteBorderColor" Color="{DynamicResource Primary600}"/>
 		</ResourceDictionary>
 
 		<ResourceDictionary x:Key="Dark">
@@ -20,9 +27,44 @@
 			<SolidColorBrush x:Key="CodeBlockBarBackground" Color="#FF232326"/>
 			<SolidColorBrush x:Key="CodeBlockBorderBrush" Color="#FF38383E"/>
 			<SolidColorBrush x:Key="CodeBlockTabSelectedBackground" Color="#FF38383E"/>
+			<SolidColorBrush x:Key="CardBackgroundColor" Color="{DynamicResource Neutral950}"/>
+			<SolidColorBrush x:Key="SecondaryCardBackgroundColor" Color="{DynamicResource Neutral950}"/>
+			<SolidColorBrush x:Key="BorderColor" Color="{DynamicResource Neutral700}"/>
+			<SolidColorBrush x:Key="ForegroundColor" Color="{DynamicResource Neutral100}"/>
+			<SolidColorBrush x:Key="CodeInlineColor" Color="{DynamicResource Accent500}"/>
+			<SolidColorBrush x:Key="QuoteBorderColor" Color="{DynamicResource Primary500}"/>
 		</ResourceDictionary>
 
 	</ResourceDictionary.ThemeDictionaries>
 
+	<!--
+		The library's table template puts the table into a ScrollViewer; a chat message should fit instead.
+		Auto mode switches wide tables to stacked rows and cells wrap at MaxColumnWidth. Columns keep their
+		natural width (no stretch, so row heights match the measured wrap). The ContentPresenter is the only part left.
+	-->
+	<ControlTheme x:Key="{x:Type md:MarkdownTable}" TargetType="md:MarkdownTable">
+		<Setter Property="HorizontalAlignment" Value="Center"/>
+		<Setter Property="Background" Value="{DynamicResource CardBackgroundColor}"/>
+		<Setter Property="CornerRadius" Value="6"/>
+		<Setter Property="Margin" Value="0,8"/>
+		<Setter Property="Padding" Value="10,8"/>
+		<Setter Property="LayoutMode" Value="Auto"/>
+		<Setter Property="MaxColumnWidth" Value="640"/>
+		<Setter Property="Template">
+			<ControlTemplate TargetType="md:MarkdownTable">
+				<ContentPresenter x:Name="PART_ContentPresenter"
+													Background="{TemplateBinding Background}"
+													BackgroundSizing="{TemplateBinding BackgroundSizing}"
+													BorderBrush="{TemplateBinding BorderBrush}"
+													BorderThickness="{TemplateBinding BorderThickness}"
+													CornerRadius="{TemplateBinding CornerRadius}"
+													Padding="{TemplateBinding Padding}"
+													Content="{TemplateBinding Content}"
+													ContentTemplate="{TemplateBinding ContentTemplate}"
+													HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+													VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
 
 </ResourceDictionary>

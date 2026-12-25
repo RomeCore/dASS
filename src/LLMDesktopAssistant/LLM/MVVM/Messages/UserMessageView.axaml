@@ -49,7 +49,7 @@
 
 			<ctrl:MarkdownControl MarkdownText="{Binding Text}"
 														UsePlaintext="{Binding !RenderMarkdown}"
-														ImageBasePath="{Binding WorkingDirectorySnapshot}"
+														BasePath="{Binding WorkingDirectorySnapshot}"
 														SelectionProcessorsProvider="{Binding SelectionProcessorsProvider}"
 														CodeBlockPreviewProviders="{Binding CodeBlockPreviewProviders}"
 														CodeBlockActionProviders="{Binding CodeBlockActionProviders}"

@@ -12,7 +12,7 @@
 
 	<ctrl:MarkdownControl MarkdownText="{Binding Text}"
 												UsePlaintext="{Binding !Owner.RenderMarkdown}"
-												ImageBasePath="{Binding Owner.WorkingDirectorySnapshot}"
+												BasePath="{Binding Owner.WorkingDirectorySnapshot}"
 												AnimateBlocks="{Binding !Completed}"
 												IsStreaming="{Binding !Completed}"
 												IsVisible="{Binding IsVisible}"

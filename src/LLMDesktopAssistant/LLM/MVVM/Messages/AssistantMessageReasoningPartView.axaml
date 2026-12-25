@@ -133,7 +133,7 @@
 		<!-- Content -->
 		<ctrl:MarkdownControl MarkdownText="{Binding ReasoningText}"
 													UsePlaintext="{Binding !Owner.RenderMarkdown}"
-													ImageBasePath="{Binding Owner.WorkingDirectorySnapshot}"
+													BasePath="{Binding Owner.WorkingDirectorySnapshot}"
 													AnimateBlocks="{Binding !Completed}"
 													IsStreaming="{Binding !Completed}"
 													SelectionProcessorsProvider="{Binding Owner.SelectionProcessorsProvider}"
