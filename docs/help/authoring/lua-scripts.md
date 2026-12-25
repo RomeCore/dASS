@@ -164,8 +164,8 @@ end
 
 ## Lifecycle and reloading
 
-1. The chat-scoped Lua environment is created **on first use** (a Lua tool, a command, a hook or `lua-execute`), not at chat start.
-2. Native API parts load first and populate `dass.*`, `fs`, `process`, and so on.
+1. The chat-scoped Lua environment is created **on chat load/start**, so scripts can be used to create custom UI and register tasks in the scheduler. Combine it with **pinned chats** (chats that load automatically on application startup).
+2. Native API parts load first and populate `dass.*`, `fs`, `process`, and so on. All native parts are **independent** and can be turned off in settings.
 3. File scripts load in **dependency order**: dependencies before dependents; cycle members grouped by `order` then `name`; blocked scripts skipped.
 4. Each body runs as one chunk with `_NS` bound to its namespace table, then `_NS` is removed from globals.
 5. **A change reloads the script and its dependents**, not the whole state: the changed script is unloaded, the scripts that declared a hard or optional dependency on it are unloaded too (dependents first), then all of them load again in dependency order. A script that declares nothing is never reloaded because of somebody else.
