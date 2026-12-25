@@ -113,7 +113,7 @@
 	</Style>
 
 	<Style Selector="TextBlock.LinkPreviewDescription">
-		<Setter Property="MaxLines" Value="3"/>
+		<Setter Property="MaxLines" Value="6"/>
 		<Setter Property="Opacity" Value="0.8"/>
 		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
 		<Setter Property="TextWrapping" Value="Wrap"/>

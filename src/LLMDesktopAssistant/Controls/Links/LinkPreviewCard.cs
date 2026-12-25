@@ -73,8 +73,31 @@ internal sealed class LinkPreviewCard : UserControl, IDisposable
 		Content = card;
 	}
 
-	public void ShowAddress(Uri address) => _siteAddress.Text = address.IdnHost;
+	/// <summary>
+	/// Shows the host label of a web page while its preview is loading.
+	/// </summary>
+	public void ShowAddress(Uri address)
+	{
+		_siteAddress.Text = address.IdnHost;
+		_defaultIcon.Kind = MaterialIconKind.Globe;
+	}
 
+	/// <summary>
+	/// Shows preview content the host resolved itself instead of a fetched web page.
+	/// </summary>
+	public void ShowContent(LinkPreviewContent content)
+	{
+		_siteAddress.Text = content.Address;
+		_defaultIcon.Kind = MaterialIconKind.HelpCircle;
+		SetText(_pageTitle, content.Title);
+		SetText(_pageDescription, content.Description);
+		_detailsText.IsVisible = _pageTitle.IsVisible || _pageDescription.IsVisible;
+		_details.IsVisible = _detailsText.IsVisible;
+	}
+
+	/// <summary>
+	/// Shows the loaded web page preview.
+	/// </summary>
 	public void Show(WebPreview preview)
 	{
 		SetText(_pageTitle, preview.Title);

@@ -30,6 +30,7 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 	private readonly LinkPreviewIcons _icons;
 	private readonly LinkPreviewService? _previews;
 	private readonly Func<string?> _getBasePath;
+	private readonly Func<ILinkPreviewContentProvider?> _getContentPreviewProvider;
 	private readonly CancellationTokenSource _lifetime = new();
 	private readonly DispatcherTimer _hoverTimer = new(DispatcherPriority.Default);
 	private readonly Popup _tooltip = new() { Placement = PlacementMode.BottomEdgeAlignedLeft, IsHitTestVisible = false };
@@ -45,12 +46,14 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 	private Link? _cardLink;
 	private CancellationTokenSource? _previewWait;
 
-	public MarkdownLinkInteraction(Control owner, MarkdownRenderer renderer, LinkPreviewService? previews, Func<string?> getBasePath)
+	public MarkdownLinkInteraction(Control owner, MarkdownRenderer renderer, LinkPreviewService? previews,
+		Func<string?> getBasePath, Func<ILinkPreviewContentProvider?> getContentPreviewProvider)
 	{
 		_owner = owner;
 		_renderer = renderer;
 		_previews = previews;
 		_getBasePath = getBasePath;
+		_getContentPreviewProvider = getContentPreviewProvider;
 		_actions = new LinkActions(owner);
 		_icons = new LinkPreviewIcons(renderer, getBasePath);
 		_previousMenu = renderer.LinkContextMenu;
@@ -214,7 +217,8 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 		}
 
 		var hasWebPreview = _previews is not null && LinkTarget.Parse(href.OriginalString, _getBasePath()).Kind == LinkKind.Web;
-		_hoverTimer.Interval = TimeSpan.FromMilliseconds(hasWebPreview ? 150 : 500);
+		var hasContentPreview = !hasWebPreview && _getContentPreviewProvider()?.GetPreview(href) is not null;
+		_hoverTimer.Interval = TimeSpan.FromMilliseconds(hasWebPreview || hasContentPreview ? 150 : 500);
 		_hoverTimer.Start();
 	}
 
@@ -238,6 +242,12 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 		if (target.Kind == LinkKind.Web && _previews is { } previews)
 		{
 			ShowWebPreview(block, link, target, anchor, previews);
+			return;
+		}
+
+		if (_getContentPreviewProvider()?.GetPreview(href) is { } content)
+		{
+			ShowContentPreview(block, link, anchor, content);
 			return;
 		}
 
@@ -265,23 +275,51 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 	{
 		_hoverTimer.Stop();
 		_tooltip.IsOpen = false;
-		ReleaseWebPreview();
+		ReleasePreviewCard();
 	}
 
 	private void ShowWebPreview(MarkdownTextBlock block, Link link, LinkTarget target, Rect anchor, LinkPreviewService previews)
 	{
 		var address = new Uri(target.Address);
 		var cached = previews.GetCached(address);
-		var topLevel = TopLevel.GetTopLevel(block);
-		var card = new LinkPreviewCard
-		{
-			Width = Math.Min(410, Math.Max(0, (topLevel?.ClientSize.Width ?? 426) - 16)),
-		};
+		var card = CreatePreviewCard(block);
 		_card = card;
 		_cardLink = link;
 		link.PropertyChanged += HandleCardLinkChanged;
 		card.ShowAddress(address);
+		OpenPreviewCard(block, anchor, card);
+		if (cached is not null)
+		{
+			ApplyPreview(card, target, cached);
+		}
+		else
+		{
+			_ = LoadPreviewAsync(card, link, target, address, previews);
+		}
+	}
 
+	private void ShowContentPreview(MarkdownTextBlock block, Link link, Rect anchor, LinkPreviewContent content)
+	{
+		var card = CreatePreviewCard(block);
+		_card = card;
+		_cardLink = link;
+		link.PropertyChanged += HandleCardLinkChanged;
+		card.ShowContent(content);
+		OpenPreviewCard(block, anchor, card);
+	}
+
+	private static LinkPreviewCard CreatePreviewCard(Control block)
+	{
+		var topLevel = TopLevel.GetTopLevel(block);
+		return new LinkPreviewCard
+		{
+			Width = Math.Min(410, Math.Max(0, (topLevel?.ClientSize.Width ?? 426) - 16)),
+		};
+	}
+
+	private void OpenPreviewCard(Control block, Rect anchor, LinkPreviewCard card)
+	{
+		var topLevel = TopLevel.GetTopLevel(block);
 		// Keep placement within the window without opening a separate native popup.
 		_tooltip.ShouldUseOverlayLayer = true;
 		// Pick the side using the expanded card, so loading a cover does not suddenly flip the popup.
@@ -294,14 +332,6 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 		_tooltip.PlacementTarget = block;
 		_tooltip.PlacementRect = anchor;
 		_tooltip.IsOpen = true;
-		if (cached is not null)
-		{
-			ApplyPreview(card, target, cached);
-		}
-		else
-		{
-			_ = LoadPreviewAsync(card, link, target, address, previews);
-		}
 	}
 
 	private async Task LoadPreviewAsync(LinkPreviewCard card, Link link, LinkTarget target, Uri address, LinkPreviewService previews)
@@ -367,7 +397,7 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 		e.Handled = true;
 	}
 
-	private void HandlePopupClosed(object? sender, EventArgs e) => ReleaseWebPreview();
+	private void HandlePopupClosed(object? sender, EventArgs e) => ReleasePreviewCard();
 
 	private void HandlePointerWheel(object? sender, PointerWheelEventArgs e) => HideTooltip();
 
@@ -379,7 +409,7 @@ internal sealed class MarkdownLinkInteraction : IDisposable
 		}
 	}
 
-	private void ReleaseWebPreview()
+	private void ReleasePreviewCard()
 	{
 		_previewWait?.Cancel();
 		_previewWait = null;

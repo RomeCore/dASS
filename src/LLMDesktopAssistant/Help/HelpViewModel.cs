@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Text.RegularExpressions;
+using LLMDesktopAssistant.Controls.Links;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Settings.Application;
 using LLMDesktopAssistant.Utils;
@@ -66,6 +67,12 @@ namespace LLMDesktopAssistant.Help
 		public Func<Uri, bool> LinkClicked { get; }
 
 		/// <summary>
+		/// Gets the provider of hover previews for links that point at another help page: the page title and its
+		/// description.
+		/// </summary>
+		public ILinkPreviewContentProvider LinkPreviewContentProvider { get; }
+
+		/// <summary>
 		/// Initializes a new instance of the <see cref="HelpViewModel"/> class.
 		/// </summary>
 		/// <param name="pages">The reactive collection of pages the control shows.</param>
@@ -76,6 +83,7 @@ namespace LLMDesktopAssistant.Help
 			Pages = pages;
 			_locale = GetCurrentLocale();
 			LinkClicked = HandleLinkClicked;
+			LinkPreviewContentProvider = new PageLinkPreviewProvider(this);
 
 			foreach (var page in pages)
 				ApplyAdded(page);
@@ -391,8 +399,21 @@ namespace LLMDesktopAssistant.Help
 
 		private bool HandleLinkClicked(Uri uri)
 		{
-			if (uri.IsAbsoluteUri)
+			if (ResolveLinkNode(uri) is not { HasPage: true } node)
 				return false;
+
+			SelectedNode = node;
+			return true;
+		}
+
+		/// <summary>
+		/// Resolves a link of the selected page to the node it points at: links are resolved against the folder of
+		/// the current page and stay inside the same scope.
+		/// </summary>
+		private HelpPageNode? ResolveLinkNode(Uri uri)
+		{
+			if (uri.IsAbsoluteUri)
+				return null;
 
 			var relativePath = uri.OriginalString;
 			var fragmentIndex = relativePath.IndexOf('#');
@@ -407,13 +428,7 @@ namespace LLMDesktopAssistant.Help
 			var resolvedPath = ResolveRelativePath(folder, relativePath.Trim('/'));
 			var scopeKey = SelectedNode?.ScopeKey ?? string.Empty;
 
-			if (FindNode(RootNodes, $"{scopeKey}|{resolvedPath}") is { HasPage: true } node)
-			{
-				SelectedNode = node;
-				return true;
-			}
-
-			return false;
+			return FindNode(RootNodes, $"{scopeKey}|{resolvedPath}");
 		}
 
 		/// <summary>
@@ -480,6 +495,24 @@ namespace LLMDesktopAssistant.Help
 
 		private static string GetCurrentLocale()
 			=> ApplicationStartupSettingsAccessor.Current.Language ?? string.Empty;
+
+		/// <summary>
+		/// Turns a link to another help page into hover preview content.
+		/// </summary>
+		private sealed class PageLinkPreviewProvider(HelpViewModel owner) : ILinkPreviewContentProvider
+		{
+			/// <inheritdoc/>
+			public LinkPreviewContent? GetPreview(Uri href)
+			{
+				if (owner.ResolveLinkNode(href)?.Page is not { } page)
+					return null;
+
+				return new LinkPreviewContent(
+					page.PagePath,
+					GetPageTitle(page).Value,
+					string.IsNullOrWhiteSpace(page.Description) ? null : page.Description);
+			}
+		}
 
 		protected override void Dispose(bool disposing)
 		{

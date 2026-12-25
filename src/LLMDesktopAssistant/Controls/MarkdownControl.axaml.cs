@@ -7,6 +7,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
+using LLMDesktopAssistant.Controls.Links;
 using LLMDesktopAssistant.Controls.Markdown.CodeBlocks;
 using LLMDesktopAssistant.Controls.Markdown.Links;
 using LLMDesktopAssistant.Controls.Markdown.Selection;
@@ -48,6 +49,23 @@ public partial class MarkdownControl : UserControl
 	{
 		get => GetValue(OpenLinkProperty);
 		set => SetValue(OpenLinkProperty, value);
+	}
+
+	public static readonly StyledProperty<ILinkPreviewContentProvider?> LinkPreviewContentProviderProperty =
+		AvaloniaProperty.Register<MarkdownControl, ILinkPreviewContentProvider?>(
+			nameof(LinkPreviewContentProvider));
+
+	/// <summary>
+	/// Gets or sets the provider of hover previews for links the consumer resolves itself (help pages, for example).
+	/// </summary>
+	/// <remarks>
+	/// Supplied by the consumer, never resolved from the container: the control knows nothing about chats or help.
+	/// A <see langword="null"/> provider leaves such links to the default tooltip.
+	/// </remarks>
+	public ILinkPreviewContentProvider? LinkPreviewContentProvider
+	{
+		get => GetValue(LinkPreviewContentProviderProperty);
+		set => SetValue(LinkPreviewContentProviderProperty, value);
 	}
 
 	public static readonly StyledProperty<string?> BasePathProperty =
@@ -243,7 +261,12 @@ public partial class MarkdownControl : UserControl
 	protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
 	{
 		base.OnAttachedToVisualTree(e);
-		_linkInteraction ??= new MarkdownLinkInteraction(this, MarkdownRenderer, ServiceRegistry.Provider?.GetService<LinkPreviewService>(), () => BasePath);
+		_linkInteraction ??= new MarkdownLinkInteraction(
+			this,
+			MarkdownRenderer,
+			ServiceRegistry.Provider?.GetService<LinkPreviewService>(),
+			() => BasePath,
+			() => LinkPreviewContentProvider);
 	}
 
 	/// <inheritdoc />

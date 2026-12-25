@@ -40,6 +40,7 @@
 
 			<ctrl:MarkdownControl MarkdownText="{Binding MarkdownText}"
 														OpenLink="{Binding LinkClicked}"
+														LinkPreviewContentProvider="{Binding LinkPreviewContentProvider}"
 														Margin="12,6"/>
 			
 		</scroll:SmoothScrollViewer>
