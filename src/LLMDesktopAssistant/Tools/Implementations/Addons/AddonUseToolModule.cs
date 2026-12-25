@@ -38,7 +38,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 		/// <summary>
 		/// The aliases of the tool.
 		/// </summary>
-		public static readonly ImmutableList<string> Aliases = ["skill-load", "skill-use", "memory-info", "memory-use"];
+		public static readonly ImmutableList<string> Aliases = ["skill-load", "skill-use", "memory-info", "memory-use", "Skill"];
 
 		private readonly IAgentManagementService _agentManager;
 		private readonly IAddonUseService _useService;
