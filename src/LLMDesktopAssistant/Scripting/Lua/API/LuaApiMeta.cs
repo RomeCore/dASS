@@ -149,7 +149,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var lua = _services.GetRequiredService<LuaService>();
 
 			if (ResolveArgument(args, lua, 0) is not { } ns)
-				return [new LuaValue($"Error: namespace '{args[0]}' not found.")];
+				return [LuaValue.Nil];
 
 			var result = new LuaTable();
 			foreach (var owner in CollectOwners(ns))
@@ -168,28 +168,20 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			var lua = _services.GetRequiredService<LuaService>();
 
 			var text = new StringBuilder();
-			var isKnown = lua.Scripts.Statuses.ContainsKey(owner);
 
 			foreach (var ns in lua.EnumerateNamespaces())
 			{
-				isKnown |= ns.Owners.Values.Contains(owner, StringComparer.Ordinal);
-
 				foreach (var manual in ns.Manuals)
 				{
 					if (!string.Equals(manual.Owner, owner, StringComparison.Ordinal))
 						continue;
 
-					isKnown = true;
 					AppendManual(text, manual);
 				}
 			}
 
 			if (text.Length == 0)
-			{
-				return [new LuaValue(isKnown
-					? $"No manuals found for '{owner}'."
-					: $"Error: '{owner}' is not a known script or API.")];
-			}
+				return [LuaValue.Nil];
 
 			return [new LuaValue(text.ToString().TrimEnd())];
 		}
