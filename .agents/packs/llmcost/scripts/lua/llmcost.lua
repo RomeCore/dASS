@@ -407,16 +407,22 @@ local overlayHandle = nil
 local function createOverlay()
 	local vm = newVm()
 	local control = dass.ui.create_control(xaml, vm)
-	dass.chat.append_data(control, {
+	local options = {
 		surface = "overlay",
 		title = "Chat spend",
 		replacement_key = "llmcost",
 		closeable = false,
-		left = geometry.left,
-		top = geometry.top,
-		width = geometry.width,
-		height = geometry.height,
-	})
+	}
+
+	-- A window already in the chat keeps its place: seeding the geometry again would move it back.
+	if not dass.chat.has_data("llmcost") then
+		options.left = geometry.left
+		options.top = geometry.top
+		options.width = geometry.width
+		options.height = geometry.height
+	end
+
+	dass.chat.append_data(control, options)
 	liveVm = vm   -- only after a successful append: a failed load retries on the next event
 	overlayHandle = control
 	fill(vm)
