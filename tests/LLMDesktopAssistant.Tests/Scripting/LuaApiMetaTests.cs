@@ -1,3 +1,4 @@
+using AsyncLua;
 using AsyncLua.Values;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Agents;
@@ -123,6 +124,17 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		}
 
 		[Fact]
+		public async Task Owners_ReturnsNilForAnUnknownNamespace()
+		{
+			var (provider, lua) = CreateRuntime();
+			using var _ = provider;
+
+			var result = await lua.ExecuteAsync("""return owners("nope")""");
+
+			Assert.Equal(LuaType.Nil, result[0].Type);
+		}
+
+		[Fact]
 		public async Task Owners_AcceptsTheNamespaceTable()
 		{
 			var (provider, lua) = CreateRuntime();
@@ -149,15 +161,15 @@ namespace LLMDesktopAssistant.Tests.Scripting
 		}
 
 		[Fact]
-		public async Task Manuals_ReportsAMissingOwnerAndAnOwnerWithoutManualsDifferently()
+		public async Task Manuals_ReturnsNilForAnOwnerWithoutManualsAndForAnUnknownOwner()
 		{
 			var (provider, lua) = CreateRuntime();
 			using var _ = provider;
 
 			var result = await lua.ExecuteAsync("""return manuals("delta"), manuals("nope")""");
 
-			Assert.Equal("No manuals found for 'delta'.", result[0].Str());
-			Assert.Equal("Error: 'nope' is not a known script or API.", result[1].Str());
+			Assert.Equal(LuaType.Nil, result[0].Type);
+			Assert.Equal(LuaType.Nil, result[1].Type);
 		}
 
 		[Fact]
