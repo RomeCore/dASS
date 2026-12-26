@@ -98,7 +98,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			return new LuaRuntimeException(
 				$"{call}: cannot attach a '{actual}' value. " +
-				"See manuals(dass.ui, dass.tool.result) for the attachable handles.");
+				"See print_namespace_manuals(dass.ui, dass.tool.result) for the attachable handles.");
 		}
 	}
 }

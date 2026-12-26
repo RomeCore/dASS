@@ -107,7 +107,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  attachment (a native attachment, e.g. an image from image.load()/image.create()),
 			  visible, temporary and replacement_key. 'content' and 'attachment' are mutually
 			  exclusive; a handle that is not a native attachment goes to append_data().
-			  Returns: chat_part (see manuals(dass.chat) for the handle) or nil outside a tool
+			  Returns: chat_part (see print_namespace_manuals(dass.chat) for the handle) or nil outside a tool
 			  execution context.
 
 			--- dass.tool.result.append_data(handle, [options])

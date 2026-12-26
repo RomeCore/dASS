@@ -8,8 +8,8 @@
 
 api.global: Global
 api.global.description: Global-namespace helpers that run a Lua file from the working directory, synchronously with dofile or as an awaited task with dofile_async.
-api.manuals: Manuals
-api.manuals.description: Discovery helpers that list the available Lua API namespaces and print the manuals of any namespace.
+api.meta: Meta
+api.meta.description: Discovery helpers that list the available Lua API namespaces and their owners, check whether a script or API is loaded, and read the manuals of any script or API.
 api.task: Task
 api.task.description: Cancellation control for Lua calls: create handles, run a function detached from the host token, bind one to a handle, and override the context of a call.
 api.table: Table

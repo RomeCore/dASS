@@ -49,7 +49,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 						return 'done'
 					end
 					print(await doWork())
-					For full AsyncLua manuals see `print(manuals(asynclua))`
+					For full AsyncLua manuals call `addon-info` with the name `asynclua`
 
 					# SMART UX WITH STREAMING AND STATUS ICONS/TITLES
 					You can also use the `dass.tool.result` for streaming output, progress and status

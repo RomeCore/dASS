@@ -42,6 +42,19 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			}
 		}
 
+		/// <summary>
+		/// Enumerates the namespaces currently registered, the global table first, the rest ordered by path.
+		/// </summary>
+		public IEnumerable<LuaNamespace> EnumerateNamespaces()
+		{
+			yield return _state.Root;
+
+			foreach (var ns in _state.Root.Enumerate()
+				.Where(ns => ns.Path.Length > 0)
+				.OrderBy(ns => ns.Path, StringComparer.Ordinal))
+				yield return ns;
+		}
+
 		public LuaService(IAddonSetCollector<LuaScriptInfo> scriptSetCollector, IServiceProvider services)
 		{
 			_services = services;

@@ -53,7 +53,7 @@ Keep the body cheap. A live-tail runs on **every prompt build**, which is every 
 | Run the body in a runner | the logic produces the text you expect |
 | Reload and look at the next request | the addon is picked up, the engine runs it, the text lands in the prompt |
 
-Runners: `lua-execute` (Lua - `print(manuals(process))` and friends document the API in-app), `execute-python` (Python), and `shell-bash` / `shell-powershell` / `shell-batch` (paste the body and stub `previous` in it). A runner hands you its *own* globals, so stub `previous` yourself (`local previous = nil`), paste the body, watch the output.
+Runners: `lua-execute` (Lua - `print(manuals("process"))` and friends document the API in-app), `execute-python` (Python), and `shell-bash` / `shell-powershell` / `shell-batch` (paste the body and stub `previous` in it). A runner hands you its *own* globals, so stub `previous` yourself (`local previous = nil`), paste the body, watch the output.
 
 The failure mode worth naming: claiming a context works because the file exists. If the addon source has not picked it up, the answer is "not verified yet".
 
@@ -103,7 +103,7 @@ timeout: 3000
 
 - `previous` - the previously injected text (tags included) or `nil`
 - `print(...)` - each call adds a line to the context text
-- the chat's whole Lua API is available (filesystem, process, json, regex, ...); `print(manuals(namespace))` documents it in-app
+- the chat's whole Lua API is available (filesystem, process, json, regex, ...); `print(print_namespace_manuals("fs"))` documents it in-app
 - a runtime error means "no context", and a warning in the log
 
 **Python** - a child process, from a temp `.py` written into the reserved script folder (`%LOCALAPPDATA%\.llmassist\temp\scripts`) and deleted afterwards.

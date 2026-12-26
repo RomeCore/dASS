@@ -65,7 +65,7 @@ if h then await h:wait(); print(h:stdout()) else print("git is unavailable") end
 
 - `previous` - ранее внедрённый текст (уже обёрнутый, с тегами) или `nil`;
 - `print(...)` - каждый вызов добавляет строку в текст контекста;
-- доступен весь Lua-API чата (`fs`, `process`, `json`, `regex`, ...); `print(manuals(namespace))` документирует его внутри приложения.
+- доступен весь Lua-API чата (`fs`, `process`, `json`, `regex`, ...); `print(print_namespace_manuals("fs"))` документирует его внутри приложения.
 
 **Python** - дочерний процесс из временного `.py`, записанного в резервную папку скриптов (`%LOCALAPPDATA%\.llmassist\temp\scripts`) и удалённого после запуска:
 

@@ -63,7 +63,7 @@ return nil, removeUi
 | `namespace` | The namespace name this script publishes into. `""` means the global table. When omitted, no namespace is used and `_NS` is nil. |
 | `dependencies` | Hard dependencies: script names and `ns$<namespace>` entries that must load before this script. |
 | `optional-dependencies` | Soft dependencies: loaded first when present, never block the script when missing. |
-| `manuals` | Documentation text attached to the namespace and read back through `manuals(namespace)` and `addon-info`. |
+| `manuals` | Documentation text attached to the namespace and read back through `manuals("<script name>")`, `print_namespace_manuals(namespace)` and `addon-info`. |
 | `params-schema` | User-editable parameters for the card; read at load as `params`. See [Common frontmatter fields](frontmatter.md). |
 | `metadata.version` | Optional script version (a semantic version such as `1.2.0`), declared as `metadata: { version: '1.2.0' }`. It is matched by dependency version restrictions; a script without a version does not satisfy a restricted dependency. |
 
@@ -160,7 +160,7 @@ end
 
 ## Manuals
 
-`manuals:` is attached to the namespace and read back through the registry: `print(manuals(git))`, `print(namespaces())`. Write it in the same shape as the native namespaces: one `--- ns.fn(args)` per function, parameters, returns, then examples. This is the only documentation a user or agent can reach at runtime.
+`manuals:` is attached to the namespace and read back through the registry by the script's name: `print(manuals("git"))`. `print(namespaces("string"))` lists the namespace paths and `print(owners("git"))` lists the scripts publishing into one. Write it in the same shape as the native namespaces: one `--- ns.fn(args)` per function, parameters, returns, then examples. This is the only documentation a user or agent can reach at runtime.
 
 ## Lifecycle and reloading
 
@@ -238,7 +238,7 @@ Common mistakes:
 - **Top-level `local` as the API.** The chunk ends, the local is gone; only `_NS` survives.
 - **Reading `_NS` at call time.** It is a load-time binding, removed from globals immediately after.
 - **Replacing a published key to hold state.** `myns.cache = {}` a second time fails; keep the mutable table and mutate its keys instead.
-- **`next(ns)` and `ipairs(ns)`.** Both see nothing; use `pairs`, `#` and `manuals(ns)`.
+- **`next(ns)` and `ipairs(ns)`.** Both see nothing; use `pairs`, `#` and `print_namespace_manuals(ns)`.
 - **A captured reference to a script whose dependency you did not declare.** It keeps the old function for its whole life because the reload only follows declared dependencies.
 - **A dependency restriction with no version declared.** A script without `metadata.version` does not satisfy a dependency such as `gitlib >=1.0.0`; declare the version or drop the restriction.
 - **Expensive load-time work.** The body runs per chat, on first Lua use and on every change that touches the script or a dependency.

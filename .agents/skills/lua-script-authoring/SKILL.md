@@ -157,11 +157,11 @@ end
 
 ### 6. Give the namespace manuals
 
-`manuals:` is attached to the namespace and read back through the registry, not through the table: `print(manuals(git))`, `print(namespaces())`. `dass.help()` no longer exists.
+`manuals:` is attached to the namespace and read back through the registry, not through the table, by the script's name: `print(manuals("git"))`. `print(namespaces("string"))` lists the namespace paths, `print(owners("git"))` lists the scripts publishing into one, `is_available("git")` tells whether the script loaded. `dass.help()` no longer exists.
 
 Write it in the same shape as the native namespaces: one `--- ns.fn(args)` per function, parameters, returns, then examples. This is the only documentation anyone (human or agent) can reach at runtime - a helper without manuals is a helper nobody will call twice.
 
-*Done when:* `print(manuals(<namespace>))` prints the functions, not an error.
+*Done when:* `print(manuals("<script name>"))` prints the functions, not an error.
 
 ## Lifecycle, precisely
 
@@ -189,7 +189,7 @@ Every namespace table - `_G` included - is a **sealed store**: the values live b
 | `next(ns)` | `nil` - the metatable cannot override `next`; use `pairs` |
 | `ipairs(ns)` | nothing; there is no `__ipairs` in this dialect |
 | the table itself | empty; the values are in the store |
-| manuals, markers | in the metatable, invisible to `pairs`, reachable via `manuals(ns)` |
+| manuals, markers | out of the table, invisible to `pairs`; reach the manuals via `manuals("<script name>")` or `print_namespace_manuals(ns)` |
 
 Consequence worth designing around: `_NS.cache = {}` is fine and `myns.cache[k] = v` still works (the *value* is ordinary data), but `myns.cache = nil` or `myns.cache = {}` again is a write to a **published key** and fails. Keep mutable state in a closure or in `store.session`, not in a re-assigned namespace key.
 
@@ -239,7 +239,7 @@ A persisted store keeps a Lua **function** as bytecode: it comes back callable, 
 - **Top-level `local` as the API.** The chunk ends, the local is gone; only `_NS` survives.
 - **Reading `_NS` at call time.** It is a load-time binding, removed from globals immediately after.
 - **Replacing a published key to hold state.** `myns.cache = {}` a second time fails; keep the mutable table and mutate *its* keys instead.
-- **`next(ns)` and `ipairs(ns)`.** Both see nothing; use `pairs`, `#`, and `manuals(ns)`.
+- **`next(ns)` and `ipairs(ns)`.** Both see nothing; use `pairs`, `#`, and `print_namespace_manuals(ns)`.
 - **A captured reference to a script whose dependency you did not declare.** It keeps the old function for the rest of its life: the reload only follows declared dependencies. The `without declaring the dependency` warning exists for exactly this, and only sees load-time reads.
 - **Editing a script while a reload pass is running.** The pass is deferred and retried, never dropped - but it lands a moment later than the edit.
 - **Expensive load-time work.** The body runs per chat, on first Lua use and on every change that touches the script or a dependency - not on every addon reload any more, but still more than once per process.
@@ -262,4 +262,4 @@ The Lua lifecycle is logged at `info`: `Lua state reset`, `loading: namespace=..
 - Slash commands and their argument schema: the `command-authoring` skill.
 - User-editable script settings (`params-schema`, the card editor, `params` at load): the `addon-parameterization` skill.
 - AXAML + dynamic view models (`dass.ui.create_control`, `append_data`): the `lua-ui-controls` skill.
-- Live API surface: `print(namespaces())`, `print(manuals(dass, fs, process, dass.tool))`.
+- Live API surface: `print(namespaces("string"))`, `print(owners("dass.tool"))`, `print(print_namespace_manuals(dass.tool, fs, process))`.

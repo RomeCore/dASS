@@ -136,7 +136,7 @@ argument-schema: |
 - `dass.tool.result` (raw global `_dass_tool_result`) - streaming: `set_status(icon, title)`, `write(...)`, `set_progress(current, min, max)`, `use_markdown(true)`, `complete_with_success()`. Icon names come from Material Icons.
 - `_dass_tool_ctx` - the execution context
 - a runtime error returns as a failed result carrying its message
-- the API documents itself in-app - `print(manuals(asynclua))` is the pattern the `lua-execute` tool advertises - and the surface lives in `src/LLMDesktopAssistant/Scripting/Lua/API/`
+- the API documents itself in-app - `addon-info` with the name `asynclua` is the pattern the `lua-execute` tool advertises, and `manuals("<script name>")` reads the same text from Lua - and the surface lives in `src/LLMDesktopAssistant/Scripting/Lua/API/`
 
 **Python** - an external process, from a temp `.py` written into the reserved script folder (`%LOCALAPPDATA%\.llmassist\temp\scripts`) and deleted afterwards.
 

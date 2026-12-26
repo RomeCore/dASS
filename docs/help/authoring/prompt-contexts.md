@@ -65,7 +65,7 @@ The only output that becomes the context is the collected text. Empty or whitesp
 
 - `previous` - the previously injected text (already wrapped, tags included) or `nil`;
 - `print(...)` - each call adds a line to the context text;
-- the chat's whole Lua API is available (`fs`, `process`, `json`, `regex`, ...); `print(manuals(namespace))` documents it in-app.
+- the chat's whole Lua API is available (`fs`, `process`, `json`, `regex`, ...); `print(print_namespace_manuals("fs"))` documents it in-app.
 
 **Python** - a child process from a temporary `.py` written into the reserved script folder (`%LOCALAPPDATA%\.llmassist\temp\scripts`) and deleted afterwards:
 
