@@ -132,40 +132,73 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Appends one part described by a spec table, updating the part that already carries its key.
 		/// </summary>
 		/// <param name="spec">The spec table; see <c>dass.chat.append_part</c> for its fields.</param>
-		/// <returns>The appended or updated part as a <c>chat_part</c> handle.</returns>
+		/// <returns>The <c>additional_data</c> handle of the part.</returns>
 		public LuaUserData AppendPart(LuaValue spec)
-		{
-			var part = LuaAttachmentPartAppender.Append(Message.Message, spec, "chat_message:append_part(spec)");
-			return LuaChatPart.Wrap(new LuaChatPart(Message.Message, part));
-		}
+			=> LuaAdditionalDataAppender.AppendPart(Message.Message, spec, "chat_message:append_part(spec)");
 
 		/// <summary>
-		/// Appends one attachable handle to the message.
+		/// Appends one attachable handle or one custom value to the message.
 		/// </summary>
-		/// <param name="handle">The Lua-side attachable handle.</param>
+		/// <param name="value">The attachable handle or value to store.</param>
 		/// <param name="options">The presentation options, or <see langword="null"/> when none were passed.</param>
-		public void AppendData(LuaValue handle, LuaValue options = default)
+		/// <returns>The <c>additional_data</c> handle of the attached entry.</returns>
+		public LuaUserData AppendData(LuaValue value, LuaValue options = default)
+			=> LuaAdditionalDataAppender.AppendData(Message.Message, _dispatcher, value, options,
+				LuaAttachmentHostKind.Message, "chat_message:append_data(handle_or_value, options)");
+
+		/// <summary>
+		/// Removes what the key names from the message.
+		/// </summary>
+		/// <param name="key">A 1-based index, a replacement key, an <c>additional_data</c> handle or an attachable handle.</param>
+		/// <returns><see langword="true"/> when something was removed.</returns>
+		public bool RemoveData(LuaValue key)
+			=> LuaAttachmentListing.Remove(Message.Message, _dispatcher, key, "chat_message:remove_data(key)");
+
+		/// <summary>
+		/// Lists the entries a script may see on this message, in collection order.
+		/// </summary>
+		/// <returns>An array of <c>additional_data</c> handles.</returns>
+		public LuaTable ListData()
 		{
-			const string call = "chat_message:append_data(handle, options)";
+			var table = new LuaTable();
+			var index = 1;
+			foreach (var entry in LuaAttachmentListing.Collect(Message.Message))
+				table.Set(index++, LuaAdditionalData.Wrap(Message.Message, entry));
 
-			var parsed = LuaAttachmentDataOptions.Parse(options, call);
-			var unwrapped = handle.TryUnwrapUserData() ?? handle;
-			var payload = _dispatcher.TryResolve(unwrapped) ?? throw _dispatcher.CreateError(unwrapped, call);
-			var item = parsed.Apply(payload, LuaAttachmentHostKind.Message, call);
-
-			// Re-appending a payload under its own key would replace and dispose the live object itself.
-			if (LuaAttachmentDataOptions.IsAlreadyAttached(Message.Message, item))
-				return;
-
-			Message.Message.AddAttachment(item);
+			return table;
 		}
 
 		/// <summary>
-		/// Removes everything the handle appended to the message.
+		/// Looks up one entry of this message by index, replacement key or handle.
 		/// </summary>
-		/// <param name="handle">The Lua-side attachable handle.</param>
-		/// <returns><see langword="true"/> when something of this handle was attached to this message.</returns>
-		public bool RemoveData(LuaValue handle)
-			=> _dispatcher.TryRemove(Message.Message, handle.TryUnwrapUserData() ?? handle);
+		/// <param name="key">A 1-based index, a replacement key, an <c>additional_data</c> handle or an attachable handle.</param>
+		/// <returns>The <c>additional_data</c> handle, or <c>nil</c> when nothing matches.</returns>
+		public LuaUserData? GetData(LuaValue key)
+		{
+			var entry = LuaAttachmentListing.Find(Message.Message, _dispatcher, key, "chat_message:get_data(key)");
+			return entry is null ? null : LuaAdditionalData.Wrap(Message.Message, entry);
+		}
+
+		/// <summary>
+		/// Checks whether this message holds an entry the key names.
+		/// </summary>
+		/// <param name="key">A 1-based index, a replacement key, an <c>additional_data</c> handle or an attachable handle.</param>
+		/// <returns><see langword="true"/> when the entry is attached.</returns>
+		public bool HasData(LuaValue key)
+			=> LuaAttachmentListing.Find(Message.Message, _dispatcher, key, "chat_message:has_data(key)") is not null;
+
+		/// <summary>
+		/// Lists the tool calls the message made, in call order.
+		/// </summary>
+		/// <returns>An array of <c>tool_call</c> handles.</returns>
+		public LuaTable ToolCalls()
+		{
+			var table = new LuaTable();
+			var index = 1;
+			foreach (var call in Message.Message.ToolCalls)
+				table.Set(index++, LuaToolCall.Wrap(call, _dispatcher));
+
+			return table;
+		}
 	}
 }

@@ -43,7 +43,6 @@ namespace LLMDesktopAssistant.Tools.Execution.Dispatch
 			});
 
 			LuaExecutionContext.Tool = ctx;
-			LuaExecutionContext.ToolResult = new LuaToolResult(ctx.Call);
 
 			return request.Source switch
 			{

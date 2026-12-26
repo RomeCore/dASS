@@ -15,7 +15,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 {
 	/// <summary>
 	/// Additional data of a tool call that renders a dynamic AXAML fragment bound to a dynamic view model.
-	/// Produced by the Lua API <c>dass.ui.create_control()</c> + <c>dass.tool.result.append_data()</c>.
+	/// Produced by the Lua API <c>dass.ui.create_control()</c> + <c>append_data()</c>.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -36,8 +36,11 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 	/// </para>
 	/// </remarks>
 	[ViewModelFor(typeof(DynamicAxamlControlAdditionalDataView))]
-	public class DynamicAxamlControlAdditionalData : AdditionalChatData, IChatServicesAttachable
+	public class DynamicAxamlControlAdditionalData : AdditionalChatData, IChatServicesAttachable, ILuaAdditionalDataKind
 	{
+		/// <inheritdoc/>
+		public string LuaKind => "uicontrol";
+
 		private string _axaml = string.Empty;
 		/// <summary>
 		/// Gets or sets the AXAML markup rendered by this additional data.

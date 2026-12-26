@@ -57,7 +57,7 @@ api.dass-embedding.description: Генерирует эмбеддинги тек
 api.dass-user: Пользователи
 api.dass-user.description: Пользователи чата только для чтения: локальные и зарегистрированные через WebUI, с их доступностью и признаком онлайна.
 api.dass-chat: Чат
-api.dass-chat.description: Читает текущий чат (сообщения, заголовок, тему) и прикрепляет к нему и к его сообщениям чипы и дескрипторы данных.
+api.dass-chat.description: Читает текущий чат (сообщения, заголовок, тему) и прикрепляет к нему и к его сообщениям чипы, дескрипторы данных и пользовательские данные.
 api.dass-chat-turn: Ходы чата
 api.dass-chat-turn.description: Управляет ходами текущего чата: отправляет и ставит в очередь сообщения, останавливает генерацию, редактирует, перегенерирует и удаляет сообщения.
 api.dass-command: Контекст команды
@@ -75,11 +75,11 @@ api.dass-agent-task.description: Запускает фоновые задачи 
 api.dass-hook: Хуки
 api.dass-hook.description: Вызывает хуки чата для события через dass.hook.call и регистрирует новые через dass.hook.register.
 api.dass-tool: Инструменты
-api.dass-tool.description: Вызывает и перечисляет зарегистрированные инструменты ассистента из Lua через dass.tool.call и dass.tool.list.
-api.dass-tool-result: Результат инструмента
-api.dass-tool-result.description: Пишет вывод, прогресс, статус и вложения в результат выполняющегося прямо сейчас вызова инструмента через dass.tool.result.
+api.dass-tool.description: Вызывает и перечисляет зарегистрированные инструменты ассистента из Lua через dass.tool.call и dass.tool.list и отдаёт текущий вызов через dass.tool.current_call.
+api.dass-tool-result: Вызов инструмента
+api.dass-tool-result.description: Хендл одного вызова инструмента: его результат, статус и вложения — через dass.tool.current_call(), chat_message:tool_calls() и dass.tool.call().
 api.dass-ui: Динамический интерфейс
-api.dass-ui.description: Создаёт декларативные контролы AXAML с привязкой к Lua view model через dass.ui.create_control; они отрисовываются после прикрепления к результату инструмента.
+api.dass-ui.description: Создаёт декларативные контролы AXAML с привязкой к Lua view model через dass.ui.create_control; они отрисовываются после прикрепления к чату, сообщению или вызову инструмента.
 api.dass-locale: Локализация
 api.dass-locale.description: Читает язык приложения, перечисляет языки, для которых есть переводы, описывает любой код языка и разрешает локализованный текст из ключа .loc или встроенной таблицы переводов.
 api.dass-notification: Уведомления в промптах

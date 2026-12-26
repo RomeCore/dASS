@@ -207,7 +207,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public double? Progress
 		{
 			get => _progress;
-			private set => SetProperty(ref _progress, value);
+			set => SetProperty(ref _progress, value);
 		}
 
 		private double _minProgress;
@@ -217,7 +217,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public double MinProgress
 		{
 			get => _minProgress;
-			private set => SetProperty(ref _minProgress, value);
+			set => SetProperty(ref _minProgress, value);
 		}
 
 		private double _maxProgress = 1.0;
@@ -227,7 +227,7 @@ namespace LLMDesktopAssistant.Agents.Tasks
 		public double MaxProgress
 		{
 			get => _maxProgress;
-			private set => SetProperty(ref _maxProgress, value);
+			set => SetProperty(ref _maxProgress, value);
 		}
 
 		private readonly List<AgentAttachment> _attachments = [];

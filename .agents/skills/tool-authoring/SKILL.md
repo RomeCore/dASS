@@ -133,7 +133,7 @@ argument-schema: |
 
 - `tool_args` - arguments as a table: `tool_args.input`
 - `print(...)` adds an output line; `return value` becomes the structured result
-- `dass.tool.result` (raw global `_dass_tool_result`) - streaming: `set_status(icon, title)`, `write(...)`, `set_progress(current, min, max)`, `use_markdown(true)`, `complete_with_success()`. Icon names come from Material Icons.
+- `dass.tool.current_call()` - the `tool_call` handle of the running call, or `nil` outside a call: streaming is `call:write(...)`, `call.status_icon = icon`, `call.status_title = text`, `call.progress = value` (`call.progress_min`/`call.progress_max` for the range), `call.use_markdown = true`, `call.structured = table`, `call:complete(true|false)`; attachments go through `call:append_data(...)` and `call:append_part(...)`. Icon names come from Material Icons. Docs: `print_namespace_manuals(dass.tool)`.
 - `_dass_tool_ctx` - the execution context
 - a runtime error returns as a failed result carrying its message
 - the API documents itself in-app - `addon-info` with the name `asynclua` is the pattern the `lua-execute` tool advertises, and `manuals("<script name>")` reads the same text from Lua - and the surface lives in `src/LLMDesktopAssistant/Scripting/Lua/API/`
@@ -143,7 +143,7 @@ argument-schema: |
 - `tool_args` - arguments as a dict: `tool_args["input"]`; with `json-input: true` it is a JSON string instead
 - **stdout is the return channel**: `print(...)`. Exit code 0 means success; anything else comes back as a failure with the process output attached.
 - `json-output` is available, exactly as for the shell engines below
-- no streaming - `dass.tool.result` is Lua's API
+- no streaming - `dass.tool.current_call()` is Lua's API
 - needs a Python runtime or virtual environment, and the Desktop build
 
 **Bash, PowerShell, Batch** - an external process, from a temp script in the same reserved folder.

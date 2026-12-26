@@ -28,6 +28,15 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
+		/// Gets the payload an already resolved handle stands for, without building one for a handle that was never
+		/// attached.
+		/// </summary>
+		/// <param name="handle">The Lua-side handle.</param>
+		/// <returns>The resolved payload, or <see langword="null"/> when the handle was never resolved.</returns>
+		public AdditionalChatData? TryGetResolved(object? handle)
+			=> handle is not null && _resolved.TryGetValue(handle, out var payload) ? payload : null;
+
+		/// <summary>
 		/// Resolves the payload behind <paramref name="handle"/>.
 		/// </summary>
 		/// <remarks>
@@ -98,7 +107,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			return new LuaRuntimeException(
 				$"{call}: cannot attach a '{actual}' value. " +
-				"See print_namespace_manuals(dass.ui, dass.tool.result) for the attachable handles.");
+				"See print_namespace_manuals(dass.ui, dass.tool, dass.chat) for the attachable handles.");
 		}
 	}
 }

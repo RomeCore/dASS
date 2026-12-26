@@ -19,7 +19,11 @@ namespace LLMDesktopAssistant.LLM.Domain
 		/// <summary>
 		/// Gets or sets the title of the tool call, which can be localized.
 		/// </summary>
-		public LocaleKeyBase? Title { get; init; }
+		public LocaleKeyBase? Title
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
 
 		/// <summary>
 		/// Gets or sets the LLM API-specific tool call ID that is used by the LLM

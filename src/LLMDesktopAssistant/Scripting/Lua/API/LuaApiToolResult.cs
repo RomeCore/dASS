@@ -1,18 +1,17 @@
 using AsyncLua;
 using AsyncLua.Values;
-using LLMDesktopAssistant.LLM.Domain;
-using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Localization;
-using LLMDesktopAssistant.StructuredValues.Converters;
-using Material.Icons;
 
 namespace LLMDesktopAssistant.Scripting.Lua.API
 {
 	/// <summary>
-	/// Lua API for reactive tool result: <c>dass.tool.result.*</c>.
-	/// Provides access to the current tool's result (see <see cref="LuaToolResult"/>)
-	/// for streaming output, progress updates, status icons, and completion control.
+	/// Manuals of the <c>tool_call</c> handle, published into the <c>dass.tool</c> namespace under the
+	/// <c>dass-tool-result</c> owner.
 	/// </summary>
+	/// <remarks>
+	/// The handle itself lives in <see cref="LuaToolCall"/>; the API part registers nothing of its own - it exists
+	/// so the handle's contract has a manual of its own next to <c>dass.tool</c>.
+	/// </remarks>
 	[LuaApi(chatScoped: false)]
 	public class LuaApiToolResult : LuaApiBase
 	{
@@ -20,7 +19,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string Name => "dass-tool-result";
 
 		/// <inheritdoc/>
-		public override string Description => "Writes output, progress, status and attachments into the result of the tool call that is running right now, through dass.tool.result.";
+		public override string Description => "Documents the tool_call handle: the result, status and attachments of one tool call, reached through dass.tool.current_call(), chat_message:tool_calls() and dass.tool.call().";
 
 		/// <inheritdoc/>
 		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-tool-result");
@@ -28,465 +27,138 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// <inheritdoc/>
 		public override LocaleKeyBase DescriptionKey => Locale.GetKey("lua.api.dass-tool-result.description");
 
-		/// <inheritdoc />
-		public override string? Namespace => "dass.tool.result";
+		/// <inheritdoc/>
+		public override string? Namespace => "dass.tool";
 
-		/// <inheritdoc />
+		/// <inheritdoc/>
 		public override string? Manuals => """
-			--- dass.tool.result - reactive tool result API
+			--- tool_call - a handle over one tool call
 
-			Provides access to the current tool's reactive result for streaming
-			output, progress updates, and completion control.
-			Available only inside Lua scripts executed as tools or meta-tools.
+			A tool_call handle wraps a single tool call. It is returned by:
+			  - dass.tool.current_call() - the call the script is running inside (nil outside a call)
+			  - chat_message:tool_calls() - the calls a message made
+			  - dass.tool.call(name, args) - a nested script call
 
-			FUNCTIONS:
-			
-			--- dass.tool.result.available()
-			  Checks whether a tool execution context is available (i.e. we are inside a running tool).
-			  Returns: boolean - true if dass.tool.result functions can be used
-			
-			--- dass.tool.result.get()
-			  Returns the current reactive result table, or nil if not in a tool context.
-			  The returned table has fields (read-only):
-			    - content: string - current accumulated output
-			    - is_completed: boolean - whether execution has finished
-			    - success: boolean or nil - result status (nil if not completed)
-			    - progress: number or nil - current progress (nil = indeterminate)
-			    - progress_min: number - minimum progress value (default 0.0)
-			    - progress_max: number - maximum progress value (default 1.0)
-			    - status_icon: string or nil - current status icon name
-			    - status_title: string or nil - current status title
-			    - use_markdown: boolean - whether content is rendered as Markdown
+			The handle is live: every property writes straight into the call, so the card and the prompt see
+			the change at once. Two handles are equal when they wrap the same call (`a == b`).
 
-			--- dass.tool.result.write(line)
-			  Appends a line of text to the result output.
-			  Parameters:
-			    - line: string - line to append
+			PROPERTIES (read/write):
 
-			--- dass.tool.result.write_lines(lines)
-			  Appends multiple lines to the result output at once.
-			  Parameters:
-			    - lines: table - array of strings
+			  - content: string - the text the call produced
+			  - use_markdown: boolean - whether content is rendered as Markdown
+			  - structured: table or nil - the optional structured result
+			  - status_icon: string or nil - an icon name from icon.list()
+			  - status_title: string or nil - the status title shown next to the call name
+			  - model_facing_notes: string or nil - the note the model reads together with the result
+			  - title: string or nil - the title the call card shows (a chat tool call only)
+			  - arguments: string - the model's intent as RAW JSON; decode it with
+			    json.decode_tolerant(arguments) when you want a table
+			  - progress: number or nil - the progress value (nil = indeterminate)
+			  - progress_min: number - the minimum of the progress range (default 0)
+			  - progress_max: number - the maximum of the progress range (default 1)
 
-			--- dass.tool.result.set_content(text)
-			  Replaces the entire result content with the given text.
-			  Parameters:
-			    - text: string - new content
+			PROPERTIES (read-only):
 
-			--- dass.tool.result.set_progress(value, [min], [max])
-			  Sets the progress of the tool execution with optional range limits.
-			  Parameters:
-			    - value: number or nil - progress value, or nil for indeterminate
-			    - min: number (optional) - minimum progress value (default: 0.0)
-			    - max: number (optional) - maximum progress value (default: 1.0)
+			  - id: string - the LLM API-specific tool call id (empty in a nested script call)
+			  - name: string - the tool name
+			  - status: string - the lifecycle status in kebab-case: "none", "pending", "queued",
+			    "pre-executing", "waiting-for-approval", "execution-interrupted", "executing",
+			    "success", "error", "rejected", "cancelled"
+			  - success: boolean or nil - the script's verdict when it recorded one, otherwise derived
+			    from the status: true for "success", false for "error", "rejected", "cancelled" and
+			    "execution-interrupted", nil while the call is still running
+			  - is_completed: boolean - true when the script recorded its verdict or the status is
+			    terminal
 
-			--- dass.tool.result.get_progress()
-			  Returns the current progress value.
-			  Returns: table with fields:
-			    - value: number or nil - current progress (nil = indeterminate)
-			    - min: number - minimum progress value
-			    - max: number - maximum progress value
+			METHODS:
 
-			--- dass.tool.result.set_status(icon, title)
-			  Sets the status icon and title shown in the UI next to the tool name.
-			  Parameters:
-			    - icon: string - an icon name from icon.list() (e.g. "File", "Web", "Check", "Download")
-			      Pass empty string or nil to keep current icon.
-			    - title: string - status title text (e.g. "Downloading file...")
-			      Pass empty string or nil to keep current title.
+			--- call:write(text)
+			  Appends a line of output to content. nil is a no-op.
 
-			--- dass.tool.result.set_structured(data)
-			  Sets the structured result data (Lua table → JSON).
-			  Parameters:
-			    - data: table - structured data to return alongside text content
+			--- call:write_lines(lines)
+			  Appends every string of a table as a line of output.
 
-			--- dass.tool.result.append_part(spec) -> chat_part or nil
-			  Appends one part - a compact chip with an optional payload - to the tool call.
-			  'spec' is the same table dass.chat.append_part() takes: title, icon, color,
-			  content (text this part also contributes to the MODEL-FACING tool result),
-			  attachment (a native attachment, e.g. an image from image.load()/image.create()),
-			  visible, temporary and replacement_key. 'content' and 'attachment' are mutually
-			  exclusive; a handle that is not a native attachment goes to append_data().
-			  Returns: chat_part (see print_namespace_manuals(dass.chat) for the handle) or nil outside a tool
-			  execution context.
+			--- call:complete([success])
+			  Records the script's verdict (default true); the first verdict wins. The pipeline of the
+			  running call turns it into the final status; a call taken from a message keeps the verdict
+			  as an annotation of the call.
 
-			--- dass.tool.result.append_data(handle, [options])
-			  Appends ONE attachable handle to the tool result: a 'uicontrol' created by
-			  dass.ui.create_control(), or a live 'terminal' from process.run_terminal().
-			  The same handle can be appended more than once: every call shows the payload in its
-			  own place, while the payload itself is shared.
-			  Parameters:
-				- handle: uicontrol or terminal - the attachable handle
-				- options: table (optional) - 'visible' and 'temporary' (booleans),
-				  'replacement_key' (a string; re-appending the same handle under the same key
-				  changes nothing), and 'surface = "header"' to place the payload in the tool
-				  card's header strip instead of the body. The rail, tab and overlay surfaces
-				  exist on the chat only
-			  Returns: nil
-			  No-op if not in a tool execution context.
+			--- call:clear()
+			  Clears the content and detaches every attachment of the call, disposing them (a live
+			  terminal goes away with its process).
 
-			--- dass.tool.result.remove_data(handle) -> boolean
-			  Removes everything dass.tool.result.append_data() attached with this handle. A live
-			  terminal goes away with its process.
-			  Returns: boolean - true when something of this handle was attached to this call.
-			  No-op (false) if not in a tool execution context.
+			--- call:append_part(spec) -> additional_data
+			  Appends one part - a chip with an optional payload - to the call. The spec table is the
+			  same dass.chat.append_part() takes (title, icon, color, content, attachment, visible,
+			  temporary, replacement_key).
+			  Returns: additional_data (see print_namespace_manuals(dass.chat)).
 
-			--- dass.tool.result.use_markdown(enabled)
-			  Sets whether the result content should be rendered as Markdown.
-			  Parameters:
-			    - enabled: boolean - true to enable Markdown rendering
+			--- call:append_data(handle_or_value, [options]) -> additional_data
+			  Appends one attachable handle (a 'uicontrol' from dass.ui.create_control() or a live
+			  'terminal' from process.run_terminal()) or one custom value (a table, string, number,
+			  boolean, function or image handle; functions come back without their upvalues).
+			  Options: visible, temporary, replacement_key, and surface = "header" to place the payload
+			  in the call card's header strip instead of the body. The rail, tab and overlay surfaces
+			  exist on the chat only; a surface on custom data is an error.
+			  Returns: additional_data (see print_namespace_manuals(dass.chat)).
 
-			--- dass.tool.result.complete([success])
-			  Completes the tool execution. After calling this, further writes are ignored.
-			  Parameters:
-			    - success: boolean (optional) - true for success (default), false for error
+			--- call:remove_data(key) -> boolean
+			  Removes what the key names from the call: a 1-based index in the list list_data() returns,
+			  a replacement_key string, an additional_data handle (every placement of its payload) or
+			  the original uicontrol/terminal handle (everything it attached).
+			  Returns: boolean - true when something was removed.
 
-			--- dass.tool.result.complete_with_success()
-			  Completes the tool execution with success status.
+			--- call:list_data() -> table
+			  Returns a SNAPSHOT array of additional_data handles attached to this call, in collection
+			  order: parts, payloads of attachable handles and custom data. Engine-internal data is not
+			  listed.
 
-			--- dass.tool.result.complete_with_error()
-			  Completes the tool execution with error status.
+			--- call:get_data(key) -> additional_data or nil
+			  Looks up one entry of this call by the same key remove_data() takes.
+			  Returns: additional_data or nil when nothing matches. An argument of another type is an error.
 
-			--- dass.tool.result.clear()
-			  Clears the result content AND every attachment of the call, disposing them.
-			  Removing a terminal attachment kills the process behind it.
+			--- call:has_data(key) -> boolean
+			  Whether get_data(key) would find an entry on this call.
 
 			EXAMPLES:
 
-			  -- Streaming output with progress
-			  dass.tool.result.set_status("Download", "Downloading...")
-			  dass.tool.result.set_progress(0.0)
-			  dass.tool.result.write("Starting download...")
-			  -- ... do work ...
-			  dass.tool.result.set_progress(0.5)
-			  dass.tool.result.write("Halfway there!")
-			  -- ... more work ...
-			  dass.tool.result.set_progress(1.0)
-			  dass.tool.result.write("Done!")
-			  dass.tool.result.complete_with_success()
+			  -- Streaming output, progress and status of the running tool call
+			  local call = dass.tool.current_call()
+			  if call then
+			    call.status_icon = "Download"
+			    call.status_title = "Working..."
+			    call.progress_min = 0
+			    call.progress_max = 10
+			    call.progress = 3
+			    call:write("step 3 done")
+			    call.structured = { ok = true }
+			    call:complete(true)
+			  end
 
-			  -- Structured result
-			  dass.tool.result.set_structured({
-			    result = "ok",
-			    items = { 1, 2, 3 },
-			    metadata = {
-			      source = "lua",
-			      version = 2
-			    }
-			  })
-			  dass.tool.result.complete(true)
+			  -- Every call a message made, with its result
+			  for _, c in ipairs(msg:tool_calls()) do
+			    print(c.id, c.name, c.status, c.success, c.is_completed)
+			    local args = json.decode_tolerant(c.arguments)
+			    print(args and args.path, c.content)
+			  end
 
-			  -- Error case
-			  dass.tool.result.set_status("Alert", "Something went wrong")
-			  dass.tool.result.write("Error: " .. tostring(err))
-			  dass.tool.result.complete_with_error()
+			  -- A control rendered into the call card's header strip
+			  local ui = dass.ui.create_control(xaml, vm)
+			  dass.tool.current_call():append_data(ui, { surface = "header" })
 
 			NOTES:
-			  - All functions are no-ops if not in a tool execution context.
-			  - After complete(), most setters become ineffective.
-			  - Use icon.exists() and icon.list() to explore available icon names.
+			  - The old set_/get_ functions (set_content, set_progress, get_progress, set_status,
+			    set_structured, use_markdown(enabled), get, available, complete_with_success,
+			    complete_with_error) are GONE: use the properties instead (content, structured,
+			    use_markdown, status_icon, status_title, progress, progress_min, progress_max,
+			    complete(success)).
+			  - progress, progress_min and progress_max are independent: set the range first when it is
+			    not 0..1, then the value.
+			  - The additional_data handle is documented in print_namespace_manuals(dass.chat).
 			""";
 
-		private readonly LuaDataAttachmentDispatcher _dispatcher;
-
-		/// <summary>
-		/// Initializes a new instance of the <see cref="LuaApiToolResult"/> class.
-		/// </summary>
-		/// <param name="dispatcher">The attachment dispatcher used by <c>append_data</c>.</param>
-		public LuaApiToolResult(LuaDataAttachmentDispatcher dispatcher)
-		{
-			_dispatcher = dispatcher;
-		}
-
+		/// <inheritdoc/>
 		public override LuaScriptCleanup? Populate(LuaTable globals, LuaTable ns, LuaService luaService)
-		{
-			ns["available"] = new LuaCallbackFunction(Available);
-			ns["get"] = new LuaCallbackFunction(Get);
-			ns["write"] = new LuaCallbackFunction(Write);
-			ns["write_lines"] = new LuaCallbackFunction(WriteLines);
-			ns["set_content"] = new LuaCallbackFunction(SetContent);
-			ns["set_progress"] = new LuaCallbackFunction(SetProgress);
-			ns["get_progress"] = new LuaCallbackFunction(GetProgress);
-			ns["set_status"] = new LuaCallbackFunction(SetStatus);
-			ns["set_structured"] = new LuaCallbackFunction(SetStructured);
-			ns["append_part"] = new LuaCallbackFunction(AppendPart);
-			ns["append_data"] = new LuaCallbackFunction(AppendData);
-			ns["remove_data"] = new LuaCallbackFunction(RemoveData);
-			ns["use_markdown"] = new LuaCallbackFunction(UseMarkdown);
-			ns["complete"] = new LuaCallbackFunction(Complete);
-			ns["complete_with_success"] = new LuaCallbackFunction(CompleteWithSuccess);
-			ns["complete_with_error"] = new LuaCallbackFunction(CompleteWithError);
-			ns["clear"] = new LuaCallbackFunction(Clear);
-			return null;
-		}
-
-		private static LuaToolResult? GetResult(LuaCallingContext ctx)
-		{
-			return LuaExecutionContext.ToolResult;
-		}
-
-		private LuaValue[] Available(LuaCallingContext ctx, LuaValue[] args)
-		{
-			return [LuaValue.FromBoolean(GetResult(ctx) != null)];
-		}
-
-		private LuaValue[] Get(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var table = new LuaTable();
-
-			table["content"] = new LuaValue(result.Content);
-			table["is_completed"] = LuaValue.FromBoolean(result.IsCompleted);
-			table["success"] = result.IsCompleted
-				? LuaValue.FromBoolean(result.Success == true)
-				: LuaValue.Nil;
-			table["progress"] = result.Progress.HasValue
-				? new LuaValue(result.Progress.Value)
-				: LuaValue.Nil;
-			table["progress_min"] = new LuaValue(result.ProgressMin);
-			table["progress_max"] = new LuaValue(result.ProgressMax);
-			if (result.StatusIcon != null)
-				table["status_icon"] = new LuaValue(result.StatusIcon.ToString()!);
-			if (result.StatusTitle != null)
-				table["status_title"] = new LuaValue(result.StatusTitle);
-			table["use_markdown"] = LuaValue.FromBoolean(result.UseMarkdown);
-
-			return [table];
-		}
-
-		private LuaValue[] Write(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.write", "[text]");
-			if (args.Optional<string>(0) is { } text)
-				result.Write(text);
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] WriteLines(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.write_lines", "[lines]");
-			if (args.Optional<LuaTable>(0) is { } lines)
-			{
-				foreach (var value in lines.Values)
-				{
-					if (value.Type == LuaType.String)
-						result.Write(value.AsStringUnsafe());
-				}
-			}
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] SetContent(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_content", "[content]");
-			if (args.Optional<string>(0) is { } text)
-				result.SetContent(text);
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] SetProgress(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_progress", "[value]", "[min]", "[max]");
-
-			if (args.Count > 0)
-			{
-				var value = args[0];
-				if (value.Type == LuaType.Number)
-					result.SetProgress(value.AsNumberUnsafe());
-				else if (value.IsNil)
-					result.SetProgress(null);
-			}
-
-			if (args.Optional<double>(1) is { } minNum)
-				result.SetProgress(result.Progress, minNum);
-			if (args.Optional<double>(2) is { } maxNum)
-				result.SetProgress(result.Progress, null, maxNum);
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] GetProgress(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var table = new LuaTable();
-			table["value"] = result.Progress.HasValue
-				? new LuaValue(result.Progress.Value)
-				: LuaValue.Nil;
-			table["min"] = new LuaValue(result.ProgressMin);
-			table["max"] = new LuaValue(result.ProgressMax);
-			return [table];
-		}
-
-		private LuaValue[] SetStatus(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_status", "[icon]", "[title]");
-
-			if (args.Optional<string>(0) is { Length: > 0 } iconName)
-			{
-				try
-				{
-					var icon = VisualIconKind.Parse(iconName);
-					result.SetStatusIcon(VisualIconDataHandler.Resolve(icon).IsOk ? icon : null);
-				}
-				catch
-				{
-					result.SetStatusIcon(null);
-				}
-			}
-
-			if (args.Optional<string>(1) is { Length: > 0 } title)
-				result.SetStatusTitle(title);
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] SetStructured(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.set_structured", "[data]");
-			if (args.Count > 0)
-			{
-				var data = args[0];
-				if (data.Type == LuaType.Table || data.IsNil)
-				{
-					var jsonNode = data.ToConstNodeValue(tolerant: true).ToJsonNode();
-					result.SetStructured(jsonNode);
-				}
-			}
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] AppendData(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			const string call = "dass.tool.result.append_data(handle, options)";
-
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.append_data", "handle", "[options]");
-			var handle = args[0].TryUnwrapUserData() ?? args[0];
-			var options = LuaAttachmentDataOptions.Parse(args[1], call);
-			var payload = _dispatcher.TryResolve(handle) ?? throw _dispatcher.CreateError(handle, call);
-			var hostKind = result.Host is ToolCall
-				? LuaAttachmentHostKind.ChatToolCall
-				: LuaAttachmentHostKind.HeadlessToolCall;
-			var item = options.Apply(payload, hostKind, call);
-
-			// Re-appending a payload under its own key would replace and dispose the live object itself.
-			if (!LuaAttachmentDataOptions.IsAlreadyAttached(result.Host, item))
-				result.Host.AddAttachment(item);
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] RemoveData(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.False];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.remove_data", "handle");
-			var handle = args[0].TryUnwrapUserData() ?? args[0];
-
-			var removed = _dispatcher.TryRemove(result.Host, handle);
-			return [removed ? LuaValue.True : LuaValue.False];
-		}
-
-		private LuaValue[] UseMarkdown(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.use_markdown", "[enabled]");
-			if (args.Count > 0)
-				result.UseMarkdown = args[0].Type == LuaType.Boolean && args[0].AsBooleanUnsafe();
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] Complete(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.complete", "[success]");
-			result.Complete(args.Optional(0, true));
-
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] CompleteWithSuccess(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			result?.Complete(true);
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] CompleteWithError(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			result?.Complete(false);
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] Clear(LuaCallingContext ctx, LuaValue[] args)
-		{
-			var result = GetResult(ctx);
-			if (result is null)
-				return [LuaValue.Nil];
-
-			result.Clear();
-			result.Host.ClearAttachments();
-			return [LuaValue.Nil];
-		}
-
-		private LuaValue[] AppendPart(LuaCallingContext ctx, LuaValue[] rawArgs)
-		{
-			var result = GetResult(ctx);
-			if (result == null)
-				return [LuaValue.Nil];
-
-			var args = new LuaApiArgs(rawArgs, "dass.tool.result.append_part", "spec");
-			var part = LuaAttachmentPartAppender.Append(result.Host, args[0],
-				"dass.tool.result.append_part(spec)");
-
-			return [LuaChatPart.Wrap(new LuaChatPart(result.Host, part))];
-		}
+			=> null;
 	}
 }

@@ -118,6 +118,14 @@ namespace LLMDesktopAssistant.Tests.Tools
 		{
 			public string ToolName => "fake";
 
+			public string ToolCallId => "fake-id";
+
+			public double? Progress { get; set; }
+
+			public double MinProgress { get; set; }
+
+			public double MaxProgress { get; set; } = 1.0;
+
 			public string Arguments { get; set; } = "{}";
 
 			public ToolStatus Status { get; set; }

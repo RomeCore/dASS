@@ -52,7 +52,7 @@ argument-schema: |
   }
 ]]
 local args = tool_args or {}
-local res = dass.tool.result
+local res = dass.tool.current_call()
 
 -- A field the caller left out arrives as a null value rather than nil, so every read is by type.
 local symbol = ""
@@ -73,35 +73,35 @@ local options = { symbol = symbol, path = path, line = line, include_declaration
 if root ~= "" then options.root = root end
 
 if type(lsp) ~= "table" or type(lsp.references) ~= "function" then
-	res.set_status("AlertCircle", "The lsp script is not loaded")
-	res.write("**Error:** the `lsp` Lua script is disabled or failed to load - enable it in Settings -> Scripts (kind scripts/lua), then run `/addon-reload`.")
-	res.complete_with_error()
+	res.status_icon = "AlertCircle"; res.status_title = "The lsp script is not loaded"
+	res:write("**Error:** the `lsp` Lua script is disabled or failed to load - enable it in Settings -> Scripts (kind scripts/lua), then run `/addon-reload`.")
+	res:complete(false)
 	return
 end
 
 if symbol == "" and path == "" then
-	res.set_status("AlertCircle", "Nothing to look for")
-	res.write("**Error:** pass `symbol`, or `path` together with `line`.")
-	res.complete_with_error()
+	res.status_icon = "AlertCircle"; res.status_title = "Nothing to look for"
+	res:write("**Error:** pass `symbol`, or `path` together with `line`.")
+	res:complete(false)
 	return
 end
 
 if args.refresh == true then
     local report, refreshError = await lsp.refresh(options)
     if not report then
-        res.write("note: the file changes were not announced - " .. tostring(refreshError))
+        res:write("note: the file changes were not announced - " .. tostring(refreshError))
     elseif report.total > 0 then
-        res.write(string.format("announced %d created, %d changed, %d deleted (%s)", report.created, report.changed, report.deleted, report.source))
+        res:write(string.format("announced %d created, %d changed, %d deleted (%s)", report.created, report.changed, report.deleted, report.source))
     end
 end
 
-res.set_status("Code", "Resolving the symbol...")
+res.status_icon = "Code"; res.status_title = "Resolving the symbol..."
 
 local locations, meta = await lsp.references(options)
 if not locations then
-	res.set_status("AlertCircle", "The language server could not resolve it")
-	res.write("**Error:** " .. tostring(meta))
-	res.complete_with_error()
+	res.status_icon = "AlertCircle"; res.status_title = "The language server could not resolve it"
+	res:write("**Error:** " .. tostring(meta))
+	res:complete(false)
 	return
 end
 
@@ -109,16 +109,16 @@ local header = string.format("%d references to %s [%s]", #locations, tostring(me
 if includeDeclaration then header = header .. ", declaration included" end
 
 if #locations == 0 then
-    res.set_status("Check", "No references")
-    res.write(header .. "\nNothing uses it.")
-    res.complete_with_success()
+    res.status_icon = "Check"; res.status_title = "No references"
+    res:write(header .. "\nNothing uses it.")
+    res:complete(true)
     return
 end
 
 if start >= #locations then
-    res.set_status("AlertCircle", "Start is past the end")
-    res.write(string.format("%s has %d references - `start` = %d is past the end of the list.", tostring(meta.symbol), #locations, start))
-    res.complete_with_error()
+    res.status_icon = "AlertCircle"; res.status_title = "Start is past the end"
+    res:write(string.format("%s has %d references - `start` = %d is past the end of the list.", tostring(meta.symbol), #locations, start))
+    res:complete(false)
     return
 end
 
@@ -138,8 +138,8 @@ if #locations > start + shown then
     lines[#lines + 1] = string.format("... %d more, continue with `start` = %d", #locations - start - shown, start + shown)
 end
 
-res.write(table.concat(lines, "\n"))
-res.set_structured({
+res:write(table.concat(lines, "\n"))
+res.structured = {
 	symbol = meta.symbol,
 	kind = meta.kind_name,
 	path = meta.path,
@@ -149,6 +149,6 @@ res.set_structured({
 	shown = shown,
 	include_declaration = includeDeclaration,
 	root = meta.root,
-})
-res.set_status("Check", string.format("%d-%d of %d references", start + 1, start + shown, #locations))
-res.complete_with_success()
+}
+res.status_icon = "Check"; res.status_title = string.format("%d-%d of %d references", start + 1, start + shown, #locations)
+res:complete(true)

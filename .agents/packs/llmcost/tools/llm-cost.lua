@@ -17,19 +17,19 @@ argument_schema: >-
 ]]
 
 local args = tool_args or {}
-local res = dass.tool.result
+local res = dass.tool.current_call()
 
 -- The aggregation lives in the 'llmcost' script (scripts/lua), shared with the overlay.
 if llmcost == nil then
-	res.write("**Error:** the 'llmcost' Lua script is disabled. Enable it in Settings → Scripts, then run `/addon-reload`.")
-	res.complete_with_error()
+	res:write("**Error:** the 'llmcost' Lua script is disabled. Enable it in Settings → Scripts, then run `/addon-reload`.")
+	res:complete(false)
 	return
 end
 
 -- The balance API arrived with this tool version; an instance loaded before it answers nil.
 if llmcost.refresh_balance == nil then
-	res.write("**Error:** the loaded 'llmcost' Lua script is older than this tool. Run `/addon-reload` or reopen the chat, then try again.")
-	res.complete_with_error()
+	res:write("**Error:** the loaded 'llmcost' Lua script is older than this tool. Run `/addon-reload` or reopen the chat, then try again.")
+	res:complete(false)
 	return
 end
 
@@ -59,8 +59,8 @@ local function money(value)
 	return string.format("$%.6f", value)
 end
 
-res.use_markdown(true)
-res.set_status("AttachMoney", "Chat spend")
+res.use_markdown = true
+res.status_icon = "AttachMoney"; res.status_title = "Chat spend"
 
 local window = hours > 0 and string.format("last %d h", hours) or "whole chat"
 local lines = {
@@ -96,8 +96,8 @@ end
 lines[#lines + 1] = ""
 lines[#lines + 1] = ""
 
-res.write(table.concat(lines, "\n"))
-res.set_structured({
+res:write(table.concat(lines, "\n"))
+res.structured = {
 	total_usd = stats.total,
 	window_hours = hours,
 	messages = stats.messages,
@@ -115,5 +115,5 @@ res.set_structured({
 	},
 	breakdown = stats.breakdown,
 	models = stats.models,
-})
-res.complete_with_success()
+}
+res:complete(true)

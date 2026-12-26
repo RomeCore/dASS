@@ -1,6 +1,6 @@
 ---
 name: lua-ui-controls
-description: Author or debug a dASS Lua tool that renders its own Avalonia UI - the AXAML string plus dynamic view model packed by `dass.ui.create_control` and attached with `dass.tool.result.append_data`. Use when a Lua tool needs a custom interface, when it must pause for the user to fill that interface (awaiting a `task.create()` handle), when a control renders nothing or fails to update, when an `ItemsControl` or list stays empty, when its buttons stop working after a chat reload, or when the user asks how Lua-driven UI in dASS is shaped.
+description: Author or debug a dASS Lua tool that renders its own Avalonia UI - the AXAML string plus dynamic view model packed by `dass.ui.create_control` and attached with `append_data` (e.g. `dass.tool.current_call():append_data`). Use when a Lua tool needs a custom interface, when it must pause for the user to fill that interface (awaiting a `task.create()` handle), when a control renders nothing or fails to update, when an `ItemsControl` or list stays empty, when its buttons stop working after a chat reload, or when the user asks how Lua-driven UI in dASS is shaped.
 ---
 
 # Lua UI controls (dASS)
@@ -9,7 +9,7 @@ A Lua tool renders its own interface inside the chat by packing an AXAML string 
 
 ```lua
 local ui = dass.ui.create_control(axaml, vm)   -- pack AXAML + view model into a handle
-dass.tool.result.append_data(ui)              -- render it under this tool call
+dass.tool.current_call():append_data(ui)       -- render it under this tool call
 ```
 
 `create_control` builds no control and validates no markup - it packs a value. The rendering happens later, in the chat, inside a `DynamicAxamlControl`. That delay is both the point and the hazard: nothing raises at the two calls above, so a script whose markup binds the wrong keys - or whose handle was never appended from a running tool - renders an empty box in silence. Every run of this skill ends with four answers on screen: what the AXAML binds, how the script mutates it, how the tool gets the user's answer back, and what survives a reload.
@@ -40,18 +40,18 @@ The result is a handle: a plain value, no methods, reusable. The same handle may
 
 ### 2. Append it from a tool
 
-`dass.tool.result.append_data(handle, [options])`
+`dass.tool.current_call():append_data(handle, [options])`
 
-One handle per call: the second argument is the options table, not another handle. Outside a running tool the call is a no-op; on anything that is not an attachable handle it raises. The append belongs in the tool body - a script that packs a handle and is never run as a tool shows nothing, silently.
+One handle per call: the second argument is the options table, not another handle. Outside a running tool `dass.tool.current_call()` is `nil`, so `:append_data` fails there; on anything that is not an attachable handle it raises. The append belongs in the tool body - a script that packs a handle and is never run as a tool shows nothing, silently. Every append returns an `additional_data` handle (see `print_namespace_manuals(dass.chat)`).
 
-`options` is the same table on every host that takes one - `dass.tool.result.append_data`, `dass.chat.append_data` and `chat_message:append_data`:
+`options` is the same table on every host that takes one - `tool_call:append_data`, `dass.chat.append_data` and `chat_message:append_data`:
 
 - `visible` (boolean) - hide the payload without detaching it (`false` on a rail item takes it off the strip entirely).
 - `temporary` (boolean) - keep it out of the database.
 - `surface = "rail"` with `horizontal` (`"left"` / `"right"`) and `vertical` (`"top"` / `"bottom"`) - put the payload on the chat's **input rail** instead of rendering it in place. The rail reads `chat.AdditionalData`, so only `dass.chat.append_data` accepts `surface`; the message and tool-result hosts refuse it. Without `surface` the payload is plain chat additional data.
 - `surface = "overlay"` with `title`, `closeable`, `left`, `top`, `width`, `height` - open the payload as a floating window over the chat's messages. `left`/`top`/`width`/`height` are fractions `0..1` of the messages area; without them the window lands in a cascade and is as large as the payload needs. The window is the host's: the user collapses it in place, hides it into the tray or (with `closeable = true`, which destroys the payload - a terminal dies with it) closes it, and that state survives the script's next append under the same `replacement_key`. `visible = false` removes the window entirely, tray row included. Chat only, like the rail.
 
-`dass.chat.remove_data(handle)`, `chat_message:remove_data(handle)` and `dass.tool.result.remove_data(handle)` detach everything the handle attached to that host, and return `false` when there was nothing to detach.
+`dass.chat.remove_data(key)`, `chat_message:remove_data(key)` and `tool_call:remove_data(key)` detach what the key names (a handle, a 1-based index or a `replacement_key` string) and return `false` when there was nothing to detach. `list_data()`, `get_data(key)` and `has_data(key)` are the read side on every host.
 
 *Done when:* the append runs inside the tool body, or the author has named the no-op as the reason nothing renders.
 
@@ -134,7 +134,7 @@ local function resolve(v) if not resolved then resolved = true; t:set_result(v) 
 vm.submit = function(self) resolve({ name = self.name, agree = self.agree }) end
 vm.cancel = function(self) resolve(nil) end
 
-dass.tool.result.append_data(dass.ui.create_control(xaml, vm))
+dass.tool.current_call():append_data(dass.ui.create_control(xaml, vm))
 time.set_timeout(600000, function() resolve(nil) end)  -- safety net: the tool can never hang forever
 
 local result = await t                                 -- suspends the script; the UI stays live and clickable
@@ -188,7 +188,7 @@ Rendering errors are silent, so walk the list from the outside in:
 
 - The bound member is actually an **array** (elements under `#`), not a dictionary.
 - The `ItemsControl.ItemTemplate` member names match the item keys exactly (same case).
-- The append ran inside a running tool (`dass.tool.result.available()`).
+- The append ran inside a running tool (`dass.tool.current_call()` is not `nil`).
 - The script did not error before the append - on error `print` is dropped, so write a marker to a file with `fs.write` and read it back.
 - A scripted change did not appear: it went through `set`/`notify` (a plain `vm.key = ...` stays frozen).
 

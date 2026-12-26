@@ -41,7 +41,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		private static readonly string[] _allowedKeys =
 		[
 			"visible", "temporary", "replacement_key", "surface", "horizontal", "vertical",
-			"title", "closeable", "icon", "left", "top", "width", "height",
+			"title", "closeable", "icon", "left", "top", "width", "height", "state",
 		];
 
 		/// <summary>
@@ -88,6 +88,11 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// Gets the value of <c>closeable</c>, or <see langword="null"/> when it was not given.
 		/// </summary>
 		private bool? Closeable { get; init; }
+
+		/// <summary>
+		/// Gets the presentation state the window was asked for, or <see langword="null"/> when it was not given.
+		/// </summary>
+		private AdditionalChatDataOverlayState? State { get; init; }
 
 		/// <summary>
 		/// Gets the offset of the overlay window from the left edge of the messages area, as a fraction.
@@ -142,6 +147,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			var vertical = options.Optional<string>("vertical");
 			var title = options.Optional<string>("title");
 			var closeable = options.Optional<bool>("closeable");
+			var state = options.Optional<string>("state");
 			var icon = options.Optional<string>("icon");
 			var left = ReadFraction(options, "left", call);
 			var top = ReadFraction(options, "top", call);
@@ -162,6 +168,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				throw new LuaRuntimeException(
 					$"{call}: options.icon requires " +
 					$"options.surface = \"{OverlaySurface}\" or \"{TabSurface}\".");
+
+			if (state is not null && !isOverlay)
+				throw new LuaRuntimeException(
+					$"{call}: options.state requires options.surface = \"{OverlaySurface}\".");
 
 			List<string> overlayOnly = [];
 
@@ -196,6 +206,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 				Title = title,
 				Icon = icon,
 				Closeable = closeable,
+				State = state is null ? null : ReadState(state, call),
 				Left = left,
 				Top = top,
 				Width = width,
@@ -217,6 +228,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (payload is AdditionalChatDataItemBase)
 				throw new LuaRuntimeException($"{call}: the payload is already placed on a surface.");
 
+			if (Surface is not null && payload is LuaValueAdditionalData)
+				throw new LuaRuntimeException($"{call}: options.surface is not available for custom data.");
+
 			if (Visible is { } visible)
 				payload.IsVisible = visible;
 
@@ -237,7 +251,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 				if (hostKind is not LuaAttachmentHostKind.ChatToolCall)
 					throw new LuaRuntimeException(
-						$"{call}: '{HeaderSurface}' is a tool-call surface - append it to dass.tool.result.");
+						$"{call}: '{HeaderSurface}' is a tool-call surface - append it to a tool_call (dass.tool.current_call():append_data).");
 
 				return new AdditionalChatDataToolHeaderItem
 				{
@@ -261,6 +275,7 @@ namespace LLMDesktopAssistant.Scripting.Lua
 					Top = Top,
 					Width = Width,
 					Height = Height,
+					State = State ?? AdditionalChatDataOverlayState.Normal,
 					// A temporary payload inside a persisted envelope is a row pointing at an object the database never saw.
 					IsTemporary = payload.IsTemporary
 				};
@@ -312,6 +327,39 @@ namespace LLMDesktopAssistant.Scripting.Lua
 
 			return false;
 		}
+
+		/// <summary>
+		/// Parses the <c>state</c> option: <c>normal</c>, <c>collapsed</c> or <c>hidden</c>.
+		/// </summary>
+		/// <param name="state">The value the script passed.</param>
+		/// <param name="call">The Lua call being executed, for the error message.</param>
+		/// <returns>The window state.</returns>
+		/// <exception cref="LuaRuntimeException">The name is not a window state.</exception>
+		public static AdditionalChatDataOverlayState ReadState(string state, string call)
+		{
+			if (string.Equals(state, "normal", StringComparison.OrdinalIgnoreCase))
+				return AdditionalChatDataOverlayState.Normal;
+
+			if (string.Equals(state, "collapsed", StringComparison.OrdinalIgnoreCase))
+				return AdditionalChatDataOverlayState.Collapsed;
+
+			if (string.Equals(state, "hidden", StringComparison.OrdinalIgnoreCase))
+				return AdditionalChatDataOverlayState.Hidden;
+
+			throw new LuaRuntimeException($"{call}: state '{state}' is unknown. Supported: \"normal\", \"collapsed\", \"hidden\".");
+		}
+
+		/// <summary>
+		/// Formats a window state as the lowercase name the Lua API speaks.
+		/// </summary>
+		/// <param name="state">The state to format.</param>
+		/// <returns><c>normal</c>, <c>collapsed</c> or <c>hidden</c>.</returns>
+		public static string FormatState(AdditionalChatDataOverlayState state) => state switch
+		{
+			AdditionalChatDataOverlayState.Collapsed => "collapsed",
+			AdditionalChatDataOverlayState.Hidden => "hidden",
+			_ => "normal",
+		};
 
 		private static ChatInputRailHorizontalPlacement ReadHorizontal(string name, string call)
 		{

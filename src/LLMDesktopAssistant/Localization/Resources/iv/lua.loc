@@ -57,7 +57,7 @@ api.dass-embedding.description: Generates text embeddings, compares them with co
 api.dass-user: Users
 api.dass-user.description: Read-only view of the chat's users, local and WebUI-registered, with their availability and online state.
 api.dass-chat: Chat
-api.dass-chat.description: Reads the current chat (messages, title, topic) and attaches chips and data handles to it and to its messages.
+api.dass-chat.description: Reads the current chat (messages, title, topic) and attaches chips, data handles and custom data to it and to its messages.
 api.dass-chat-turn: Chat turns
 api.dass-chat-turn.description: Drives the current chat's turns: sends and queues messages, stops generation, edits, regenerates and deletes messages.
 api.dass-command: Command context
@@ -75,11 +75,11 @@ api.dass-agent-task.description: Launches background agentic tasks through dass.
 api.dass-hook: Hooks
 api.dass-hook.description: Fires the chat's hooks for an event with dass.hook.call and registers new ones with dass.hook.register.
 api.dass-tool: Tools
-api.dass-tool.description: Calls and lists the registered assistant tools from Lua through dass.tool.call and dass.tool.list.
-api.dass-tool-result: Tool result
-api.dass-tool-result.description: Writes output, progress, status and attachments into the result of the tool call that is running right now, through dass.tool.result.
+api.dass-tool.description: Calls and lists the registered assistant tools from Lua through dass.tool.call and dass.tool.list, and hands out the running call through dass.tool.current_call.
+api.dass-tool-result: Tool call
+api.dass-tool-result.description: A handle over one tool call: its result, status and attachments, reached through dass.tool.current_call(), chat_message:tool_calls() and dass.tool.call().
 api.dass-ui: Dynamic UI
-api.dass-ui.description: Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a tool result.
+api.dass-ui.description: Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a chat, a message or a tool call.
 api.dass-locale: Localization
 api.dass-locale.description: Reads the application language, lists the codes that have translations, describes any locale and resolves localized text from a .loc key or an inline map of locale strings.
 api.dass-notification: Prompt notifications

@@ -87,7 +87,7 @@ The body receives:
 **Lua (AsyncLua)** - in-process, `await` works:
 
 - `print(...)` adds an output line; `return` returns the tool result.
-- `dass.tool.result` allows live output while the tool runs: `set_status(icon, title)`, `write(...)`, `set_progress(current, min, max)`, `use_markdown(true)`, `complete_with_success()`.
+- `dass.tool.current_call()` returns the `tool_call` handle of the running call (or `nil` outside a call) and allows live output: `call:write(...)`, `call.status_icon = icon`, `call.status_title = title`, `call.progress = current` (`call.progress_min`/`call.progress_max` for the range), `call.use_markdown = true`, `call:complete(true)`.
 - A runtime error becomes a failed tool result with the error message.
 - Lua has no stdout channel and no terminal, so `json-output` and `run-terminal` are refused for Lua files.
 
@@ -95,7 +95,7 @@ The body receives:
 
 - **stdout is the result channel.** Exit code `0` means success; any other code is a failure with the output or error text attached.
 - With `json-output: true`, the whole stdout must be JSON. With a marker pattern such as `"<BEGIN>*<END>"`, dASS extracts the JSON between the markers.
-- Streaming (`dass.tool.result`) and the application chat API are available only in Lua.
+- Streaming (`dass.tool.current_call()`) and the application chat API are available only in Lua.
 - Python needs a Python runtime or virtual environment and the Desktop build.
 
 **Encodings:** write `.py` and `.sh` as UTF-8 without a BOM; write `.ps1` as UTF-8 **with** a BOM (Windows PowerShell 5.1 reads a BOM-less `.ps1` using the system ANSI code page). Batch files are written with an ASCII preamble so Cyrillic arguments survive any code page.

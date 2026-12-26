@@ -75,8 +75,12 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    print(name)
 			  end
 
-			  -- Use with tool result
-			  dass.tool.result.set_status(icon.get("Download").name, "Downloading...")
+			  -- Use with the running tool call
+			  local call = dass.tool.current_call()
+			  if call then
+				call.status_icon = icon.get("Download").name
+				call.status_title = "Downloading..."
+			  end
 
 			NOTES:
 			  - All lookups are case-insensitive.

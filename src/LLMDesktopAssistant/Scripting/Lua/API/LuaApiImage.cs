@@ -298,7 +298,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  avatar = image.load("avatar.png"),
 			  gallery = { image.load("a.png"), image.load("b.png") }
 		  }
-		  dass.tool.result.append_data(dass.ui.create_control([==[
+		  dass.tool.current_call():append_data(dass.ui.create_control([==[
 			<StackPanel xmlns="https://github.com/avaloniaui" Spacing="4">
 			  <Image Source="{Binding avatar}" Width="64"/>
 			  <ItemsControl ItemsSource="{Binding gallery}">

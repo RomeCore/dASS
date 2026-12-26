@@ -194,14 +194,14 @@ A consequence worth designing around: `_NS.cache = {}` is fine and `myns.cache[k
 
 | Caller | Its own globals | Can reach |
 |---|---|---|
-| tool (`tools/*.lua`) | `tool_args`, `dass.tool.result.*` | every namespace, `dass.chat`, `dass.ui` |
+| tool (`tools/*.lua`) | `tool_args`, `dass.tool.current_call()` | every namespace, `dass.chat`, `dass.ui` |
 | command (`commands/*.lua`) | `command_args`, `dass.command.context.get_message()` | every namespace, `dass.chat`, `dass.ui` |
 | `lua-execute` | nothing extra | every namespace |
 | prompt context / hook | its own payload globals | every namespace, the Lua API |
 
 A tool and a command run inside a turn; `dass.chat` enforces it: calls that start or rewrite a turn (`send`, `regenerate`, `edit`, `switch_branch`, `delete`, and similar) throw from a tool or a command. Only `dass.chat.queue(...)` and `dass.chat.stop()` work there. A `dass.ui` control callback and a `dass.chat.on_close` hook are outside a turn and get the whole surface.
 
-A namespace function can call a tool by name - `await dass.tool.call("git-full-diff", { path = "." })` - a trusted in-memory call: no policy, no confirmation, no UI surface. The result arrives as `content`, `structured` and `success`.
+A namespace function can call a tool by name - `await dass.tool.call("git-full-diff", { path = "." })` - a trusted in-memory call: no policy, no confirmation, no UI surface. It returns the `tool_call` handle of the call: `content`, `structured` and `success` are its properties.
 
 Scripts are collected per chat (`scripts/lua/` addons). Each appears as a card with source, namespace chip, manuals block and an **enabled-only** toggle - there is no hidden mode because scripts are never injected into a prompt. Anything a helper provides can be switched off by the user; a caller should fail with a readable message, not an index error. The state is per chat, so N open chats = N loads of every script.
 

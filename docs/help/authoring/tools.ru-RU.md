@@ -87,7 +87,7 @@ print(("%d entries"):format(count))
 **Lua (AsyncLua)** - внутри процесса, `await` работает:
 
 - `print(...)` добавляет строку вывода; `return` возвращает результат инструмента.
-- `dass.tool.result` позволяет показывать живой вывод во время работы: `set_status(icon, title)`, `write(...)`, `set_progress(current, min, max)`, `use_markdown(true)`, `complete_with_success()`.
+- `dass.tool.current_call()` возвращает хендл `tool_call` выполняющегося вызова (или `nil` вне вызова) и позволяет показывать живой вывод: `call:write(...)`, `call.status_icon = icon`, `call.status_title = title`, `call.progress = current` (`call.progress_min`/`call.progress_max` для диапазона), `call.use_markdown = true`, `call:complete(true)`.
 - Ошибка во время выполнения становится неуспешным результатом инструмента с текстом ошибки.
 - У Lua нет канала stdout и терминала, поэтому `json-output` и `run-terminal` для Lua-файлов отклоняются.
 
@@ -95,7 +95,7 @@ print(("%d entries"):format(count))
 
 - **stdout - это канал результата.** Код выхода `0` означает успех; любой другой код - ошибку с приложенным выводом или текстом ошибки.
 - При `json-output: true` весь stdout должен быть JSON. При шаблоне с маркерами вроде `"<BEGIN>*<END>"` dASS извлекает JSON между маркерами.
-- Потоковый вывод (`dass.tool.result`) и чат-API приложения доступны только в Lua.
+- Потоковый вывод (`dass.tool.current_call()`) и чат-API приложения доступны только в Lua.
 - Python требует Python или виртуальное окружение и сборку Desktop.
 
 **Кодировки:** пишите `.py` и `.sh` в UTF-8 без BOM; `.ps1` - в UTF-8 **с** BOM (Windows PowerShell 5.1 читает `.ps1` без BOM в системной ANSI-кодировке). Batch-файлы пишутся с ASCII-преамбулой, чтобы кириллические аргументы переживали любую кодовую страницу.

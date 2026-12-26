@@ -27,6 +27,9 @@ namespace LLMDesktopAssistant.Tools.Execution.Calls
 		public required string ToolName { get; init; }
 
 		/// <inheritdoc/>
+		public string ToolCallId { get; init; } = string.Empty;
+
+		/// <inheritdoc/>
 		public string Arguments { get; set; } = string.Empty;
 
 		/// <inheritdoc/>
@@ -86,17 +89,29 @@ namespace LLMDesktopAssistant.Tools.Execution.Calls
 		/// <summary>
 		/// The current progress value, or <see langword="null"/> for indeterminate progress.
 		/// </summary>
-		public double? Progress => _progress;
+		public double? Progress
+		{
+			get => _progress;
+			set => _progress = value;
+		}
 
 		/// <summary>
 		/// The minimum of the progress range.
 		/// </summary>
-		public double MinProgress => _minProgress;
+		public double MinProgress
+		{
+			get => _minProgress;
+			set => _minProgress = value;
+		}
 
 		/// <summary>
 		/// The maximum of the progress range.
 		/// </summary>
-		public double MaxProgress => _maxProgress;
+		public double MaxProgress
+		{
+			get => _maxProgress;
+			set => _maxProgress = value;
+		}
 
 		/// <inheritdoc/>
 		public void AddAttachment(IChatAttachment attachment) => _attachments.Add(attachment);

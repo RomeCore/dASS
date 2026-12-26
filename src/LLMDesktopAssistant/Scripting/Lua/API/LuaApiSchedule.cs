@@ -121,7 +121,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				h.enabled = true to bring a disabled job back.
 			  - A firing has no tool result and no print channel: its output goes to the application log.
 			    To be heard, use dass.chat.send or dass.notification.
-			  - Inside a firing dass.tool.result and the command/tool ambient context are absent.
+			  - Inside a firing dass.tool.current_call() returns nil and the command ambient context is absent.
 			  - A chat holds at most 256 jobs; registering one more is an error.
 
 			EXAMPLES:

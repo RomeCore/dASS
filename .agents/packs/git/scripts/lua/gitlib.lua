@@ -49,8 +49,8 @@ manuals: |
     The compact structured result the tool reports (counts plus recent commits).
 
   --- git.uicontrol(data) -> uicontrol
-    The diff summary panel. Render it with `dass.tool.result.append_data` in a
-    tool, or `msg:append_data` on a message in a command.
+    The diff summary panel. Render it with `dass.tool.current_call():append_data(ui)` in a
+    tool, or `msg:append_data(ui)` on a message in a command.
 
   NOTES:
   - `git diff HEAD` deliberately includes staged changes: a commit names the whole

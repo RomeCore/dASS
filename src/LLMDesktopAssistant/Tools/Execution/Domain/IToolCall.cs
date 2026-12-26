@@ -23,6 +23,11 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		string ToolName { get; }
 
 		/// <summary>
+		/// The LLM API-specific id the call is bound by, or an empty string when the call has none.
+		/// </summary>
+		string ToolCallId { get; }
+
+		/// <summary>
 		/// The model's intent as raw JSON. Editing this at approval substitutes the intent and is
 		/// persisted; the effective arguments are read through <see cref="IToolExecutionContext.Arguments"/>.
 		/// </summary>
@@ -131,6 +136,21 @@ namespace LLMDesktopAssistant.Tools.Execution.Domain
 		/// skipped run from an ordinary one.
 		/// </remarks>
 		CancellationTokenSource? SynchronizationWait { get; set; }
+
+		/// <summary>
+		/// The current progress value, or <see langword="null"/> for indeterminate progress.
+		/// </summary>
+		double? Progress { get; set; }
+
+		/// <summary>
+		/// The minimum of the progress range.
+		/// </summary>
+		double MinProgress { get; set; }
+
+		/// <summary>
+		/// The maximum of the progress range.
+		/// </summary>
+		double MaxProgress { get; set; }
 
 		/// <summary>
 		/// Reports progress together with the range it belongs to.

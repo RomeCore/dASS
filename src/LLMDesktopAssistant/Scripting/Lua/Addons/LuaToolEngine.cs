@@ -24,10 +24,6 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 		{
 			return new DelegateMainExecutor(async (args, ctx, cancellationToken) =>
 			{
-				var result = LuaExecutionContext.ToolResult;
-				if (result is null)
-					LuaExecutionContext.ToolResult = result = new LuaToolResult(ctx.Call);
-
 				try
 				{
 					var luaService = ctx.Services.GetRequiredService<LuaService>();
@@ -37,7 +33,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 					var effectiveTool = ctx.Descriptor as ToolInfo ?? tool;
 					var parameters = effectiveTool.ResolveParams();
 
-					var scriptResult = await luaService.ExecuteAsync(tool.Body, print => result.Write(print), g =>
+					var scriptResult = await luaService.ExecuteAsync(tool.Body, print => ctx.Call.AppendResultLine(print), g =>
 					{
 						// json-input: true hands the arguments over as JSON text the body decodes itself; auto and
 						// false keep the native table, which is what a Lua script usually wants.
@@ -57,21 +53,21 @@ namespace LLMDesktopAssistant.Scripting.Lua.Addons
 						var returned = scriptResult.Length > 0 ? scriptResult[0] : LuaValue.Nil;
 						ctx.Call.SetStructuredResult(returned.ToConstNodeValue(tolerant: true).ToJsonNode());
 					}
-					result.Write("Script returned: " + string.Join(", ", scriptResult.Select(v => v.ToString())));
-					result.Complete(success: true);
+					ctx.Call.AppendResultLine("Script returned: " + string.Join(", ", scriptResult.Select(v => v.ToString())));
+					LuaScriptToolVerdict.Record(ctx.Call, success: true);
 				}
 				catch (LuaRuntimeException srex)
 				{
-					result.Write("Caught error: " + srex.Message);
-					result.Complete(success: false);
+					ctx.Call.AppendResultLine("Caught error: " + srex.Message);
+					LuaScriptToolVerdict.Record(ctx.Call, success: false);
 				}
 				catch (Exception ex)
 				{
-					result.Write("Caught error: " + ex.Message);
-					result.Complete(success: false);
+					ctx.Call.AppendResultLine("Caught error: " + ex.Message);
+					LuaScriptToolVerdict.Record(ctx.Call, success: false);
 				}
 
-				return result.ToExecutionResult();
+				return LuaScriptToolVerdict.Succeeded(ctx.Call) ? ToolExecutionResult.Succeeded : ToolExecutionResult.Failed;
 			});
 		}
 	}

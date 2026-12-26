@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Desktop.Execution;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Localization;
+using LLMDesktopAssistant.Scripting.Lua;
 using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
@@ -17,8 +18,11 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 	/// lets the process keep running (see <see cref="TerminalState.Left"/>).
 	/// </remarks>
 	[ViewModelFor(typeof(TerminalAdditionalView))]
-	public class TerminalAdditionalViewModel : AdditionalChatData
+	public class TerminalAdditionalViewModel : AdditionalChatData, ILuaAdditionalDataKind
 	{
+		/// <inheritdoc/>
+		public string LuaKind => "terminal";
+
 		/// <summary>
 		/// The height the terminal area starts with and returns to after a collapse, in pixels.
 		/// </summary>

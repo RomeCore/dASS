@@ -22,23 +22,23 @@ local args = tool_args or {}
 local repo = "."
 if type(args.path) == "string" and args.path ~= "" then repo = args.path end
 
-local res = dass.tool.result
-res.use_markdown(true)
-res.set_status("SourceCommit", "Collecting git diff...")
+local res = dass.tool.current_call()
+res.use_markdown = true
+res.status_icon = "SourceCommit"; res.status_title = "Collecting git diff..."
 
 -- The collection and the rendering live in the 'gitlib' script (scripts/lua), shared with
 -- the /commit-message command. Without it there is nothing to show, so fail loudly.
 if git == nil then
-	res.write("**Error:** the 'gitlib' Lua script is disabled. Enable it in Settings → Scripts, then run `/addon-reload`.")
-	res.complete_with_error()
+	res:write("**Error:** the 'gitlib' Lua script is disabled. Enable it in Settings → Scripts, then run `/addon-reload`.")
+	res:complete(false)
 	return
 end
 
 local data, err = await git.collect(repo)
 if not data then
-	res.set_status("AlertCircle", "git failed")
-	res.write("**Error:** " .. tostring(err))
-	res.complete_with_error()
+	res.status_icon = "AlertCircle"; res.status_title = "git failed"
+	res:write("**Error:** " .. tostring(err))
+	res:complete(false)
 	return
 end
 
@@ -52,8 +52,8 @@ if #data.untracked > 0 then
 	body = body .. "\n\n" .. untracked
 end
 
-res.write(body)
-res.set_structured(git.structured(data))
-res.append_data(git.uicontrol(data))
-res.set_status("SourceCommit", string.format("+%d −%d · %d files", data.totals.add, data.totals.del, data.totals.files))
-res.complete_with_success()
+res:write(body)
+res.structured = git.structured(data)
+res:append_data(git.uicontrol(data))
+res.status_icon = "SourceCommit"; res.status_title = string.format("+%d −%d · %d files", data.totals.add, data.totals.del, data.totals.files)
+res:complete(true)

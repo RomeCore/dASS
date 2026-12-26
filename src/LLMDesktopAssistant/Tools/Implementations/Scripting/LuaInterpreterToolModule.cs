@@ -38,7 +38,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					# MAIN INFO
 					Lua is executing using AsyncLua {typeof(LuaState).Assembly.GetName().Version?.ToString() ?? ""}.
 					Executes Lua and returns the script result along with messages printed by 'print' function
-					(the `dass.tool.result.write` works in a similar way).
+					(the `dass.tool.current_call():write(...)` works in a similar way).
 					Lua has the API to interact with the application (called dASS).
 					The `lua` argument is the script itself or a path to a *.lua or *.alua file.
 
@@ -52,43 +52,50 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 					For full AsyncLua manuals call `addon-info` with the name `asynclua`
 
 					# SMART UX WITH STREAMING AND STATUS ICONS/TITLES
-					You can also use the `dass.tool.result` for streaming output, progress and status
-					(for meta-tools and long-running scripts):
-			
+					You can also use the current `tool_call` handle (`dass.tool.current_call()`) for streaming output,
+					progress and status (for meta-tools and long-running scripts):
+
 					-- 1. Basic streaming output with status icon (from Material Icons)
-					dass.tool.result.set_status("Download", "Processing...") -- "Download" is the icon name, "Processing..." is the title
-					dass.tool.result.write("Step 1: Starting...")
+					local call = dass.tool.current_call()
+					call.status_icon = "Download" -- "Download" is the icon name
+					call.status_title = "Processing..." -- shown next to the tool name
+					call:write("Step 1: Starting...")
 					time.sleep(100)
-					dass.tool.result.write("Step 2: Working...")
+					call:write("Step 2: Working...")
 					time.sleep(100)
-					dass.tool.result.write("Step 3: Done!")
-					dass.tool.result.complete_with_success()
+					call:write("Step 3: Done!")
+					call:complete(true)
 
 					-- 2. Progress bar and Markdown output
-					dass.tool.result.use_markdown(true)
-					dass.tool.result.set_status("ChartTimeline", "Processing...")
-					dass.tool.result.set_progress(0, 0, 10) -- current, min, max
+					call.use_markdown = true
+					call.status_icon = "ChartTimeline"
+					call.status_title = "Processing..."
+					call.progress_min = 0 -- progress range, default 0..1
+					call.progress_max = 10
 					for i = 1, 10 do
-					  dass.tool.result.set_progress(i)
-					  dass.tool.result.write(string.format("  - **Item %d** completed", i))
+					  call.progress = i
+					  call:write(string.format("  - **Item %d** completed", i))
 					  time.sleep(100) -- simulate work
 					end
-					dass.tool.result.set_progress(1.0)
-					dass.tool.result.set_status("Check", "All done!")
-					dass.tool.result.complete_with_success()
+					call.progress = 1.0
+					call.status_icon = "Check"
+					call.status_title = "All done!"
+					call:complete(true)
 
 					-- 3. Structured result + error handling
 					local ok, data = pcall(fs.read, "data.json")
 					if not ok then
-					  dass.tool.result.set_status("AlertCircle", "File not found")
-					  dass.tool.result.write("Error: " .. data)
-					  dass.tool.result.complete_with_error()
+					  call.status_icon = "AlertCircle"
+					  call.status_title = "File not found"
+					  call:write("Error: " .. data)
+					  call:complete(false)
 					  return
 					end
 					local parsed = json.decode(data)
-					dass.tool.result.set_structured(parsed)
-					dass.tool.result.set_status("FileCheck", "Loaded")
-					dass.tool.result.complete_with_success()
+					call.structured = parsed
+					call.status_icon = "FileCheck"
+					call.status_title = "Loaded"
+					call:complete(true)
 					
 					# SEE MANUALS BEFORE USING THE API
 					Use `addon-info(*script name*)` tool to get information about specific script (native API or custom).
@@ -128,10 +135,6 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 		{
 			ctx.Call.SetStatusTitle(ScriptToolStatus.Compose(callTitle, lua, streaming: false));
 
-			var result = LuaExecutionContext.ToolResult;
-			if (result is null)
-				LuaExecutionContext.ToolResult = result = new LuaToolResult(ctx.Call);
-
 			try
 			{
 				var source = ScriptPreview.IsPath(lua, ".lua", ".alua")
@@ -142,32 +145,32 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 				if (isolatedExecution)
 				{
 					// A fresh clone of the global environment: mutations do not leak into the persistent state.
-					scriptResult = await _lua.ExecuteAsync(source, print => result.Write(print), _ => { }, cancellationToken);
+					scriptResult = await _lua.ExecuteAsync(source, print => ctx.Call.AppendResultLine(print), _ => { }, cancellationToken);
 				}
 				else
 				{
 					// The shared, persistent Lua state (registered scripts and accumulated state are visible).
-					scriptResult = await _lua.ExecuteAsync(source, print => result.Write(print), null, cancellationToken);
+					scriptResult = await _lua.ExecuteAsync(source, print => ctx.Call.AppendResultLine(print), null, cancellationToken);
 				}
 
 				if (scriptResult.Length > 0)
-					result.Write("Script returned: " + string.Join(", ", scriptResult.Select(r => r.ToString())));
-				result.Complete(true);
+					ctx.Call.AppendResultLine("Script returned: " + string.Join(", ", scriptResult.Select(r => r.ToString())));
+				LuaScriptToolVerdict.Record(ctx.Call, true);
 			}
 			catch (LuaRuntimeException srex)
 			{
-				result.Write("Caught error: " + (DebugHelper.IsDebug ? srex.ToString() : srex.Message));
-				result.Write("Remember to read the manuals for API");
-				result.Complete(false);
+				ctx.Call.AppendResultLine("Caught error: " + (DebugHelper.IsDebug ? srex.ToString() : srex.Message));
+				ctx.Call.AppendResultLine("Remember to read the manuals for API");
+				LuaScriptToolVerdict.Record(ctx.Call, false);
 			}
 			catch (Exception ex)
 			{
-				result.Write("Caught error: " + (DebugHelper.IsDebug ? ex.ToString() : ex.Message));
-				result.Write("Remember to read the manuals for API");
-				result.Complete(false);
+				ctx.Call.AppendResultLine("Caught error: " + (DebugHelper.IsDebug ? ex.ToString() : ex.Message));
+				ctx.Call.AppendResultLine("Remember to read the manuals for API");
+				LuaScriptToolVerdict.Record(ctx.Call, false);
 			}
 
-			return result.ToExecutionResult();
+			return LuaScriptToolVerdict.Succeeded(ctx.Call) ? ToolExecutionResult.Succeeded : ToolExecutionResult.Failed;
 		}
 	}
 }

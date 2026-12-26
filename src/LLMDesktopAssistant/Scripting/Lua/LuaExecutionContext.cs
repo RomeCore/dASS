@@ -12,7 +12,6 @@ namespace LLMDesktopAssistant.Scripting.Lua
 	public static class LuaExecutionContext
 	{
 		private static readonly AsyncLocal<IToolExecutionContext?> _tool = new();
-		private static readonly AsyncLocal<LuaToolResult?> _toolResult = new();
 		private static readonly AsyncLocal<SlashCommandExecutionContext?> _command = new();
 		private static readonly AsyncLocal<BranchedMessage?> _message = new();
 		private static readonly AsyncLocal<ChatAgentDescriptor?> _agent = new();
@@ -24,15 +23,6 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		{
 			get => _tool.Value;
 			set => _tool.Value = value;
-		}
-
-		/// <summary>
-		/// The tool result of the current tool execution, or <see langword="null"/>.
-		/// </summary>
-		public static LuaToolResult? ToolResult
-		{
-			get => _toolResult.Value;
-			set => _toolResult.Value = value;
 		}
 
 		/// <summary>

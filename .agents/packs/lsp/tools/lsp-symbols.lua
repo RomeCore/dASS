@@ -48,7 +48,7 @@ argument-schema: |
   }
 ]]
 local args = tool_args or {}
-local res = dass.tool.result
+local res = dass.tool.current_call()
 
 -- A field the caller left out arrives as a null value rather than nil, so every read is by type.
 local query = ""
@@ -65,13 +65,13 @@ local start = 0
 if type(args.start) == "number" and args.start > 0 then start = math.floor(args.start) end
 
 if type(lsp) ~= "table" or type(lsp.workspace_symbols) ~= "function" then
-	res.set_status("AlertCircle", "The lsp script is not loaded")
-	res.write("**Error:** the `lsp` Lua script is disabled or failed to load - enable it in Settings -> Scripts (kind scripts/lua), then run `/addon-reload`.")
-	res.complete_with_error()
+	res.status_icon = "AlertCircle"; res.status_title = "The lsp script is not loaded"
+	res:write("**Error:** the `lsp` Lua script is disabled or failed to load - enable it in Settings -> Scripts (kind scripts/lua), then run `/addon-reload`.")
+	res:complete(false)
 	return
 end
 
-res.set_status("Code", "Talking to the language server...")
+res.status_icon = "Code"; res.status_title = "Talking to the language server..."
 
 if args.restart == true then
     await lsp.restart(options)
@@ -80,9 +80,9 @@ end
 if args.refresh == true then
     local report, refreshError = await lsp.refresh(options)
     if not report then
-        res.write("note: the file changes were not announced - " .. tostring(refreshError))
+        res:write("note: the file changes were not announced - " .. tostring(refreshError))
     elseif report.total > 0 then
-        res.write(string.format("announced %d created, %d changed, %d deleted (%s)", report.created, report.changed, report.deleted, report.source))
+        res:write(string.format("announced %d created, %d changed, %d deleted (%s)", report.created, report.changed, report.deleted, report.source))
     end
 end
 
@@ -96,24 +96,24 @@ end
 if path ~= "" then
 	local symbols, meta = await lsp.document_symbols(path, options)
 	if not symbols then
-		res.set_status("AlertCircle", "The language server refused the request")
-		res.write("**Error:** " .. tostring(meta))
-		res.complete_with_error()
+		res.status_icon = "AlertCircle"; res.status_title = "The language server refused the request"
+		res:write("**Error:** " .. tostring(meta))
+		res:complete(false)
 		return
 	end
 
 	local rows = lsp.flatten(symbols)
 	if #rows == 0 then
-		res.set_status("Check", "No symbols")
-		res.write(string.format("%s declares no symbols.", meta.path))
-		res.complete_with_success()
+		res.status_icon = "Check"; res.status_title = "No symbols"
+		res:write(string.format("%s declares no symbols.", meta.path))
+		res:complete(true)
 		return
 	end
 
 	if start >= #rows then
-		res.set_status("AlertCircle", "Start is past the end")
-		res.write(string.format("%s has %d symbols - `start` = %d is past the end of the list.", meta.path, #rows, start))
-		res.complete_with_error()
+		res.status_icon = "AlertCircle"; res.status_title = "Start is past the end"
+		res:write(string.format("%s has %d symbols - `start` = %d is past the end of the list.", meta.path, #rows, start))
+		res:complete(false)
 		return
 	end
 
@@ -133,36 +133,36 @@ if path ~= "" then
 		lines[#lines + 1] = string.format("... %d more, continue with `start` = %d", #rows - start - shown, start + shown)
 	end
 
-	res.write(table.concat(lines, "\n"))
-	res.set_structured({ mode = "document", path = meta.path, count = #rows, start = start, shown = shown, root = meta.root })
-	res.set_status("Check", string.format("%d-%d of %d symbols", start + 1, start + shown, #rows))
-	res.complete_with_success()
+	res:write(table.concat(lines, "\n"))
+	res.structured = { mode = "document", path = meta.path, count = #rows, start = start, shown = shown, root = meta.root }
+	res.status_icon = "Check"; res.status_title = string.format("%d-%d of %d symbols", start + 1, start + shown, #rows)
+	res:complete(true)
 	return
 end
 
 local symbols, meta = await lsp.workspace_symbols(query, options)
 if not symbols then
-	res.set_status("AlertCircle", "The language server failed")
-	res.write("**Error:** " .. tostring(meta))
-	res.complete_with_error()
+	res.status_icon = "AlertCircle"; res.status_title = "The language server failed"
+	res:write("**Error:** " .. tostring(meta))
+	res:complete(false)
 	return
 end
 
 if #symbols == 0 then
-	res.set_status("Check", "No match")
+	res.status_icon = "Check"; res.status_title = "No match"
 	if meta.ready == false then
-		res.write(string.format("The workspace in %s is still loading and nothing matched \"%s\". Run the tool again in a few seconds, or raise `ready_timeout_ms` on the lsp script.", meta.root, query))
+		res:write(string.format("The workspace in %s is still loading and nothing matched \"%s\". Run the tool again in a few seconds, or raise `ready_timeout_ms` on the lsp script.", meta.root, query))
 	else
-		res.write(string.format("No symbol matched \"%s\" in %s.", query, meta.root))
+		res:write(string.format("No symbol matched \"%s\" in %s.", query, meta.root))
 	end
-	res.complete_with_success()
+	res:complete(true)
 	return
 end
 
 if start >= #symbols then
-    res.set_status("AlertCircle", "Start is past the end")
-    res.write(string.format("\"%s\" has %d symbols - `start` = %d is past the end of the list.", query, #symbols, start))
-    res.complete_with_error()
+    res.status_icon = "AlertCircle"; res.status_title = "Start is past the end"
+    res:write(string.format("\"%s\" has %d symbols - `start` = %d is past the end of the list.", query, #symbols, start))
+    res:complete(false)
     return
 end
 
@@ -191,7 +191,7 @@ if meta.ready == false then
 	lines[#lines + 1] = "note: the workspace was still loading, the answer may be incomplete"
 end
 
-res.write(table.concat(lines, "\n"))
-res.set_structured({ mode = "workspace", query = query, count = #symbols, start = start, shown = shown, root = meta.root })
-res.set_status("Check", string.format("%d-%d of %d symbols", start + 1, start + shown, #symbols))
-res.complete_with_success()
+res:write(table.concat(lines, "\n"))
+res.structured = { mode = "workspace", query = query, count = #symbols, start = start, shown = shown, root = meta.root }
+res.status_icon = "Check"; res.status_title = string.format("%d-%d of %d symbols", start + 1, start + shown, #symbols)
+res:complete(true)

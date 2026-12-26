@@ -10,8 +10,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 {
 	/// <summary>
 	/// Lua API for creating dynamic UI controls: <c>dass.ui.*</c>.
-	/// A created control is a pure descriptor (a <c>uicontrol</c> handle) that can be appended to
-	/// a running tool's result via <c>dass.tool.result.append_data()</c>.
+	/// A created control is a pure descriptor (a <c>uicontrol</c> handle) that is rendered once it is
+	/// appended to a host with <c>append_data()</c>.
 	/// </summary>
 	[LuaApi(chatScoped: false)]
 	public class LuaApiUi : LuaApiBase
@@ -20,7 +20,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string Name => "dass-ui";
 
 		/// <inheritdoc/>
-		public override string Description => "Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a tool result.";
+		public override string Description => "Builds declarative AXAML controls bound to a Lua view model through dass.ui.create_control, rendered once attached to a chat, a message or a tool call.";
 
 		/// <inheritdoc/>
 		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-ui");
@@ -37,7 +37,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			Creates dynamic Avalonia UI controls from AXAML markup bound to a Lua table (a dynamic
 			view model). The created control is a uicontrol handle; it renders only after it is
-			appended to a running tool's result with dass.tool.result.append_data() or else.
+			appended to a host (a chat, a message or the current tool call) with append_data().
 
 			FUNCTIONS:
 
@@ -58,7 +58,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			          bound with {Binding}.
 			        * nil - an empty view model (useful for purely static markup).
 
-			  Returns: uicontrol handle - pass it to dass.tool.result.append_data().
+			  Returns: uicontrol handle - pass it to append_data(), e.g. dass.tool.current_call():append_data(ui).
 
 			--- async dass.ui.validate_axaml(axaml) -> string or nil
 			  Parses AXAML source code on the UI thread and returns an error if parsing was failed.
@@ -120,7 +120,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    </StackPanel>
 			  ]], vm)
 
-			  dass.tool.result.append_data(ui)
+			  dass.tool.current_call():append_data(ui)
 
 			  -- Later: swap the markup in place (same view model).
 			  ui.axaml = [[

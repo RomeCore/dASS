@@ -138,7 +138,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			  -- Cellular pattern shown in a dynamic control
 			  local cells = noise.voronoi{ scale = 0.05, feature = "f2-f1" }
-			  dass.tool.result.append_data(dass.ui.create_control([==[
+			  dass.tool.current_call():append_data(dass.ui.create_control([==[
 				<Image xmlns="https://github.com/avaloniaui" Source="{Binding map}" Stretch="Uniform"/>
 			  ]==], { map = cells:render{ width = 256, height = 256,
 			      palette = { "#000000", "#ff7a00", "#ffe0a3" } } }))

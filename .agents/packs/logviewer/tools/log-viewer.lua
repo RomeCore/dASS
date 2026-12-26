@@ -25,12 +25,12 @@ argument_schema: >-
 ]]
 
 local args = tool_args or {}
-local res = dass.tool.result
+local res = dass.tool.current_call()
 
 -- The reader and the tab live in the 'logviewer' script (scripts/lua), shared with the chat.
 if logviewer == nil then
-	res.write("**Error:** the 'logviewer' Lua script is disabled. Enable it in Settings → Scripts, then run `/addon-reload`.")
-	res.complete_with_error()
+	res:write("**Error:** the 'logviewer' Lua script is disabled. Enable it in Settings → Scripts, then run `/addon-reload`.")
+	res:complete(false)
 	return
 end
 
@@ -53,7 +53,7 @@ local function cell(text)
 	return text
 end
 
-res.use_markdown(true)
+res.use_markdown = true
 
 local filter = string.format("level >= %s", stats.level)
 if stats.text ~= "" then
@@ -92,6 +92,6 @@ report[#report + 1] = ""
 report[#report + 1] = "The **Logs** tab follows new entries on its own filter; these numbers are the report's."
 report[#report + 1] = ""
 
-res.write(table.concat(report, "\n"))
-res.set_structured(stats)
-res.complete_with_success()
+res:write(table.concat(report, "\n"))
+res.structured = stats
+res:complete(true)

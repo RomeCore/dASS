@@ -21,7 +21,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string Name => "dass-tool";
 
 		/// <inheritdoc/>
-		public override string Description => "Calls and lists the registered assistant tools from Lua through dass.tool.call and dass.tool.list.";
+		public override string Description => "Calls and lists the registered assistant tools from Lua through dass.tool.call and dass.tool.list, and hands out the running call through dass.tool.current_call.";
 
 		/// <inheritdoc/>
 		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-tool");
@@ -41,25 +41,28 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			FUNCTIONS:
 
-			--- async dass.tool.call(name, args)
-			  Calls a registered tool by name and returns a structured result table.
+			--- dass.tool.current_call() -> tool_call or nil
+			  Returns the 'tool_call' handle of the tool call the script is running inside, or nil when
+			  the script runs outside a tool call (a prompt-context script, a chat-level command, ...).
+			  The handle is live: its properties and methods write straight into the running call, so
+			  the card and the prompt see the change at once.
+
+			  Returns: tool_call or nil - see the 'tool_call' manual (print_namespace_manuals(dass.tool)).
+
+			--- async dass.tool.call(name, args) -> tool_call
+			  Calls a registered tool by name and returns the 'tool_call' handle of the invocation.
 
 			  Parameters:
-			    - name: string - tool name (e.g. "web-search", "fs-read_entry")
-			    - args: table - arguments to pass to the tool, converted to JSON internally.
-			      Use string keys matching the tool's argument schema.
-			      Booleans: true / false
-			      Arrays: { "a", "b", "c" }
-			      Nested objects: { key = { subkey = "value" } }
-			      If the tool requires no arguments, pass an empty table {}.
+				- name: string - tool name (e.g. "web-search", "fs-read_entry")
+				- args: table - arguments to pass to the tool, converted to JSON internally.
+				  Use string keys matching the tool's argument schema.
+				  Booleans: true / false
+				  Arrays: { "a", "b", "c" }
+				  Nested objects: { key = { subkey = "value" } }
+				  If the tool requires no arguments, pass an empty table {}.
 
-			  Returns: table - structured result with the following fields:
-			    - content: string - the textual result produced by the tool
-				- structured: table or nil - the optional structured result produced by the tool
-			    - success: boolean - whether the tool executed successfully
-			    - tool: table - the table containing info of the tool that was called (see dass.tool.list() for what that table contains)
-			    - status_title: string or nil - optional status title
-			    - status_icon: string or nil - optional status icon name
+			  Returns: tool_call - the handle of the call: read `content`, `success` and `structured`
+			  from it (the call is nested: in-memory only, with no card of its own).
 
 			  A tool-level failure is not an exception: check `success` and `content`. An error is
 			  thrown only when the tool name is not registered. A nested call is a script invocation:
@@ -98,6 +101,10 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  print("Success:", r.success)
 			  print("Result:", r.content)
 
+			  -- The call this script is running in
+			  local call = dass.tool.current_call()
+			  if call then call:write("step done") end
+
 			  -- Search the web
 			  local r = await dass.tool.call("web-search", {
 			    query = "weather in London",
@@ -123,6 +130,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		private readonly Chat _chat;
 		private readonly IAddonSetCollector<ToolInfo> _toolsetCollector;
 		private readonly IToolInvocationDispatcher _dispatcher;
+		private readonly LuaDataAttachmentDispatcher _attachmentDispatcher;
 
 		/// <summary>
 		/// A nested call has no owning chat message, so the script entry passes its own context factory
@@ -130,11 +138,13 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		/// </summary>
 		private readonly IToolExecutionContextFactory _contextFactory;
 
-		public LuaApiTools(Chat chat, IAddonSetCollector<ToolInfo> toolsetCollector, IToolInvocationDispatcher dispatcher)
+		public LuaApiTools(Chat chat, IAddonSetCollector<ToolInfo> toolsetCollector,
+			IToolInvocationDispatcher dispatcher, LuaDataAttachmentDispatcher attachmentDispatcher)
 		{
 			_chat = chat;
 			_toolsetCollector = toolsetCollector;
 			_dispatcher = dispatcher;
+			_attachmentDispatcher = attachmentDispatcher;
 			_contextFactory = new ScriptToolContextFactory(_chat);
 		}
 
@@ -142,7 +152,17 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		{
 			ns["call"] = new LuaCallbackFunction(Call);
 			ns["list"] = new LuaCallbackFunction(ListTools);
+			ns["current_call"] = new LuaCallbackFunction(CurrentCall);
 			return null;
+		}
+
+		private LuaValue[] CurrentCall(LuaCallingContext ctx, LuaValue[] args)
+		{
+			LuaValue call = LuaExecutionContext.Tool is { } tool
+				? LuaToolCall.Wrap(tool.Call, _attachmentDispatcher)
+				: LuaValue.Nil;
+
+			return [call];
 		}
 
 		public async Task<LuaValue[]> Call(LuaCallingContext ctx, LuaValue[] rawArgs)
@@ -174,22 +194,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				RunningInUi = false
 			}, ctx.CancellationToken);
 
-			var resultTable = new LuaTable();
-			resultTable["content"] = new LuaValue(call.ResultContent ?? string.Empty);
-			resultTable["success"] = LuaValue.FromBoolean(call.Status == ToolStatus.Success);
-
-			if (call.StructuredResult is not null)
-				resultTable["structured"] = call.StructuredResult.ToConstNodeValue().ToLuaValue();
-
-			resultTable["tool"] = ToolToTable(tool);
-
-			if (call.StatusTitle is not null)
-				resultTable["status_title"] = new LuaValue(call.StatusTitle);
-
-			if (call.StatusIcon is { } icon)
-				resultTable["status_icon"] = new LuaValue(icon.ToString());
-
-			return [resultTable];
+			return [LuaToolCall.Wrap(call, _attachmentDispatcher)];
 		}
 
 		public LuaValue[] ListTools(LuaCallingContext ctx, LuaValue[] rawArgs)

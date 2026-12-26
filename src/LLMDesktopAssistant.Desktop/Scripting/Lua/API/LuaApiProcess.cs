@@ -61,7 +61,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			  Kills a process by its process ID. Returns true if successful.
 
 			  Parameters:
-				- pid: number - The process ID to kill
+			    - pid: number - The process ID to kill
 
 			  Returns: boolean - Whether the process was killed.
 			
@@ -73,10 +73,10 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			    - command: string - The command or executable to run (e.g. "git", "node").
 			      On Windows, also searches PATHEXT for executables.
 			    - args: string or table (optional) - Arguments for the command.
-				  As string: "status --short" - passed to the process VERBATIM as its command line, so the
-					quoting you write is exactly what the program parses; no tokenizer sits in between.
-				  As table: {"status", "--short"} - each element is one argument, escaped by the launcher.
-				  If omitted, the command runs with no arguments.
+			      As string: "status --short" - passed to the process VERBATIM as its command line, so the
+			        quoting you write is exactly what the program parses; no tokenizer sits in between.
+			      As table: {"status", "--short"} - each element is one argument, escaped by the launcher.
+			      If omitted, the command runs with no arguments.
 			    - options: table (optional) - Execution options:
 			      - cwd: string - Working directory (default: current directory)
 			      - env: table - Additional environment variables as key-value pairs
@@ -94,102 +94,102 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			  and emulates a screen, so it is for interactive programs, not for reading output: use
 			  process.exec when you want stdout and stderr separately. Nothing is attached for you: pass
 			  the handle to an append_data() of the host you want it in (chat_message:append_data,
-			  dass.chat.append_data, dass.tool.result.append_data). An unattached terminal still runs,
+			  dass.chat.append_data, dass.tool.current_call():append_data). An unattached terminal still runs,
 			  but the user cannot see or stop it - kill it yourself when you are done.
 			
 			  Parameters:
-				- command: string - the executable to run
-				- args: string or table (optional) - arguments; a string is passed verbatim as the command line,
-				  a table element is one argument
-				- options: table (optional):
-				  - cwd: string - working directory (default: the current one)
-				  - env: table - additional environment variables (key-value pairs)
-				  - cols: number - initial width in columns (default: the emulation's own)
-				  - rows: number - initial height in rows (default: the emulation's own)
-				  - timeout_seconds: number (default: nil - infinite; 0 also means infinite)
+			    - command: string - the executable to run
+			    - args: string or table (optional) - arguments; a string is passed verbatim as the command line,
+			      a table element is one argument
+			    - options: table (optional):
+			      - cwd: string - working directory (default: the current one)
+			      - env: table - additional environment variables (key-value pairs)
+			      - cols: number - initial width in columns (default: the emulation's own)
+			      - rows: number - initial height in rows (default: the emulation's own)
+			      - timeout_seconds: number (default: nil - infinite; 0 also means infinite)
 			
 			  Returns: terminal, or nil plus the error message.
-				A missing executable, an inaccessible working directory or a failed spawn
-				returns nil and the reason instead of throwing.
+			    A missing executable, an inaccessible working directory or a failed spawn
+			    returns nil and the reason instead of throwing.
 			
 			PROCESS HANDLE ('process'):
 
 			  Properties (read-only):
-				- pid: number - the OS process id
-				- status: string - "running", "success", "failed", "cancelled" or "timed_out"
-				- exit_code: number or nil - nil while the process runs; -1 when it was killed
-				- is_running: boolean - whether the process is still running
-				- timed_out: boolean - whether its own deadline killed it
-				- duration_ms: number or nil - the lifetime, nil while it runs
-				- command: string - the command line as it was launched
-				- stdin_closed: boolean - whether the standard input is closed or was never redirected
+			    - pid: number - the OS process id
+			    - status: string - "running", "success", "failed", "cancelled" or "timed_out"
+			    - exit_code: number or nil - nil while the process runs; -1 when it was killed
+			    - is_running: boolean - whether the process is still running
+			    - timed_out: boolean - whether its own deadline killed it
+			    - duration_ms: number or nil - the lifetime, nil while it runs
+			    - command: string - the command line as it was launched
+			    - stdin_closed: boolean - whether the standard input is closed or was never redirected
 
 			  Snapshots (the whole output; the read cursors are not touched):
-				- h:stdout([mode]) -> string | table - standard output
-				- h:stderr([mode]) -> string | table - standard error
-				- h:output([mode]) -> string | table - both streams in arrival order
-				  mode is "string" (default, lines joined by "\n") or "table" (an array of lines);
-				  an empty stream is "" or {}.
+			    - h:stdout([mode]) -> string | table - standard output
+			    - h:stderr([mode]) -> string | table - standard error
+			    - h:output([mode]) -> string | table - both streams in arrival order
+			      mode is "string" (default, lines joined by "\n") or "table" (an array of lines);
+			      an empty stream is "" or {}.
 
 			  Incremental reads (independent cursors, non-destructive to every other consumer):
-				- async h:read_stdout([ms], [mode]) -> text, state
-				- async h:read_stderr([ms], [mode]) -> text, state
-				- async h:read_output([ms], [mode]) -> text, state
-				  Returns everything accumulated since the previous read of the same view.
-				  state is "data" (text is non-empty), "eof" (the process is gone and everything was
-				  read) or "timeout" (ms passed with nothing new). ms omitted waits forever, 0 returns
-				  at once with whatever is buffered.
+			    - async h:read_stdout([ms], [mode]) -> text, state
+			    - async h:read_stderr([ms], [mode]) -> text, state
+			    - async h:read_output([ms], [mode]) -> text, state
+			      Returns everything accumulated since the previous read of the same view.
+			      state is "data" (text is non-empty), "eof" (the process is gone and everything was
+			      read) or "timeout" (ms passed with nothing new). ms omitted waits forever, 0 returns
+			      at once with whatever is buffered.
 
 			  Control:
-				- h:write(value) -> boolean - a string goes as UTF-8 text, a table of integers 0..255 as raw bytes;
-				  the call returns only once the bytes are in the pipe, so ordering and EOF are guaranteed
-				- h:write_line([text]) -> boolean - the text followed by "\n"
-				- h:close_stdin() -> boolean - sends end-of-file
-				- h:kill() -> boolean - kills the process tree; false when it had already exited
-				- async h:wait([ms]) -> exit_code | nil - nil when the wait timed out; the process keeps running
+			    - h:write(value) -> boolean - a string goes as UTF-8 text, a table of integers 0..255 as raw bytes;
+			      the call returns only once the bytes are in the pipe, so ordering and EOF are guaranteed
+			    - h:write_line([text]) -> boolean - the text followed by "\n"
+			    - h:close_stdin() -> boolean - sends end-of-file
+			    - h:kill() -> boolean - kills the process tree; false when it had already exited
+			    - async h:wait([ms]) -> exit_code | nil - nil when the wait timed out; the process keeps running
 
 			  NOTES:
-				- The process is bound to the script's cancellation token: Stop, a cancelled tool or a
-				  closed chat kills it. Launch it under task.without_cancellation() to detach it.
-				- A process still running when the script ends keeps running; kill it if you care.
-				- Nothing is attached to the UI: the output is read through the handle, not rendered.
-				- Hosts without the desktop process launcher have no 'process' namespace at all.
+			    - The process is bound to the script's cancellation token: Stop, a cancelled tool or a
+			      closed chat kills it. Launch it under task.without_cancellation() to detach it.
+			    - A process still running when the script ends keeps running; kill it if you care.
+			    - Nothing is attached to the UI: the output is read through the handle, not rendered.
+			    - Hosts without the desktop process launcher have no 'process' namespace at all.
 
 			TERMINAL HANDLE ('terminal'):
 
 			  Properties (read-only):
-				- pid: number - the OS process id
-				- status: string - "running", "success", "failed", "cancelled" or "timed_out"
-				- exit_code: number or nil - nil while the process runs; -1 when it was killed
-				- is_running: boolean - whether the process is still running
-				- timed_out: boolean - whether its own deadline killed it
-				- duration_ms: number or nil - the lifetime, nil while it runs
-				- command: string - the command line as it was launched
+			    - pid: number - the OS process id
+			    - status: string - "running", "success", "failed", "cancelled" or "timed_out"
+			    - exit_code: number or nil - nil while the process runs; -1 when it was killed
+			    - is_running: boolean - whether the process is still running
+			    - timed_out: boolean - whether its own deadline killed it
+			    - duration_ms: number or nil - the lifetime, nil while it runs
+			    - command: string - the command line as it was launched
 
 			  Screen:
-				- t:text() -> string - the rendered buffer: scrollback plus the visible screen, escape sequences
-				  already interpreted and repaints already applied
-				- async t:read([ms]) -> text, state - waits until the screen CHANGES and returns the whole buffer
-				  (a PTY has no stream to take a delta from). state is "data", "timeout" (ms passed with no
-				  change) or "eof" (the process is gone). ms omitted waits forever, 0 returns at once.
-				- t:resize(cols, rows) -> boolean - resizes the screen and the PTY behind it
+			    - t:text() -> string - the rendered buffer: scrollback plus the visible screen, escape sequences
+			      already interpreted and repaints already applied
+			    - async t:read([ms]) -> text, state - waits until the screen CHANGES and returns the whole buffer
+			      (a PTY has no stream to take a delta from). state is "data", "timeout" (ms passed with no
+			      change) or "eof" (the process is gone). ms omitted waits forever, 0 returns at once.
+			    - t:resize(cols, rows) -> boolean - resizes the screen and the PTY behind it
 
 			  Input:
-				- t:write(text) -> boolean - raw text, escape sequences sent as is
-				- t:write_line([text]) -> boolean - the text followed by a carriage return
-				- t:send_key(name) -> boolean - Enter, Tab, Escape, Backspace, Delete, Insert, Up, Down, Left,
-				  Right, Home, End, PageUp, PageDown, F1-F12, Space or Ctrl+A..Ctrl+Z
-				- t:paste(text) -> boolean - wraps the text in the bracketed-paste markers
+			    - t:write(text) -> boolean - raw text, escape sequences sent as is
+			    - t:write_line([text]) -> boolean - the text followed by a carriage return
+			    - t:send_key(name) -> boolean - Enter, Tab, Escape, Backspace, Delete, Insert, Up, Down, Left,
+			      Right, Home, End, PageUp, PageDown, F1-F12, Space or Ctrl+A..Ctrl+Z
+			    - t:paste(text) -> boolean - wraps the text in the bracketed-paste markers
 
 			  Control:
-				- t:kill() -> boolean - kills the process tree; false when it had already exited
-				- async t:wait([ms]) -> exit_code | nil - nil when the wait timed out; the process keeps running
+			    - t:kill() -> boolean - kills the process tree; false when it had already exited
+			    - async t:wait([ms]) -> exit_code | nil - nil when the wait timed out; the process keeps running
 
 			  NOTES:
-				- Removing the attachment that holds a terminal kills its process; the card's Leave button frees
-				  it instead and lets it outlive the call.
-				- The screen is re-rendered from the emulation, so a read returns a snapshot, never a delta.
-				- Hosts without the desktop process launcher have no 'process' namespace at all.
+			    - Removing the attachment that holds a terminal kills its process; the card's Leave button frees
+			      it instead and lets it outlive the call.
+			    - The screen is re-rendered from the emulation, so a read returns a snapshot, never a delta.
+			    - Hosts without the desktop process launcher have no 'process' namespace at all.
 
 			EXAMPLES:
 
@@ -204,9 +204,9 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 			  -- Watch a long process live
 			  local h2 = process.exec("npm", { "install" }, { timeout_seconds = 0 })
 			  while true do
-				local chunk, state = await h2:read_output(1000)
-				if chunk ~= "" then print(chunk) end
-				if state == "eof" then break end
+			    local chunk, state = await h2:read_output(1000)
+			    if chunk ~= "" then print(chunk) end
+			    if state == "eof" then break end
 			  end
 			  print("npm finished:", h2.status)
 
@@ -220,20 +220,20 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 
 			  -- With environment variables
 			  local h4 = process.exec("node", "script.js", {
-				cwd = "/project",
-				env = { NODE_ENV = "production", DEBUG = "true" },
-				timeout_seconds = 60
+			    cwd = "/project",
+			    env = { NODE_ENV = "production", DEBUG = "true" },
+			    timeout_seconds = 60
 			  })
 			  await h4:wait()
 
 			  -- Start an interactive terminal, attach it to the command's message and wait for it
 			  local term, err = process.run_terminal("claude", nil, { cwd = "/project" })
 			  if not term then
-				print("Cannot start:", err)
+			    print("Cannot start:", err)
 			  else
-				local msg = dass.command.context.get_message()
-				if msg then msg:append_data(term) end
-				print("Exit code:", await term:wait())
+			    local msg = dass.command.context.get_message()
+			    if msg then msg:append_data(term) end
+			    print("Exit code:", await term:wait())
 			  end
 			
 			  -- Find a command
