@@ -6,6 +6,8 @@ namespace LLMDesktopAssistant.Data.ChatModels
 
 		ToolCall,
 
-		Chat
+		Chat,
+
+		UserInput
 	}
 }

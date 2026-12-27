@@ -73,9 +73,14 @@ namespace LLMDesktopAssistant.Data.ChatModels
 		public DateTime LastModifiedAt { get; set; } = DateTime.Now;
 
 		/// <summary>
-		/// Gets or sets the persisted user input state (draft text and parts) of this chat.
-		/// Stored directly inside the chat document.
+		/// Gets or sets the database ID of the message being edited, or <see langword="null"/> when no message is
+		/// being edited.
 		/// </summary>
-		public UserInputState? UserInputState { get; set; }
+		public int? EditMessageId { get; set; }
+
+		/// <summary>
+		/// Gets or sets the injection level the next queued follow-up is composed with.
+		/// </summary>
+		public FollowUpInjectionLevel FollowUpDefaultLevel { get; set; } = FollowUpInjectionLevel.Message;
 	}
 }

@@ -41,6 +41,20 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 		}
 
 		/// <summary>
+		/// Copies the attachment part with its file details and native attachment.
+		/// </summary>
+		public override AdditionalMessagePart Clone()
+		{
+			var clone = new AttachmentMessagePart();
+			CopyBaseTo(clone);
+			clone.NativeAttachment = NativeAttachment;
+			clone.SourceUrl = SourceUrl;
+			clone.LocalPath = LocalPath;
+			clone.Size = Size;
+			return clone;
+		}
+
+		/// <summary>
 		/// The copied file is the most useful thing to show under the picture; the source URL is the fallback.
 		/// </summary>
 		protected override string? PreviewSource => LocalPath ?? SourceUrl;

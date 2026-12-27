@@ -1,13 +1,23 @@
 using LLMDesktopAssistant.LLM.Domain;
-using LLMDesktopAssistant.LLM.MVVM.Additional.FollowUp;
+using LLMDesktopAssistant.LLM.Services.Storage;
 
 namespace LLMDesktopAssistant.LLM.Services
 {
 	/// <inheritdoc cref="IFollowUpChatMessageQueue"/>
+	/// <remarks>
+	/// The queue is persisted as one <see cref="Data.ChatModels.FollowUpMessageModel"/> row per entry, each carrying a
+	/// <see cref="Data.ChatModels.UserInputStateModel"/> row of kind
+	/// <see cref="Data.ChatModels.UserInputStateKind.FollowUp"/> whose additional data lives in its own rows.
+	/// </remarks>
 	[ChatService(typeof(IFollowUpChatMessageQueue))]
-	public class FollowUpChatMessageQueueService(Chat chat) : IFollowUpChatMessageQueue
+	public class FollowUpChatMessageQueueService(Chat chat, IChatCreationConfig config, IServiceProvider services)
+		: Disposable, IFollowUpChatMessageQueue
 	{
 		private readonly Lock _gate = new();
+		private readonly List<FollowUpMessage> _messages = [];
+		private readonly Dictionary<FollowUpMessage, FollowUpMessageDatabaseSynchronizer> _syncs = [];
+		private bool _loaded;
+		private int _nextOrder;
 
 		/// <summary>
 		/// The entry a drain currently owns. Runtime only: it covers the window between taking the head and its message
@@ -16,22 +26,35 @@ namespace LLMDesktopAssistant.LLM.Services
 		private FollowUpMessage? _inFlight;
 
 		/// <inheritdoc/>
-		public int Count => Item.Messages.Count;
+		public int Count
+		{
+			get
+			{
+				EnsureLoaded();
+				lock (_gate)
+					return _messages.Count;
+			}
+		}
 
 		/// <inheritdoc/>
 		public bool HasAny => Count > 0;
 
 		/// <inheritdoc/>
-		public IReadOnlyList<FollowUpMessage> Entries => Item.Messages;
+		public IReadOnlyList<FollowUpMessage> Entries
+		{
+			get
+			{
+				EnsureLoaded();
+				lock (_gate)
+					return [.. _messages];
+			}
+		}
 
 		/// <inheritdoc/>
 		public FollowUpInjectionLevel DefaultLevel
 		{
-			get => Item.DefaultLevel;
-			set
-			{
-				Item.DefaultLevel = value;
-			}
+			get => chat.FollowUpDefaultLevel;
+			set => chat.FollowUpDefaultLevel = value;
 		}
 
 		/// <inheritdoc/>
@@ -39,15 +62,18 @@ namespace LLMDesktopAssistant.LLM.Services
 		{
 			get
 			{
-				var messages = Item.Messages;
-				if (messages.Count == 0)
-					return null;
+				EnsureLoaded();
+				lock (_gate)
+				{
+					if (_messages.Count == 0)
+						return null;
 
-				var min = (int)messages[0].Level;
-				for (var i = 1; i < messages.Count; i++)
-					min = Math.Min(min, (int)messages[i].Level);
+					var min = (int)_messages[0].Level;
+					for (var i = 1; i < _messages.Count; i++)
+						min = Math.Min(min, (int)_messages[i].Level);
 
-				return (FollowUpInjectionLevel)min;
+					return (FollowUpInjectionLevel)min;
+				}
 			}
 		}
 
@@ -61,8 +87,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		public FollowUpMessage Enqueue(UserInputState input, FollowUpInjectionLevel level, bool generateIntent,
 			bool canExecuteCommand)
 		{
-			// The draft's parts are handed over, not copied: the same instances move into the history when the entry is
-			// inserted, exactly as a direct send moves them.
+			EnsureLoaded();
+
 			var entry = new FollowUpMessage
 			{
 				Level = level,
@@ -72,7 +98,12 @@ namespace LLMDesktopAssistant.LLM.Services
 			};
 
 			lock (_gate)
-				Item.Messages.Add(entry);
+			{
+				var sync = FollowUpMessageDatabaseSynchronizer.FromTarget(config.Database, entry, config.ChatId,
+					_nextOrder++, services);
+				_syncs[entry] = sync;
+				_messages.Add(entry);
+			}
 
 			Changed?.Invoke();
 			return entry;
@@ -81,6 +112,8 @@ namespace LLMDesktopAssistant.LLM.Services
 		/// <inheritdoc/>
 		public bool TryBeginNext(out FollowUpMessage entry)
 		{
+			EnsureLoaded();
+
 			lock (_gate)
 			{
 				entry = null!;
@@ -88,7 +121,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				if (_inFlight is not null)
 					return false;
 
-				var head = Item.Messages.FirstOrDefault();
+				var head = _messages.FirstOrDefault();
 				if (head is null)
 					return false;
 
@@ -101,15 +134,20 @@ namespace LLMDesktopAssistant.LLM.Services
 		/// <inheritdoc/>
 		public void Complete(FollowUpMessage entry)
 		{
+			bool removed;
+
 			lock (_gate)
 			{
 				if (ReferenceEquals(_inFlight, entry))
 					_inFlight = null;
 
-				Item.Messages.Remove(entry);
+				removed = _messages.Remove(entry);
+				if (removed && _syncs.Remove(entry, out var sync))
+					sync.Delete();
 			}
 
-			Changed?.Invoke();
+			if (removed)
+				Changed?.Invoke();
 		}
 
 		/// <inheritdoc/>
@@ -132,37 +170,91 @@ namespace LLMDesktopAssistant.LLM.Services
 				if (ReferenceEquals(_inFlight, entry))
 					_inFlight = null;
 
-				removed = Item.Messages.Remove(entry);
+				removed = _messages.Remove(entry);
+				if (removed && _syncs.Remove(entry, out var sync))
+					sync.Delete();
 			}
 
 			if (removed)
+			{
+				entry.UserInput.Dispose();
 				Changed?.Invoke();
+			}
 		}
 
 		/// <inheritdoc/>
 		public void Clear()
 		{
+			List<FollowUpMessage> removed;
+
 			lock (_gate)
 			{
 				_inFlight = null;
-				Item.Messages.Clear();
+				removed = [.. _messages];
+				_messages.Clear();
+
+				foreach (var sync in _syncs.Values)
+					sync.Delete();
+				_syncs.Clear();
 			}
+
+			foreach (var entry in removed)
+				entry.UserInput.Dispose();
 
 			Changed?.Invoke();
 		}
 
-		private FollowUpChatMessagesData Item
+		private void EnsureLoaded()
 		{
-			get
-			{
-				var existing = chat.AdditionalData.OfType<FollowUpChatMessagesData>().FirstOrDefault();
-				if (existing is not null)
-					return existing;
+			if (_loaded)
+				return;
 
-				var item = new FollowUpChatMessagesData();
-				chat.AdditionalData.Add(item);
-				return item;
+			lock (_gate)
+			{
+				if (_loaded)
+					return;
+
+				_loaded = true;
+				var models = config.Database.FollowUpMessages
+					.Find(model => model.ChatId == config.ChatId)
+					.OrderBy(model => model.Order)
+					.ThenBy(model => model.Id)
+					.ToList();
+
+				foreach (var model in models)
+				{
+					var sync = FollowUpMessageDatabaseSynchronizer.FromModel(config.Database, model, services);
+					_syncs[sync.Target] = sync;
+					_messages.Add(sync.Target);
+					_nextOrder = Math.Max(_nextOrder, model.Order + 1);
+				}
 			}
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			base.Dispose(disposing);
+
+			if (!disposing)
+				return;
+
+			List<FollowUpMessage> entries;
+
+			lock (_gate)
+			{
+				_inFlight = null;
+				entries = [.. _messages];
+				_messages.Clear();
+
+				foreach (var sync in _syncs.Values)
+					sync.Dispose();
+				_syncs.Clear();
+			}
+
+			foreach (var entry in entries)
+				entry.UserInput.Dispose();
+
+			Changed = null;
 		}
 	}
 }

@@ -7,11 +7,14 @@ using YamlDotNet.Serialization;
 namespace LLMDesktopAssistant.LLM.Domain
 {
 	/// <summary>
-	/// Represents the persisted input state of the chat: the text that the user is composing
-	/// and the message parts attached to it. Lives inside <see cref="Chat"/> (domain) and is
-	/// persisted directly inside <see cref="Data.ChatModels.ChatModel"/>.
+	/// Represents the input state of the chat: the text that the user is composing and the data attached to it.
 	/// </summary>
-	public class UserInputState : NotifyPropertyChanged
+	/// <remarks>
+	/// The state is a <see cref="ChatObjectBase"/> so its attached data is the same collection and attachment host a
+	/// chat message uses. <see cref="Chat.UserInputState"/> holds the persisted draft for a new message, while
+	/// <see cref="Chat.EditUserInputState"/> holds the persisted buffer for the message being edited.
+	/// </remarks>
+	public class UserInputState : ChatObjectBase
 	{
 		/// <summary>
 		/// Gets or sets the login of the user that sends the next message.
@@ -30,16 +33,6 @@ namespace LLMDesktopAssistant.LLM.Domain
 			get;
 			set => SetProperty(ref field, value);
 		} = string.Empty;
-
-		private readonly AdditionalChatDataCollection _parts = [];
-		/// <summary>
-		/// Gets or sets the reactive collection of message parts attached to the composed message.
-		/// </summary>
-		public AdditionalChatDataCollection Parts
-		{
-			get => _parts;
-			set => _parts.Reset(value);
-		}
 
 		/// <summary>
 		/// Gets or sets the visibility of the next user message.
@@ -87,25 +80,25 @@ namespace LLMDesktopAssistant.LLM.Domain
 		[BsonIgnore]
 		[JsonIgnore]
 		[YamlIgnore]
-		public bool IsEmpty => string.IsNullOrWhiteSpace(Content) && Parts.Count == 0;
+		public bool IsEmpty => string.IsNullOrWhiteSpace(Content) && AdditionalData.Count == 0;
 
 		/// <summary>
-		/// Clears the text and parts.
+		/// Clears the text and the attached data, disposing the data.
 		/// </summary>
 		public void Clear()
 		{
 			Content = string.Empty;
-			Parts.Clear();
+			AdditionalData.Clear();
 		}
 
 		/// <summary>
-		/// Fills the current state from a message.
+		/// Fills the current state from a message, cloning its restorable parts so the edit buffer owns them.
 		/// </summary>
 		public void FillFromMessage(UserMessage message)
 		{
 			SenderLogin = message.SenderLogin;
 			Content = message.Content;
-			Parts = [.. message.AdditionalData.GetRestorableParts()];
+			AdditionalData = [.. message.AdditionalData.GetRestorableParts().Select(part => part.Clone())];
 			Visibility = message.Visibility;
 			VisibleTo = [.. message.VisibleTo];
 			IsVisibleToWhiteList = message.IsVisibleToWhiteList;
@@ -113,7 +106,7 @@ namespace LLMDesktopAssistant.LLM.Domain
 		}
 
 		/// <summary>
-		/// Clones the current state to a new instance.
+		/// Clones the current state to a new instance, cloning the attached data.
 		/// </summary>
 		public UserInputState Clone()
 		{
@@ -121,7 +114,7 @@ namespace LLMDesktopAssistant.LLM.Domain
 			{
 				SenderLogin = SenderLogin,
 				Content = Content,
-				Parts = Parts,
+				AdditionalData = [.. AdditionalData.OfType<AdditionalMessagePart>().Select(part => part.Clone())],
 				Visibility = Visibility,
 				VisibleTo = VisibleTo,
 				IsVisibleToWhiteList = IsVisibleToWhiteList,

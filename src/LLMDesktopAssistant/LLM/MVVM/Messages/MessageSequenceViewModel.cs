@@ -46,7 +46,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 
 			MessageViewModels.AddRange(chatVM.Chat.Messages.Select(CreateMessageViewModel));
 			ChatViewModel.Chat.Messages.CollectionChanged += OnMessagesCollectionChanged;
-			UserInputViewModel.PropertyChanged += UserInputPropertyChanged;
+			ChatViewModel.Chat.PropertyChanged += ChatPropertyChanged;
 		}
 
 		private void OnMessagesCollectionChanged(object? s, NotifyCollectionChangedEventArgs e)
@@ -97,13 +97,13 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			});
 		}
 
-		private void UserInputPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+		private void ChatPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName == nameof(UserInputViewModel.EditingMessage))
+			if (e.PropertyName == nameof(Chat.EditMessageId))
 			{
-				if (UserInputViewModel.EditingMessage is not null)
+				if (ChatViewModel.Chat.EditMessageId is not null)
 					foreach (var message in MessageViewModels)
-						message.IsOtherBeingEdited = message.Message != UserInputViewModel.EditingMessage.Message;
+						message.IsOtherBeingEdited = message.BranchedMessage.MessageId != ChatViewModel.Chat.EditMessageId;
 				else
 					foreach (var message in MessageViewModels)
 						message.IsOtherBeingEdited = false;
@@ -117,12 +117,14 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 			if (message is UserMessage)
 				return new UserMessageViewModel(branchedMessage, ChatViewModel)
 				{
-					IsOtherBeingEdited = UserInputViewModel.EditingMessage != null
+					IsOtherBeingEdited = ChatViewModel.Chat.EditMessageId is not null
+						&& branchedMessage.MessageId != ChatViewModel.Chat.EditMessageId
 				};
 			else if (message is AssistantMessage)
 				return new AssistantMessageViewModel(branchedMessage, ChatViewModel)
 				{
-					IsOtherBeingEdited = UserInputViewModel.EditingMessage != null
+					IsOtherBeingEdited = ChatViewModel.Chat.EditMessageId is not null
+						&& branchedMessage.MessageId != ChatViewModel.Chat.EditMessageId
 				};
 			else
 				throw new InvalidOperationException("Unsupported message type.");
@@ -142,7 +144,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 				foreach (var viewModel in MessageViewModels)
 					viewModel.Dispose();
 				ChatViewModel.Chat.Messages.CollectionChanged -= OnMessagesCollectionChanged;
-				UserInputViewModel.PropertyChanged -= UserInputPropertyChanged;
+				ChatViewModel.Chat.PropertyChanged -= ChatPropertyChanged;
 				MessageViewModels.Clear();
 			}
 		}

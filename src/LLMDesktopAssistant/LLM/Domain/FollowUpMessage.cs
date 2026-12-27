@@ -4,8 +4,7 @@ namespace LLMDesktopAssistant.LLM.Domain
 {
 	/// <summary>
 	/// One pending follow-up: a message the user composed while the chat was busy and that has not reached the
-	/// history yet. Persisted inside
-	/// <see cref="MVVM.Additional.FollowUp.FollowUpChatMessagesData"/>, which owns the whole queue of one chat.
+	/// history yet. Each entry is persisted in its own row by the chat's follow-up queue.
 	/// </summary>
 	public class FollowUpMessage : NotifyPropertyChanged
 	{

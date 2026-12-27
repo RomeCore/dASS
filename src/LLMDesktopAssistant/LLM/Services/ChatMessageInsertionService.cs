@@ -45,7 +45,7 @@ namespace LLMDesktopAssistant.LLM.Services
 
 			var sender = users.FindByLogin(input.SenderLogin)?.Name;
 			var payload = UserMessageHookPayload.Create(chat.Id, input.SenderLogin, sender, input.Content,
-				input.Parts, input.Visibility, input.VisibleTo, input.IsVisibleToWhiteList,
+				input.AdditionalData, input.Visibility, input.VisibleTo, input.IsVisibleToWhiteList,
 				isEdit: kind is UserSubmitKind.Edit, generate: generate, command: command);
 
 			var result = await hookDispatcher.ExecuteHooksAsync<ChatHookVerdict>(payload,
@@ -206,7 +206,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				VisibleTo = [..userInput.VisibleTo],
 				IsVisibleToWhiteList = userInput.IsVisibleToWhiteList
 			};
-			message.AdditionalData.Reset(userInput.Parts);
+			message.AdditionalData.Reset(userInput.AdditionalData);
 			return message;
 		}
 	}

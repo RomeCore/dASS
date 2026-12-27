@@ -38,8 +38,9 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 		/// </summary>
 		public override AdditionalMessagePart Clone()
 		{
-			var clone = (AdditionalMessageContentPart)base.Clone();
-			clone._preview = null;
+			var clone = new AdditionalMessageContentPart();
+			CopyBaseTo(clone);
+			clone.Content = Content;
 			return clone;
 		}
 

@@ -505,7 +505,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				CanExecuteCommand = options.Optional("can_execute_command", true)
 			};
 
-			state.Parts = [.. ReadParts(options)];
+			state.AdditionalData = [.. ReadParts(options)];
 
 			// The service would happily insert a message with no text and no parts; a script sending nothing is
 			// always a mistake, and an empty user message is hard to spot in the history.

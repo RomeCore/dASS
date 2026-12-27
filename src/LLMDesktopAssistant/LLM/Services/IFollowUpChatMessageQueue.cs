@@ -3,8 +3,8 @@ using LLMDesktopAssistant.LLM.Domain;
 namespace LLMDesktopAssistant.LLM.Services
 {
 	/// <summary>
-	/// The single owner of a chat's follow-up queue: the only reader and writer of
-	/// <see cref="MVVM.Additional.FollowUp.FollowUpChatMessagesData"/>.
+	/// The single owner of a chat's follow-up queue: it loads and persists the pending entries and holds the
+	/// queue policy.
 	/// <para/>
 	/// It holds data and policy only - ordering, the gate level, and the in-flight mark that makes one entry belong
 	/// to exactly one turn at a time. It knows nothing about the history and nothing about generation; the drain

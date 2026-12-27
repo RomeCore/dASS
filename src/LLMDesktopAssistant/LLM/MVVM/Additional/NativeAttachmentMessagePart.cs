@@ -61,9 +61,9 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 		/// </summary>
 		public override AdditionalMessagePart Clone()
 		{
-			var clone = (NativeAttachmentMessagePart)base.Clone();
-			clone._preview = null;
-			clone._previewOf = null;
+			var clone = new NativeAttachmentMessagePart();
+			CopyBaseTo(clone);
+			clone.NativeAttachment = NativeAttachment;
 			return clone;
 		}
 

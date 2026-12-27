@@ -27,7 +27,7 @@ namespace LLMDesktopAssistant.LLM.Services
 				SubTopic = model.SubTopic,
 				Favorite = model.Favorite,
 				Pinned = model.Pinned,
-				HasUserInputDraft = model.UserInputState?.IsEmpty == false,
+				HasUserInputDraft = HasUserInputDraft(model.Id),
 				AllMessageCount = database.MessageNodes.Count(m => m.ChatId == model.Id),
 				CreatedAt = model.CreatedAt,
 				LastModifiedAt = model.LastModifiedAt,
@@ -140,8 +140,14 @@ namespace LLMDesktopAssistant.LLM.Services
 		{
 			var potential = database.Chats.Find(c => c.LeafNodeId == -1 && c.RootNodeId == -1 && !c.Pinned).ToList();
 			foreach (var chat in potential)
-				if (chat.UserInputState is null || chat.UserInputState.IsEmpty)
-					database.Chats.Delete(chat.Id);
+			{
+				if (HasUserInputDraft(chat.Id) || database.FollowUpMessages.Exists(message => message.ChatId == chat.Id))
+					continue;
+
+				FollowUpMessageDatabaseSynchronizer.DeleteFromDatabase(database, chat.Id);
+				UserInputStateDatabaseSynchronizer.DeleteFromDatabase(database, chat.Id);
+				database.Chats.Delete(chat.Id);
+			}
 		}
 
 		public ChatInfo CreateChat(string title)
@@ -158,6 +164,20 @@ namespace LLMDesktopAssistant.LLM.Services
 			database.Chats.Insert(model);
 
 			return CreateChatInfo(model);
+		}
+
+		/// <summary>
+		/// Gets a value indicating whether the chat has a persisted draft with text or with attached data.
+		/// </summary>
+		private bool HasUserInputDraft(int chatId)
+		{
+			var draft = database.UserInputStates.FindOne(state => state.ChatId == chatId && state.Kind == UserInputStateKind.Draft);
+			if (draft is null)
+				return false;
+
+			return !string.IsNullOrWhiteSpace(draft.Content) ||
+				database.AdditionalChatData.Exists(data =>
+					data.ParentId == draft.Id && data.ParentKind == ChatDataParentKind.UserInput);
 		}
 
 		/// <inheritdoc />
@@ -207,6 +227,8 @@ namespace LLMDesktopAssistant.LLM.Services
 			}
 
 			AdditionalChatDataCollectionSynchronizer.DeleteFromDatabase(database, ChatDataParentKind.Chat, chatId);
+			FollowUpMessageDatabaseSynchronizer.DeleteFromDatabase(database, chatId);
+			UserInputStateDatabaseSynchronizer.DeleteFromDatabase(database, chatId);
 			database.Chats.Delete(chatId);
 		}
 

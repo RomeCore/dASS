@@ -2,13 +2,12 @@ using System.ComponentModel;
 using LLMDesktopAssistant.Data;
 using LLMDesktopAssistant.Data.ChatModels;
 using LLMDesktopAssistant.LLM.Domain;
-using LLMDesktopAssistant.Utils;
 
 namespace LLMDesktopAssistant.LLM.Services.Storage
 {
 	/// <summary>
-	/// Synchronizes the chat itself (domain object) with its <see cref="ChatModel"/> row:
-	/// title, topic, settings profile and the persisted <see cref="Chat.UserInputState"/>.
+	/// Synchronizes the chat itself (domain object) with its <see cref="ChatModel"/> row: title, topic,
+	/// settings profile and the edit target id. The input states live in their own synchronizers.
 	/// Owned by <see cref="IChatStorageService"/>, created once per chat scope.
 	/// </summary>
 	public class ChatDatabaseSynchronizer : Disposable
@@ -16,7 +15,8 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 		private readonly ChatDatabase _database;
 		private readonly IChatSettingsService _chatSettings;
 		private readonly AdditionalChatDataCollectionSynchronizer _additionalDataSynchronizer;
-		private ChangeTracker? _userInputTracker;
+		private UserInputStateDatabaseSynchronizer _userInputSynchronizer;
+		private UserInputStateDatabaseSynchronizer _editUserInputSynchronizer;
 
 		/// <summary>
 		/// The chat domain object being synchronized.
@@ -69,6 +69,7 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 				target.Favorite = model.Favorite;
 				target.Pinned = model.Pinned;
 				target.AllMessageCount = database.MessageNodes.Count(m => m.ChatId == target.Id);
+				target.FollowUpDefaultLevel = model.FollowUpDefaultLevel;
 				chatSettings.LoadFromProfile(model.SettingsProfile);
 			}
 
@@ -76,12 +77,34 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 				target, ChatDataParentKind.Chat, target.Id, services);
 			Model = model;
 
-			// Attach the persisted input state: the same object lives in both the domain and the model,
-			// so its changes are saved by the change tracker below.
-			target.UserInputState = model.UserInputState ??= new UserInputState();
+			var draftModel = _database.UserInputStates.FindOne(state =>
+				state.ChatId == target.Id && state.Kind == UserInputStateKind.Draft);
+			if (draftModel is null)
+			{
+				_userInputSynchronizer = UserInputStateDatabaseSynchronizer.FromTarget(_database,
+					target.UserInputState, target.Id, UserInputStateKind.Draft, services);
+			}
+			else
+			{
+				_userInputSynchronizer = UserInputStateDatabaseSynchronizer.FromModel(_database, draftModel, services,
+					target.UserInputState);
+			}
 
+			var editModel = _database.UserInputStates.FindOne(state =>
+				state.ChatId == target.Id && state.Kind == UserInputStateKind.Edit);
+			if (editModel is null)
+			{
+				_editUserInputSynchronizer = UserInputStateDatabaseSynchronizer.FromTarget(_database,
+					target.EditUserInputState, target.Id, UserInputStateKind.Edit, services);
+			}
+			else
+			{
+				_editUserInputSynchronizer = UserInputStateDatabaseSynchronizer.FromModel(_database, editModel, services,
+					target.EditUserInputState);
+			}
+
+			target.EditMessageId = model.EditMessageId;
 			target.PropertyChanged += OnChatPropertyChanged;
-			AttachUserInputTracker();
 		}
 
 		/// <summary>
@@ -119,30 +142,12 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 			Model.Favorite = Target.Favorite;
 			Model.Pinned = Target.Pinned;
 			Model.SettingsProfile = _chatSettings.Settings.Id;
+			Model.FollowUpDefaultLevel = Target.FollowUpDefaultLevel;
+
+			if (e.PropertyName == nameof(Chat.EditMessageId))
+				Model.EditMessageId = Target.EditMessageId;
 
 			_database.Chats.Update(Model);
-
-			// When the whole input state is replaced, re-attach the tracker to the new object.
-			if (e.PropertyName == nameof(Chat.UserInputState))
-			{
-				Model.UserInputState = Target.UserInputState;
-				_database.Chats.Update(Model);
-				AttachUserInputTracker();
-			}
-		}
-
-		/// <summary>
-		/// Deeply tracks the <see cref="Chat.UserInputState"/> (text, parts collection, etc.)
-		/// and saves the chat row on every change.
-		/// </summary>
-		private void AttachUserInputTracker()
-		{
-			_userInputTracker?.Dispose();
-			_userInputTracker = new ChangeTracker(Target.UserInputState, () =>
-			{
-				Model.UserInputState = Target.UserInputState;
-				_database.Chats.Update(Model);
-			});
 		}
 
 		protected override void Dispose(bool disposing)
@@ -153,8 +158,8 @@ namespace LLMDesktopAssistant.LLM.Services.Storage
 			{
 				Target.PropertyChanged -= OnChatPropertyChanged;
 				_additionalDataSynchronizer.Dispose();
-				_userInputTracker?.Dispose();
-				_userInputTracker = null;
+				_userInputSynchronizer.Dispose();
+				_editUserInputSynchronizer.Dispose();
 			}
 		}
 	}

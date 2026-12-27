@@ -4,11 +4,8 @@ using LLMDesktopAssistant.Utils;
 namespace LLMDesktopAssistant.LLM.MVVM.Additional.FollowUp
 {
 	/// <summary>
-	/// The chat-level additional-data item that holds every pending follow-up of one chat, in composition order,
-	/// together with the level the next entry is composed with.
-	/// <para/>
-	/// State, not a rendered message part: the item is attached to the chat itself and is invisible in the message
-	/// UI. It is created lazily on the first enqueue, so a chat without pending messages carries no item at all.
+	/// Legacy chat-level item that used to hold the pending follow-up queue of a chat before every entry got its own
+	/// row. The queue no longer creates it; the type stays so old rows still deserialize and can be removed cleanly.
 	/// </summary>
 	public class FollowUpChatMessagesData : AdditionalChatData
 	{

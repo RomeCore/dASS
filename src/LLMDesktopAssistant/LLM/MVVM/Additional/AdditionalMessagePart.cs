@@ -70,9 +70,30 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 		public virtual object? Preview => null;
 
 		/// <summary>
-		/// Creates a shallow copy of this part. Used when editing messages to avoid
-		/// sharing part instances between the draft state and the original message.
+		/// Creates a copy of this part. Used when editing messages to avoid sharing part instances
+		/// between the input state and the original message.
 		/// </summary>
-		public virtual AdditionalMessagePart Clone() => (AdditionalMessagePart)MemberwiseClone();
+		public virtual AdditionalMessagePart Clone()
+		{
+			var clone = new AdditionalMessagePart();
+			CopyBaseTo(clone);
+			return clone;
+		}
+
+		/// <summary>
+		/// Copies every member of this part onto a freshly created part of the same type.
+		/// </summary>
+		/// <param name="target">The part to copy onto.</param>
+		protected void CopyBaseTo(AdditionalMessagePart target)
+		{
+			target.ChipIcon = ChipIcon;
+			target.ChipTitle = ChipTitle;
+			target.ChipColor = ChipColor;
+			target.IsRestorable = IsRestorable;
+			target.ReplacementKey = ReplacementKey;
+			target.IsVisible = IsVisible;
+			target.ManualDispose = ManualDispose;
+			target.IsTemporary = IsTemporary;
+		}
 	}
 }

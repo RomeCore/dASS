@@ -320,12 +320,6 @@ namespace LLMDesktopAssistant.LLM.MVVM
 				case nameof(Chat.SubTopic): _available.SubTopic = Chat.SubTopic; break;
 				case nameof(Chat.Favorite): _available.Favorite = Chat.Favorite; break;
 				case nameof(Chat.Pinned): _available.Pinned = Chat.Pinned; break;
-				case nameof(Chat.UserInputState):
-					_available.HasUserInputDraft = Chat.UserInputState?.IsEmpty == false;
-					_subscribedUserInput?.DeepChanged -= OnUserInputStateChanged;
-					_subscribedUserInput = Chat.UserInputState;
-					_subscribedUserInput!.DeepChanged += OnUserInputStateChanged;
-					break;
 				case nameof(Chat.AllMessageCount): _available.AllMessageCount = Chat.AllMessageCount; break;
 			}
 		}

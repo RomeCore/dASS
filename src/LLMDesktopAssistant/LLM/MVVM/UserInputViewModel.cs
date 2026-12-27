@@ -31,12 +31,11 @@ namespace LLMDesktopAssistant.LLM.MVVM
 	}
 
 	/// <summary>
-	/// The chat user input.
+	/// The chat user input view model over the input states owned by <see cref="Chat"/>.
 	/// <para/>
-	/// The persisted <see cref="UserInputState"/> always holds the draft for a NEW message
-	/// (text + parts). Entering edit mode displaces this draft from the <em>view</em> only:
-	/// the edited message is loaded into an in-memory buffer, and the draft stays untouched
-	/// in <see cref="UserInputState"/> (and thus in the database), ready to be restored.
+	/// The chat is the source of truth: <see cref="Chat.UserInputState"/> holds the persisted draft for a new
+	/// message and <see cref="Chat.EditUserInputState"/> the persisted buffer of the message named by
+	/// <see cref="Chat.EditMessageId"/>. This view model only shows the active buffer and forwards edits to it.
 	/// </summary>
 	[ViewModelFor(typeof(UserInputView))]
 	public class UserInputViewModel : ViewModelBase
@@ -148,9 +147,9 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			}
 		}
 
-		// The draft parts are owned by the persisted UserInputState; the edit parts live only in memory.
 		private readonly AdditionalChatDataCollectionViewModel _draftData;
 		private readonly AdditionalChatDataCollectionViewModel _editData;
+		private BranchedMessage? _lastEditingMessage;
 
 		/// <summary>
 		/// Gets the current chat instance.
@@ -163,12 +162,12 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		public ChatViewModel ChatViewModel { get; }
 
 		/// <summary>
-		/// Gets the editing user input state.
+		/// Gets the persisted edit buffer of the chat.
 		/// </summary>
-		public UserInputState EditUserInputState { get; } = new();
+		public UserInputState EditUserInputState => Chat.EditUserInputState;
 
 		/// <summary>
-		/// Gets the persisted user input state (the NEW-message draft: text, parts, sender and visibility).
+		/// Gets the persisted user input state (the NEW-message draft: text, attached data, sender and visibility).
 		/// </summary>
 		public UserInputState UserInputState => Chat.UserInputState;
 
@@ -178,48 +177,27 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public AdditionalChatDataCollectionViewModel AdditionalData => EditingMessage != null ? _editData : _draftData;
 
-		private BranchedMessage? _editingMessage = null;
 		/// <summary>
-		/// Gets or sets the message that is currently being edited, if any.
+		/// Gets the message that is currently being edited, if any.
 		/// </summary>
-		public BranchedMessage? EditingMessage
-		{
-			get => _editingMessage;
-			private set
-			{
-				if (SetProperty(ref _editingMessage, value))
-				{
-					RaisePropertyChanged(nameof(AdditionalData));
-					RaisePropertyChanged(nameof(Text));
-					RaiseInputStateDependentProperties();
-				}
-			}
-		}
+		public BranchedMessage? EditingMessage => Chat.FindEditMessage();
 
 		/// <summary>
 		/// Gets or sets the text shown in the input.
-		/// While editing it is the edited message content (in memory); otherwise it is the persisted draft text.
+		/// While editing it is the edit buffer content; otherwise it is the persisted draft text.
 		/// </summary>
 		public string Text
 		{
-			get => EditingMessage != null ? EditUserInputState.Content : UserInputState.Content;
+			get => Chat.ActiveUserInputState.Content;
 			set
 			{
-				if (EditingMessage != null)
-				{
-					if (EditUserInputState.Content != value)
-					{
-						EditUserInputState.Content = value;
-						RaiseInputStateDependentProperties();
-						CompletionViewModel.Update(value, _completionCaretIndex);
-					}
-				}
-				else if (UserInputState.Content != value)
-				{
-					UserInputState.Content = value;
-					RaiseInputStateDependentProperties();
-					CompletionViewModel.Update(value, _completionCaretIndex);
-				}
+				var state = Chat.ActiveUserInputState;
+				if (state.Content == value)
+					return;
+
+				state.Content = value;
+				RaiseInputStateDependentProperties();
+				CompletionViewModel.Update(value, _completionCaretIndex);
 			}
 		}
 
@@ -319,14 +297,13 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			CompletionViewModel = new InputCompletionViewModel(inputCompletionService);
 			CompletionTransformProvider = inputCompletionService.CompletionTransformProvider;
 
-			_editData = new AdditionalChatDataCollectionViewModel(EditUserInputState.Parts);
-			_editData.Parts.IsEditing = true;
+			_draftData = CreateDataViewModel(Chat.UserInputState);
+			_editData = CreateDataViewModel(Chat.EditUserInputState);
+			_lastEditingMessage = Chat.FindEditMessage();
 
-			_draftData = new AdditionalChatDataCollectionViewModel(UserInputState.Parts);
-			_draftData.Parts.IsEditing = true;
-
-			EditUserInputState.PropertyChanged += OnUserInputStatePropertyChanged;
-			UserInputState.PropertyChanged += OnUserInputStatePropertyChanged;
+			AttachState(Chat.UserInputState);
+			AttachState(Chat.EditUserInputState);
+			Chat.PropertyChanged += OnChatPropertyChanged;
 
 			SendMessageCommand = new SendMessageCommandObject(this, generate: false);
 			SendGenerateMessageCommand = new SendMessageCommandObject(this, generate: true);
@@ -348,14 +325,73 @@ namespace LLMDesktopAssistant.LLM.MVVM
 			InvokeUI(() => IsGenerating = _executionTokens.ExecutionCancellationToken != null);
 		}
 
+		private static AdditionalChatDataCollectionViewModel CreateDataViewModel(UserInputState state)
+		{
+			var data = new AdditionalChatDataCollectionViewModel(state.AdditionalData);
+			data.Parts.IsEditing = true;
+			return data;
+		}
+
+		private void AttachState(UserInputState state)
+		{
+			state.PropertyChanged += OnUserInputStatePropertyChanged;
+			state.AdditionalData.CollectionChanged += OnUserInputDataChanged;
+		}
+
+		private void DetachState(UserInputState state)
+		{
+			state.PropertyChanged -= OnUserInputStatePropertyChanged;
+			state.AdditionalData.CollectionChanged -= OnUserInputDataChanged;
+		}
+
+		private void OnChatPropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName == nameof(Chat.EditMessageId))
+				RefreshEditingMessage();
+		}
+
+		private void RefreshEditingMessage()
+		{
+			var editingMessage = Chat.FindEditMessage();
+			if (ReferenceEquals(_lastEditingMessage, editingMessage))
+				return;
+
+			_lastEditingMessage = editingMessage;
+			InvokeUI(() =>
+			{
+				RaisePropertyChanged(nameof(EditingMessage));
+				RaisePropertyChanged(nameof(AdditionalData));
+				RaisePropertyChanged(nameof(Text));
+				RaiseInputStateDependentProperties();
+			});
+		}
+
 		private void OnUserInputStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName == nameof(UserInputState.Content))
+			if (e.PropertyName is not (nameof(UserInputState.Content) or null))
+				return;
+
+			if (!ReferenceEquals(sender, Chat.ActiveUserInputState))
+				return;
+
+			InvokeUI(() =>
+			{
 				RaisePropertyChanged(nameof(Text));
+				RaiseInputStateDependentProperties();
+			});
+		}
+
+		private void OnUserInputDataChanged(object? sender, NotifyCollectionChangedEventArgs e)
+		{
+			if (ReferenceEquals(sender, Chat.ActiveUserInputState.AdditionalData))
+				InvokeUI(RaiseInputStateDependentProperties);
 		}
 
 		private void OnChatMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
-			=> InvokeUI(RaiseInputStateDependentProperties);
+		{
+			RefreshEditingMessage();
+			InvokeUI(RaiseInputStateDependentProperties);
+		}
 
 		private void OnFollowUpsChanged() => InvokeUI(RaiseInputStateDependentProperties);
 
@@ -365,6 +401,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		private void RaiseInputStateDependentProperties()
 		{
+			RaisePropertyChanged(nameof(IsEmpty));
 			RaisePropertyChanged(nameof(PlaceholderKey));
 			RaisePropertyChanged(nameof(CanResendTail));
 		}
@@ -372,10 +409,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// <summary>
 		/// Gets a value indicating whether there is nothing to send.
 		/// </summary>
-		public bool IsEmpty =>
-			EditingMessage != null
-				? EditUserInputState.IsEmpty
-				: UserInputState.IsEmpty;
+		public bool IsEmpty => Chat.ActiveUserInputState.IsEmpty;
 
 		/// <summary>
 		/// Gets a value indicating whether the history's tail is a user message with no answer - the state in which
@@ -419,37 +453,22 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 		public UserInputState? GetCurrentUserInput()
 		{
-			if (EditingMessage != null)
-			{
-				if (EditUserInputState.IsEmpty)
-					return null;
-
-				return EditUserInputState.Clone();
-			}
-
-			if (UserInputState.IsEmpty)
-				return null;
-
-			return UserInputState.Clone();
+			var state = Chat.ActiveUserInputState;
+			return state.IsEmpty ? null : state.Clone();
 		}
 
 		/// <summary>
-		/// Loads a message into the edit buffer. The persisted draft (<see cref="UserInputState"/>)
-		/// is not modified and remains available in the database.
+		/// Loads a message into the chat's edit buffer. The persisted draft is not modified.
 		/// </summary>
 		public void EditMessage(BranchedMessage branchedMessage)
 		{
-			if (branchedMessage.Message is not UserMessage userMessage)
-				throw new ArgumentException("The branched message does not contain a user message.");
-
-			EditUserInputState.FillFromMessage(userMessage);
-			EditingMessage = branchedMessage;
+			Chat.BeginEdit(branchedMessage);
 		}
 
 		public void Clear()
 		{
 			EndEditing();
-			UserInputState.Clear();
+			Chat.UserInputState.Clear();
 			CompletionViewModel.Close();
 		}
 
@@ -458,10 +477,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public void AddPart(AdditionalChatData part)
 		{
-			if (EditingMessage != null)
-				EditUserInputState.Parts.Add(part);
-			else
-				UserInputState.Parts.Add(part);
+			Chat.ActiveUserInputState.AdditionalData.Add(part);
 		}
 
 		/// <summary>
@@ -469,11 +485,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 		/// </summary>
 		public void EndEditing()
 		{
-			if (EditingMessage == null && EditUserInputState.IsEmpty)
-				return;
-
-			EditingMessage = null;
-			EditUserInputState.Clear();
+			Chat.EndEdit();
 		}
 
 		public async Task AcceptDropAsync(DragEventArgs args)
@@ -521,25 +533,24 @@ namespace LLMDesktopAssistant.LLM.MVVM
 				return;
 			}
 
-			if (editingMessage != null)
-			{
-				// Editing: drop the in-memory edit buffer, the persisted draft was never touched.
-				EndEditing();
-			}
-			else
-			{
-				// Sending a new message: clear the just-sent draft.
-				UserInputState.Content = string.Empty;
-				UserInputState.Parts.Clear();
-			}
-
 			var chatOperator = Chat.Services.GetRequiredService<IChatOperationService>();
 			if (editingMessage != null)
 			{
-				await chatOperator.SendEditedUserInputAsync(editingMessage.MessageIndex, userInput, generate, cts);
+				// The edit buffer stays in place until the history changes: the message replacement ends edit mode
+				// through Chat, and a refused or cancelled insert leaves the user's edit intact.
+				var index = Chat.Messages.IndexOf(editingMessage);
+				if (index < 0)
+				{
+					Chat.EndEdit();
+					return;
+				}
+
+				await chatOperator.SendEditedUserInputAsync(index, userInput, generate, cts);
 				return;
 			}
 
+			// Sending a new message: clear the just-sent draft.
+			Chat.UserInputState.Clear();
 			await chatOperator.SendUserInputAsync(userInput, generate, cts);
 		}
 
@@ -567,8 +578,7 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 			// The entry already exists: QueueUserInputAsync does all its queue work before its first await, so the draft
 			// can be dropped now even when an immediate entry then stops and drains the run.
-			UserInputState.Content = string.Empty;
-			UserInputState.Parts.Clear();
+			Chat.UserInputState.Clear();
 
 			await queued;
 		}
@@ -609,14 +619,14 @@ namespace LLMDesktopAssistant.LLM.MVVM
 
 			if (disposing)
 			{
-				EditUserInputState.PropertyChanged -= OnUserInputStatePropertyChanged;
-				UserInputState.PropertyChanged -= OnUserInputStatePropertyChanged;
+				DetachState(Chat.UserInputState);
+				DetachState(Chat.EditUserInputState);
+				Chat.PropertyChanged -= OnChatPropertyChanged;
 				_executionTokens.ExecutionCancellationTokenChanged -= OnExecutionStateChanged;
 				Chat.Messages.CollectionChanged -= OnChatMessagesChanged;
 				_followUps.Changed -= OnFollowUpsChanged;
 				Chips.Dispose();
 
-				EditUserInputState.Dispose();
 				_draftData.Dispose();
 				_editData.Dispose();
 			}

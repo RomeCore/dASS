@@ -14,13 +14,17 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 {
 	public class MessageViewModelBase : ViewModelBase
 	{
-		private readonly BranchedMessage branchedMessage;
 		private readonly IChatOperationService chatOperator;
+
+		/// <summary>
+		/// Gets the current branched message being displayed.
+		/// </summary>
+		public BranchedMessage BranchedMessage { get; }
 
 		/// <summary>
 		/// Gets the current message being displayed.
 		/// </summary>
-		public ChatMessage Message => branchedMessage.Message;
+		public ChatMessage Message => BranchedMessage.Message;
 
 		/// <summary>
 		/// Gets a value indicating whether the message belongs to the user's side of the chat: a user message, or
@@ -61,17 +65,17 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 		public ICommand ToggleRenderMarkdownCommand { get; }
 
 		public IEnumerable<int> BranchIndices =>
-			Enumerable.Range(1, branchedMessage.AvailableBranchesCount);
+			Enumerable.Range(1, BranchedMessage.AvailableBranchesCount);
 
 		public int SelectedBranchIndex
 		{
-			get => branchedMessage.SelectedBranchIndex + 1;
-			set => chatOperator.SwitchBranch(branchedMessage.MessageIndex, value - 1);
+			get => BranchedMessage.SelectedBranchIndex + 1;
+			set => chatOperator.SwitchBranch(BranchedMessage.MessageIndex, value - 1);
 		}
-		public int AvailableBranchesCount => branchedMessage.AvailableBranchesCount;
+		public int AvailableBranchesCount => BranchedMessage.AvailableBranchesCount;
 		public int PreviousBranchIndex => SelectedBranchIndex - 1;
 		public int NextBranchIndex => SelectedBranchIndex + 1;
-		public bool BranchSelectionAvailable => branchedMessage.AvailableBranchesCount > 1;
+		public bool BranchSelectionAvailable => BranchedMessage.AvailableBranchesCount > 1;
 
 		public ChatViewModel ChatViewModel { get; }
 
@@ -153,7 +157,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Messages
 
 		public MessageViewModelBase(BranchedMessage branchedMessage, ChatViewModel chatVM)
 		{
-			this.branchedMessage = branchedMessage;
+			BranchedMessage = branchedMessage;
 			ChatViewModel = chatVM;
 			chatOperator = chatVM.Chat.Services.GetRequiredService<IChatOperationService>();
 			var wdAccess = chatVM.Chat.Services.GetRequiredService<IWorkingDirectoryAccessService>();

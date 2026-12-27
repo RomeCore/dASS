@@ -17,6 +17,8 @@ namespace LLMDesktopAssistant.Data
 		public ILiteCollection<MessageModel> Messages { get; }
 		public ILiteCollection<ToolCallModel> ToolCalls { get; }
 		public ILiteCollection<AdditionalChatDataModel> AdditionalChatData { get; }
+		public ILiteCollection<UserInputStateModel> UserInputStates { get; }
+		public ILiteCollection<FollowUpMessageModel> FollowUpMessages { get; }
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="ChatDatabase"/> class.
@@ -46,6 +48,8 @@ namespace LLMDesktopAssistant.Data
 			Messages = Database.GetCollection<MessageModel>();
 			ToolCalls = Database.GetCollection<ToolCallModel>();
 			AdditionalChatData = Database.GetCollection<AdditionalChatDataModel>();
+			UserInputStates = Database.GetCollection<UserInputStateModel>();
+			FollowUpMessages = Database.GetCollection<FollowUpMessageModel>();
 
 			MessageNodes.EnsureIndex(x => x.ChatId);
 			MessageNodes.EnsureIndex(x => x.IsRootNode);
@@ -55,6 +59,8 @@ namespace LLMDesktopAssistant.Data
 			ToolCalls.EnsureIndex(x => x.ToolCallId);
 			AdditionalChatData.EnsureIndex(x => x.ParentKind);
 			AdditionalChatData.EnsureIndex(x => x.ParentId);
+			UserInputStates.EnsureIndex(x => x.ChatId);
+			FollowUpMessages.EnsureIndex(x => x.ChatId);
 		}
 
 		/// <summary>
