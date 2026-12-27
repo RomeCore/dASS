@@ -248,8 +248,11 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			    - color: string or nil - a part's accent color as a hex string, e.g. "#ff88cc"
 			    - content: string or nil - a content part's model-facing text
 			    - attachment: image or nil - a native-attachment part's image
-			    - value: any - a "value" kind entry's decoded value (a copy); a write replaces the
-			      stored snapshot
+			    - payload: uicontrol, terminal or any - the live payload behind the entry: the
+				  uicontrol handle for a "uicontrol" item, the terminal handle for a "terminal" item,
+				  or the decoded value (a copy) for a "value" item; nil for a part. A write replaces
+				  the stored value of a "value" item and is refused for the other kinds - change a
+				  uicontrol or a terminal through the handle itself (set_axaml, write, ...)
 
 			  Methods:
 			    - item:remove() -> boolean - detach every placement of this entry's payload from
@@ -339,8 +342,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			  -- (A script's own keyed state belongs in store.chat / store.session.)
 			  msg:append_data({ step = 3, seen = { "a", "b" } }, { replacement_key = "progress" })
 			  local state = msg:get_data("progress")
-			  print(state.kind, state.value.step) -- "value" 3
-			  state.value = { step = 4 }
+			  print(state.kind, state.payload.step) -- "value" 3
+			  state.payload = { step = 4 }
 			  for i, entry in ipairs(msg:list_data()) do
 			    print(i, entry.kind, entry.surface)
 			  end

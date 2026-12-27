@@ -1,6 +1,9 @@
 using System.IO;
+using AsyncLua.Values;
 using CommunityToolkit.Mvvm.Input;
+using LiteDB;
 using LLMDesktopAssistant.Desktop.Execution;
+using LLMDesktopAssistant.Desktop.Scripting.Lua;
 using LLMDesktopAssistant.LLM.MVVM.Additional;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Scripting.Lua;
@@ -18,10 +21,36 @@ namespace LLMDesktopAssistant.Desktop.ToolModules.Terminal
 	/// lets the process keep running (see <see cref="TerminalState.Left"/>).
 	/// </remarks>
 	[ViewModelFor(typeof(TerminalAdditionalView))]
-	public class TerminalAdditionalViewModel : AdditionalChatData, ILuaAdditionalDataKind
+	public class TerminalAdditionalViewModel : AdditionalChatData, ILuaAdditionalDataKind, ILuaAdditionalDataPayload
 	{
 		/// <inheritdoc/>
 		public string LuaKind => "terminal";
+
+		private LuaValue? _payload;
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// The handler seeds the handle that launched the process; a terminal attached outside Lua has none, so its
+		/// descriptor is wrapped once and cached.
+		/// </remarks>
+		[BsonIgnore]
+		[ChangeTracker.Untracked]
+		public LuaValue Payload
+		{
+			get
+			{
+				if (_payload is { } payload)
+					return payload;
+
+				if (Descriptor is not { } descriptor)
+					return LuaValue.Nil;
+
+				var wrapped = LuaTerminal.Wrap(new LuaTerminal(descriptor));
+				_payload = wrapped;
+				return wrapped;
+			}
+			set => _payload = value;
+		}
 
 		/// <summary>
 		/// The height the terminal area starts with and returns to after a collapse, in pixels.

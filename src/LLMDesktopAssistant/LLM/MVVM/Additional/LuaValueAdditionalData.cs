@@ -14,7 +14,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 	/// through the tolerant node converters: images and functions are kept as markers and revived on read (a
 	/// function loses its upvalues). The item renders nothing, so it starts invisible.
 	/// </remarks>
-	public class LuaValueAdditionalData : AdditionalChatData, ILuaAdditionalDataKind
+	public class LuaValueAdditionalData : AdditionalChatData, ILuaAdditionalDataKind, ILuaAdditionalDataPayload
 	{
 		private BsonValue _value = BsonValue.Null;
 
@@ -37,6 +37,15 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 
 		/// <inheritdoc/>
 		public string LuaKind => "value";
+
+		/// <inheritdoc/>
+		[BsonIgnore]
+		[ChangeTracker.Untracked]
+		public LuaValue Payload
+		{
+			get => ToLua(_value);
+			set => Value = ToBson(value);
+		}
 
 		/// <summary>
 		/// Initializes an invisible data item that carries no value yet.

@@ -135,10 +135,10 @@ namespace LLMDesktopAssistant.Tests.Scripting
 				local listed = call:list_data()
 				local equal = item == found
 				local kind, visible, key = item.kind, item.visible, item.replacement_key
-				local step = item.value.step
-				local tag = item.value.tags[2]
-				item.value = { step = 4 }
-				local updated = call:get_data(1).value.step
+				local step = item.payload.step
+				local tag = item.payload.tags[2]
+				item.payload = { step = 4 }
+				local updated = call:get_data(1).payload.step
 				local removed = call:remove_data("progress")
 				return kind, visible, key, step, tag, updated, equal, #listed, removed,
 					call:has_data("progress"), call:get_data("progress") == nil
@@ -192,7 +192,7 @@ namespace LLMDesktopAssistant.Tests.Scripting
 
 			var returned = state.Execute("""
 				local item = call:append_data(42)
-				local value = item.value
+				local value = item.payload
 				local listed = call:list_data()
 				return value, listed[1] == item, call:remove_data(listed[1])
 				""");

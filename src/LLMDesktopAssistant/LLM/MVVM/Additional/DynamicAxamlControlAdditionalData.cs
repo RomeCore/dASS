@@ -36,7 +36,7 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 	/// </para>
 	/// </remarks>
 	[ViewModelFor(typeof(DynamicAxamlControlAdditionalDataView))]
-	public class DynamicAxamlControlAdditionalData : AdditionalChatData, IChatServicesAttachable, ILuaAdditionalDataKind
+	public class DynamicAxamlControlAdditionalData : AdditionalChatData, IChatServicesAttachable, ILuaAdditionalDataKind, ILuaAdditionalDataPayload
 	{
 		/// <inheritdoc/>
 		public string LuaKind => "uicontrol";
@@ -48,7 +48,13 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 		public string Axaml
 		{
 			get => _axaml;
-			set => SetProperty(ref _axaml, value);
+			set
+			{
+				if (!SetProperty(ref _axaml, value) || _createdPayloadControl is not { } control)
+					return;
+
+				control.Axaml = value;
+			}
 		}
 
 		private BsonValue? _loadedBson;
@@ -64,14 +70,58 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 			set => _loadedBson = value;
 		}
 
-		[BsonIgnore]
 		private DynamicViewModel? _vm;
 
-		[BsonIgnore]
 		private bool _ownsViewModel;
 
-		[BsonIgnore]
 		private IServiceProvider? _services;
+
+		private LuaValue? _payload;
+
+		private LuaUiControl? _createdPayloadControl;
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// The handler seeds the handle it resolved; a control restored from the database has none, so one is built
+		/// over the live view model and cached, and its <c>set_axaml</c> re-renders this entry.
+		/// </remarks>
+		[BsonIgnore]
+		[ChangeTracker.Untracked]
+		public LuaValue Payload
+		{
+			get
+			{
+				if (_payload is { } payload)
+					return payload;
+
+				var control = new LuaUiControl(Axaml, ViewModel);
+				control.AxamlChanged += OnCreatedPayloadAxamlChanged;
+				_createdPayloadControl = control;
+				var wrapped = LuaUiControl.Wrap(control);
+				_payload = wrapped;
+				return wrapped;
+			}
+			set
+			{
+				ReleaseCreatedPayload();
+				_payload = value;
+			}
+		}
+
+		private void OnCreatedPayloadAxamlChanged(object? sender, EventArgs e)
+		{
+			if (_createdPayloadControl is { } control)
+				Axaml = control.Axaml;
+		}
+
+		private void ReleaseCreatedPayload()
+		{
+			if (_createdPayloadControl is not { } control)
+				return;
+
+			control.AxamlChanged -= OnCreatedPayloadAxamlChanged;
+			_createdPayloadControl = null;
+		}
 
 		/// <inheritdoc/>
 		public void AttachChatServices(IServiceProvider services)
@@ -87,6 +137,11 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 			_vm.PropertyChanged -= OnViewModelPropertyChanged;
 			(_vm as IDisposable)?.Dispose();
 			_vm = null;
+			if (_createdPayloadControl is not null)
+			{
+				ReleaseCreatedPayload();
+				_payload = null;
+			}
 			RaisePropertyChanged(nameof(ViewModel));
 		}
 
@@ -217,6 +272,9 @@ namespace LLMDesktopAssistant.LLM.MVVM.Additional
 		protected override void Dispose(bool disposing)
 		{
 			base.Dispose(disposing);
+
+			if (disposing)
+				ReleaseCreatedPayload();
 
 			if (disposing && _vm is not null)
 			{

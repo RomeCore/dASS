@@ -401,19 +401,25 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		}
 
 		/// <summary>
-		/// Gets or sets the value a custom-data entry carries; the value is a decoded copy, and a write replaces the
-		/// stored snapshot.
+		/// Gets the live payload behind the entry: the <c>uicontrol</c> handle, the <c>terminal</c> handle or the custom
+		/// value; <c>nil</c> for a part.
 		/// </summary>
-		public LuaValue Value
+		/// <remarks>
+		/// A write replaces the stored value of a custom-data entry and is refused for the other kinds - a
+		/// <c>uicontrol</c> or <c>terminal</c> payload is a handle, changed through its own API.
+		/// </remarks>
+		public LuaValue Payload
 		{
-			get => _entry is LuaValueAdditionalData data ? LuaValueAdditionalData.ToLua(data.Value) : LuaValue.Nil;
+			get => LuaAttachmentListing.PayloadOf(_entry) is ILuaAdditionalDataPayload payload
+				? payload.Payload
+				: LuaValue.Nil;
 			set
 			{
 				EnsureAttached();
-				if (_entry is not LuaValueAdditionalData data)
-					throw NotApplicable("value");
+				if (LuaAttachmentListing.PayloadOf(_entry) is not LuaValueAdditionalData data)
+					throw NotApplicable("payload");
 
-				data.Value = LuaValueAdditionalData.ToBson(value);
+				data.Payload = value;
 			}
 		}
 

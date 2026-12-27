@@ -164,11 +164,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				throw args.Error("argument 2 (view_model) must be a table or nil.");
 
 			var control = new LuaUiControl(xaml, viewModel);
-			var userData = new LuaUserData(control, "uicontrol")
-			{
-				Metatable = UserDataMetatableGenerator.GetOrCreate(typeof(LuaUiControl)),
-			};
-			return [userData];
+			return [LuaUiControl.Wrap(control)];
 		}
 
 		private static async Task<LuaValue[]> ValidateAxaml(LuaCallingContext ctx, LuaValue[] rawArgs)

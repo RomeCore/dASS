@@ -31,6 +31,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua
 			var viewModel = new TerminalAdditionalViewModel
 			{
 				Descriptor = descriptor,
+				Payload = LuaTerminal.Wrap(terminal),
 				// A Lua script's terminal is not a pending tool call: there is nothing to leave, and a
 				// process that already exited shows its result instead of a live session.
 				State = descriptor.IsRunning ? TerminalState.Running : TerminalState.Completed

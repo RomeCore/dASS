@@ -56,6 +56,18 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		public DynamicViewModel ViewModel { get; }
 
 		/// <summary>
+		/// Wraps the handle into a <c>uicontrol</c> userdata.
+		/// </summary>
+		/// <param name="control">The handle to wrap.</param>
+		/// <returns>The userdata exposing the handle to Lua.</returns>
+		[LuaHidden]
+		public static LuaUserData Wrap(LuaUiControl control)
+			=> new(control, "uicontrol")
+			{
+				Metatable = UserDataMetatableGenerator.GetOrCreate(typeof(LuaUiControl))
+			};
+
+		/// <summary>
 		/// Replaces the AXAML markup of this handle, re-rendering every control appended from it.
 		/// Exposed to Lua as <c>ui:set_xaml(xaml)</c>.
 		/// </summary>
