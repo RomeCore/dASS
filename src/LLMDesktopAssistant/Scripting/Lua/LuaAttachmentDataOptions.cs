@@ -228,6 +228,9 @@ namespace LLMDesktopAssistant.Scripting.Lua
 			if (payload is AdditionalChatDataItemBase)
 				throw new LuaRuntimeException($"{call}: the payload is already placed on a surface.");
 
+			if (hostKind is LuaAttachmentHostKind.Input && Surface is not null)
+				throw new LuaRuntimeException($"{call}: options.surface is not available on the chat input.");
+
 			if (Surface is not null && payload is LuaValueAdditionalData)
 				throw new LuaRuntimeException($"{call}: options.surface is not available for custom data.");
 

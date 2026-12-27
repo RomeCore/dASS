@@ -21,7 +21,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 		public override string Name => "dass-chat";
 
 		/// <inheritdoc/>
-		public override string Description => "Reads the current chat (messages, title, topic) and attaches chips, data handles and custom data to it and to its messages.";
+		public override string Description => "Reads the current chat (messages, title, topic), gives access to the input buffers and attaches chips, data handles and custom data to the chat, its messages and its input.";
 
 		/// <inheritdoc/>
 		public override LocaleKeyBase NameKey => Locale.GetKey("lua.api.dass-chat");
@@ -166,6 +166,14 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			--- dass.chat.has_data(key) -> boolean
 			  Whether get_data(key) would find an entry on this chat.
 
+			--- dass.chat.input() -> chat_input_active
+			  Returns the live handle of the chat's desktop input. It is NOT the WebUI input: the
+			  WebUI keeps its own ephemeral input per participant and is unaffected.
+			  chat_input_active follows the active buffer: every property and method resolves the
+			  edit buffer while a message is being edited, otherwise the draft for a new message.
+			  Use its draft/edit properties for a fixed buffer, and is_editing/editing_message to
+			  see the current mode. See CHAT_INPUT HANDLE below.
+
 			--- dass.chat.on_close(func) -> callback_registration
 			  Registers func to run when this chat closes: closing the chat tab or shutting the application down.
 
@@ -177,6 +185,38 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			  Hooks run LIFO, the last registered first, at a point where the chat's services are
 			  still alive. An exception in one hook is logged and the rest still run.
+
+			CHAT_INPUT HANDLE ('chat_input' and 'chat_input_active'):
+
+			  A chat_input handle is one input buffer of the chat (draft or edit). chat_input_active
+			  is the handle returned by dass.chat.input(); it inherits every chat_input member and
+			  resolves the buffer on every call.
+
+			  Properties (chat_input, read/write):
+				- content: string - the buffer text
+
+			  Properties (chat_input_active, read-only):
+				- draft: chat_input - the fixed handle over the new-message draft
+				- edit: chat_input or nil - the fixed handle over the edit buffer; nil when no
+				  message is being edited
+				- is_editing: boolean - whether a message is being edited
+				- editing_message: chat_message or nil - the message in the edit buffer
+
+			  Methods (chat_input and chat_input_active):
+				- input:append_part(spec) -> additional_data - the same spec table as
+				  dass.chat.append_part(); 'content' reaches the model-facing content of the
+				  message that will be sent
+				- input:append_data(handle_or_value, [options]) -> additional_data
+				- input:remove_data(key) -> boolean - the same key as dass.chat.remove_data()
+				- input:list_data() -> table - the entries of this buffer as additional_data handles
+				- input:get_data(key) -> additional_data or nil
+				- input:has_data(key) -> boolean
+
+			  Parts and custom values attached to the draft become additional data of the sent
+			  message; those attached to the edit buffer become additional data of the replacement
+			  message. A chat_input handle always stays on the buffer it names; only
+			  chat_input_active follows the current mode (capture draft/edit explicitly when the
+			  target must not change across awaits).
 
 			MESSAGE HANDLE ('chat_message'):
 
@@ -218,8 +258,8 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 
 			ADDITIONAL_DATA HANDLE ('additional_data'):
 
-			  A handle over one entry of a host's additional data - the chat, a message or a tool
-			  call. Returned by append_part(), append_data() and the data lookups. The handle is a
+			  A handle over one entry of a host's additional data - the chat, a message, a tool
+			  call or an input buffer. Returned by append_part(), append_data() and the data lookups. The handle is a
 			  live view: its properties read and write the attached entry itself, so the UI and the
 			  database see the change at once. Two handles are equal when they wrap the same entry.
 
@@ -391,6 +431,7 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 			ns["list_data"] = new LuaCallbackFunction(ListData);
 			ns["get_data"] = new LuaCallbackFunction(GetData);
 			ns["has_data"] = new LuaCallbackFunction(HasData);
+			ns["input"] = new LuaCallbackFunction(Input);
 			ns["on_close"] = new LuaCallbackFunction(OnClose);
 			return null;
 		}
@@ -410,6 +451,9 @@ namespace LLMDesktopAssistant.Scripting.Lua.API
 				table.Set(index++, LuaChatMessage.Wrap(message, _dispatcher));
 			return [table];
 		}
+
+		private LuaValue[] Input(LuaCallingContext ctx, LuaValue[] args)
+			=> [LuaChatInputActive.Wrap(_chat, _dispatcher)];
 
 		private LuaValue[] GetTitle(LuaCallingContext ctx, LuaValue[] args)
 			=> [new LuaValue(_chat.Title)];

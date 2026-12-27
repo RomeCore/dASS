@@ -24,5 +24,10 @@ namespace LLMDesktopAssistant.Scripting.Lua
 		/// A chat message: parts and body payloads only.
 		/// </summary>
 		Message,
+
+		/// <summary>
+		/// The chat input (draft or edit buffer): parts and custom values only, no surfaces or live handles.
+		/// </summary>
+		Input,
 	}
 }
