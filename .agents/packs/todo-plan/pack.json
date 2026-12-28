@@ -1,0 +1,7 @@
+{
+	"name": "Todo & Plan Mode",
+	"description": "An interactive todo list for the chat and a plan mode that blocks tools changing anything until the user approves a plan.",
+	"version": "1.0.0",
+	"compatibility": "dASS",
+	"tags": ["todo", "plan", "workflow"]
+}
