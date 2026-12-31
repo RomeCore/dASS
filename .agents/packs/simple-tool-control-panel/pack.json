@@ -1,0 +1,7 @@
+{
+	"name": "Simple Tool Control Panel",
+	"description": "Three mutually exclusive toggles on the chat input rail: no-files mode blocks tools that touch files, approve-all approves every pending tool confirmation, and deny-all refuses them.",
+	"version": "1.0.0",
+	"compatibility": "dASS",
+	"tags": ["no-files", "files", "confirm", "approve-all", "deny-all", "mode", "workflow"]
+}
