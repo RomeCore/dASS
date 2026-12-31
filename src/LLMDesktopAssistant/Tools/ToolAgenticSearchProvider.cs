@@ -56,7 +56,13 @@ namespace LLMDesktopAssistant.Tools
 			if (parameters.Length > 0)
 				builder.Append("  - arguments: ").AppendLine(parameters);
 
-			builder.Append("  - source: ").AppendLine(tool.ToolSource.ToString().ToLowerInvariant());
+			builder.Append("  - source: ").AppendLine(KebabEnumNames<ToolSource>.Serialize(tool.ToolSource));
+
+			if (level is AddonSearchDetailLevel.Precise)
+			{
+				builder.Append("  - declared behaviours: ").AppendLine(
+					string.Join(", ", KebabEnumNames<ToolBehaviour>.SerializeFlags(tool.PossibleBehaviour) ?? []));
+			}
 
 			AddonSearchFormatting.AppendMetadata(builder, tool.Tags, tool.SourcePack?.Name, tool.Path);
 		}
