@@ -53,8 +53,10 @@ manuals: |
   PRICES:
     Fixed from https://api-docs.deepseek.com/quick_start/pricing (2026-11-18), USD per 1M
     tokens. Off-peak is half of the peak rate; peak is 01:00-04:00 and 06:00-10:00 UTC,
-    Monday to Friday. Chinese public holidays are not modelled - a holiday inside a peak
-    window is billed here at the peak rate.
+    Monday to Friday, excluding Chinese public holidays. Weekends and the rest days of a
+    Chinese public holiday are off-peak in full, make-up working days included: the
+    provider defines peak as Monday to Friday, not as China's workday calendar. The 2027
+    holiday schedule is built in, and dates outside it fall back to the plain weekday rule.
 ]]
 
 -- Prices per 1M tokens, USD. Peak and off-peak differ by exactly a factor of two.
@@ -132,14 +134,32 @@ local ledger = store.chat
 local rowsKey = "rows"
 local seenKey = "seen"
 
--- Peak: 01:00-04:00 and 06:00-10:00 UTC on weekdays. Both bounds are computed from the epoch,
--- so the result never depends on the machine's time zone.
+-- Chinese public holidays: the provider bills a whole holiday rest day at the off-peak rate.
+-- The dates are China's, but both peak windows (01:00-04:00 and 06:00-10:00 UTC) fall inside
+-- the same calendar day in China (09:00-12:00 and 14:00-18:00 CST), so the UTC date is the
+-- one to compare against the schedule. Make-up working days are not modelled: the provider
+-- defines peak as Monday to Friday, so a Saturday or Sunday stays off-peak either way.
+-- The official 2027 State Council schedule; a year not listed falls back to the weekday rule.
+local holidayRanges = {
+    { 20270101, 20270103 }, -- New Year's Day
+    { 20270205, 20270213 }, -- Spring Festival
+    { 20270403, 20270405 }, -- Qingming Festival
+    { 20270501, 20270505 }, -- International Workers' Day
+    { 20270609, 20270609 }, -- Dragon Boat Festival
+    { 20270915, 20270915 }, -- Mid-Autumn Festival
+    { 20271001, 20271007 }, -- National Day
+}
+
+-- Peak: 01:00-04:00 and 06:00-10:00 UTC on weekdays. datetime.from_timestamp is UTC, so the
+-- result never depends on the machine's time zone.
 local function isPeak(timestamp)
-	local days = math.floor(timestamp / 86400)
-	local weekday = (days + 4) % 7
-	local hour = math.floor((timestamp - days * 86400) / 3600)
-	if weekday == 0 or weekday == 6 then return false end
-	return (hour >= 1 and hour < 4) or (hour >= 6 and hour < 10)
+    local dt = datetime.from_timestamp(timestamp)
+    if dt.day_of_week == 6 or dt.day_of_week == 7 then return false end
+    local date = dt.year * 10000 + dt.month * 100 + dt.day
+    for _, range in ipairs(holidayRanges) do
+        if date >= range[1] and date <= range[2] then return false end
+    end
+    return (dt.hour >= 1 and dt.hour < 4) or (dt.hour >= 6 and dt.hour < 10)
 end
 
 -- Prices are keyed by the bare model name: the provider name is a user-defined label in dASS.
