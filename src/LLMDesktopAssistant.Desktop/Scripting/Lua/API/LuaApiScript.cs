@@ -141,7 +141,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 		{
 			var function = $"{namespaceName}.{language}.exec";
 			var args = new LuaApiArgs(rawArgs, function, "code", "[variables]", "[pattern]", "[options]");
-			var code = ReadCode(args);
+			var code = args.Require<string>(0);
 			var variables = ReadVariables(args[1]);
 			var (outputMode, pattern) = ReadPattern(args[2]);
 			var timeout = ReadTimeout(args, 3);
@@ -185,7 +185,7 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 		{
 			var function = $"{namespaceName}.{language}.run_terminal";
 			var args = new LuaApiArgs(rawArgs, function, "code", "[variables]");
-			var code = ReadCode(args);
+			var code = args.Require<string>(0);
 			var variables = ReadVariables(args[1]);
 
 			ExternalProcessScriptStartResult start;
@@ -231,11 +231,6 @@ namespace LLMDesktopAssistant.Desktop.Scripting.Lua.API
 		private Task<ScriptEngineAvailability> CheckAsync(IExternalProcessScriptEngine engine, LuaCallingContext ctx)
 			=> engine.CheckAvailabilityAsync(chatSettings.Settings.Environment,
 				cancellationToken: ctx.CancellationToken);
-
-		private static string ReadCode(LuaApiArgs args)
-		{
-			return args.Require<string>(0);
-		}
 
 		private static ImmutableDictionary<string, INodeValue?> ReadVariables(LuaValue value)
 		{
