@@ -50,6 +50,7 @@ manuals: |
 
   --- todoplan.plan_call_denial(tool, behaviours, allow_text, block_text, reason_text) -> string or nil
     The reason a tool call is blocked while plan mode is on, or nil when the call is allowed.
+    The addon-* tools are read-only lookups and stay allowed unless named in block_text.
 ]]
 
 local NS = _NS
@@ -70,7 +71,7 @@ local OFF_TEXT = "Plan mode is OFF. All tools are available again. If there is a
 
 local PLAN_ON_TEXT = [==[Plan mode is ON. Until the user approves a plan you may only investigate and plan: tools that change files, run processes, write memory, change settings or addons are blocked, and a blocked call returns a reason instead of running.
 While plan mode is on:
-- Read, search and inspect as much as you need.
+- Read, search and inspect as much as you need. The addon-* tools (addon-search, addon-list_available, addon-info, addon-use) stay available, so look up skills, sub-agents and tools freely.
 - Do not maintain the todo list yet.
 - When the plan is ready, call plan-propose with summary (a short context) and steps (an ordered list of concrete steps).
 - The user approves the plan or rejects it with a comment. On approval plan mode turns off, the steps become the todo list, and you continue with the first step.
@@ -426,6 +427,11 @@ function NS.plan_call_denial(tool, behaviours, allow_text, block_text, reason_te
 		if blocked == name then
 			return fill(template, name)
 		end
+	end
+
+	-- The addon-* family only looks addons up, so it never changes anything.
+	if name:sub(1, 6) == "addon-" then
+		return nil
 	end
 
 	if type(behaviours) ~= "table" or #behaviours == 0 then

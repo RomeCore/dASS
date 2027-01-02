@@ -35,7 +35,7 @@ Use it when a task is big enough that you want to see the plan before anything i
 
 ### What happens while it is on
 
-The assistant can still read, search, list files and fetch pages, but every tool call that changes something (editing or deleting files, running processes and terminals, writing memory, changing the database, the clipboard, settings or addons) is rejected by the `plan-mode-guard` hook with a reason the model can read. Your own `/tool:<name>` calls are not blocked - the mode limits the assistant, not you.
+The assistant can still read, search, list files and fetch pages, but every tool call that changes something (editing or deleting files, running processes and terminals, writing memory, changing the database, the clipboard, settings or addons) is rejected by the `plan-mode-guard` hook with a reason the model can read. The `addon-*` tools (`addon-search`, `addon-list_available`, `addon-info`, `addon-use`) only look addons up, so they stay available - the assistant can still find the skills, sub-agents and tools a plan may need. Your own `/tool:<name>` calls are not blocked - the mode limits the assistant, not you.
 
 The model sees a `plan-mode` instruction telling it to investigate and then call `plan-propose` with a short summary and an ordered list of steps.
 
@@ -87,7 +87,7 @@ The window disappears when the list becomes empty (`clear`, or removing the last
 
 - **Tools** - `todo` and `plan-propose` are ordinary tools: enable them per agent in **Chat settings → <agent> → Tools**.
 - **Prompt contexts** - both are switchable per agent in **Chat settings → <agent> → Context**; they are on by default.
-- **The hook** - **Chat settings → Addons → Hooks**: `plan-mode-guard` can be switched off, and its **Parameters** block has three fields: `allow` (comma-separated tool names always allowed in plan mode, by default `todo, plan-propose`), `block` (always blocked) and `reason` (the text the model reads, `{0}` is the tool name).
+- **The hook** - **Chat settings → Addons → Hooks**: `plan-mode-guard` can be switched off, and its **Parameters** block has three fields: `allow` (comma-separated tool names always allowed in plan mode, by default `todo, plan-propose`), `block` (always blocked; naming an `addon-*` tool here blocks it too) and `reason` (the text the model reads, `{0}` is the tool name).
 - **The command** - **Chat settings → Addons → Commands**: `/plan` can be switched off.
 
 ## Troubleshooting

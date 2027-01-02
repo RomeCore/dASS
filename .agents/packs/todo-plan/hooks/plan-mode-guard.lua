@@ -5,7 +5,7 @@ hook-type: tool.start.*
 execution-flow: sequential
 timeout: 2000
 params-schema:
-  allow: { type: 'textbox/string', title: Always allowed, description: "Comma-separated tool names allowed in plan mode.", default: 'todo, plan-propose' }
+  allow: { type: 'textbox/string', title: Always allowed, description: "Comma-separated tool names allowed in plan mode. The addon-* tools are allowed already.", default: 'todo, plan-propose' }
   block: { type: 'textbox/string', title: Always blocked, description: "Comma-separated tool names blocked in plan mode.", default: '' }
   reason: { type: 'textbox/string', title: Block reason, description: "Text the model reads when a call is blocked. {0} is the tool name.", default: 'Plan mode is on: only read-only tools are allowed, so the {0} call was blocked. Investigate with read tools and put the action into the plan instead.' }
 ]]
