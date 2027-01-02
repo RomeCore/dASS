@@ -38,5 +38,13 @@ namespace LLMDesktopAssistant.Agents.Memory
 			bool clearFacts,
 			bool clearLogs,
 			CancellationToken cancellationToken = default);
+
+		/// <summary>
+		/// Drops the cached databases of the specified block and closes them, so the directory of a deleted block
+		/// can be removed and a block in the same place starts from an empty database.
+		/// </summary>
+		/// <param name="block">The memory block whose databases are dropped.</param>
+		/// <param name="cancellationToken">The cancellation token to use for this operation.</param>
+		Task ReleaseAsync(MemoryBlockInfo block, CancellationToken cancellationToken = default);
 	}
 }

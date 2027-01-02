@@ -30,9 +30,9 @@ source.template: Template
 source.pack: Addon pack
 actions.open: Open file
 actions.explorer: Show in explorer
-actions.delete: Delete file
-delete.title: Delete addon file?
-delete.confirm: The file {0} will be permanently deleted. This action cannot be undone.
+actions.delete: Delete addon
+delete.title: Delete addon?
+delete.confirm: The addon {0} will be permanently deleted together with the data and files that sit next to it. This action cannot be undone.
 
 // =====================================================
 // === Footprint                                     ===

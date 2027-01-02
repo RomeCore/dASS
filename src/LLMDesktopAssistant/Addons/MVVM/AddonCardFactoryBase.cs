@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
+using LLMDesktopAssistant.Addons.Removal;
 using LLMDesktopAssistant.Controls.Dialogs;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Prompting;
@@ -50,6 +51,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 		private readonly IExplorerOpener? _explorerOpener;
 		private readonly IToastService? _toastService;
+		private readonly IAddonRemovalService? _removalService;
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="AddonCardFactoryBase{TAddon, TChange}"/> class.
@@ -58,6 +60,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		{
 			_explorerOpener = services.GetService<IExplorerOpener>();
 			_toastService = services.GetService<IToastService>();
+			_removalService = services.GetService<IAddonRemovalService>();
 		}
 
 		/// <inheritdoc/>
@@ -522,13 +525,16 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				Command = new RelayCommand(() => _explorerOpener?.ShowFileInExplorer(path))
 			});
 
-			elements.Add(new AddonCardAction
+			if (_removalService?.CanRemove(context.Addon) is true)
 			{
-				Order = order,
-				Icon = MaterialIconKind.Delete,
-				ToolTip = DeleteFileToolTip,
-				Command = new AsyncRelayCommand(() => DeleteFileAsync(context))
-			});
+				elements.Add(new AddonCardAction
+				{
+					Order = order,
+					Icon = MaterialIconKind.Delete,
+					ToolTip = DeleteFileToolTip,
+					Command = new AsyncRelayCommand(() => DeleteFileAsync(context))
+				});
+			}
 		}
 
 		/// <summary>
@@ -570,7 +576,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			}
 		}
 
-		private async Task DeleteFileAsync(AddonCardContext<TAddon, TChange> context)
+		private async Task DeleteFileAsync(AddonCardContext<TAddon, TChange> context, CancellationToken cancellationToken = default)
 		{
 			var addon = context.Addon;
 			var path = addon.Path;
@@ -591,18 +597,13 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			if (result is not bool confirmed || !confirmed)
 				return;
 
+			if (_removalService is null)
+				return;
+
 			try
 			{
-				File.Delete(path);
-
-				// A skill or a sub-agent lives in its own directory: remove it when the deleted file was its only content.
-				if (addon.HomeDirectory is { Length: > 0 } home && Directory.Exists(home)
-					&& !Directory.EnumerateFileSystemEntries(home).Any())
-				{
-					Directory.Delete(home);
-				}
-
-				context.OnDeleted?.Invoke();
+				if (await _removalService.RemoveAsync(addon, cancellationToken))
+					context.OnDeleted?.Invoke();
 			}
 			catch (Exception ex)
 			{

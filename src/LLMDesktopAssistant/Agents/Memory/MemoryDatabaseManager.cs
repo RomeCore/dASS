@@ -85,6 +85,17 @@ namespace LLMDesktopAssistant.Agents.Memory
 		}
 
 		/// <inheritdoc/>
+		public async Task ReleaseAsync(MemoryBlockInfo block, CancellationToken cancellationToken = default)
+		{
+			var dataDirectory = System.IO.Path.GetFullPath(block.DataDirectory);
+
+			foreach (var key in _cache.Keys.Where(key => key.DataDirectory == dataDirectory))
+				await _cache.TryRemoveAsync(key);
+
+			cancellationToken.ThrowIfCancellationRequested();
+		}
+
+		/// <inheritdoc/>
 		public void Dispose()
 		{
 			foreach (var key in _cache.Keys)
