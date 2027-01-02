@@ -91,7 +91,7 @@ local vm = {
 }
 
 local AXAML = [==[
-<StackPanel xmlns="https://github.com/avaloniaui" Spacing="6">
+<StackPanel xmlns="https://github.com/avaloniaui" Spacing="6" Margin="10">
 	<TextBlock Text="{Binding summary}" TextWrapping="Wrap" IsVisible="{Binding hasSummary}" />
 	<ItemsControl ItemsSource="{Binding steps}">
 		<ItemsControl.ItemTemplate>
