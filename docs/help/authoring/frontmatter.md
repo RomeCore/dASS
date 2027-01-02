@@ -1,7 +1,7 @@
 ---
 order: 110
-description: "Common frontmatter fields shared by every dASS addon: name, description, title, category, tags, icon, order, aliases, enabled, visibility, metadata and params-schema."
-tags: [frontmatter, addon fields, common fields, params-schema, name, description, tags, icon, order, aliases, visibility]
+description: "Common frontmatter fields shared by every dASS addon: name, description, title, display-name, display-description, category, tags, icon, order, aliases, enabled, visibility, localization of display fields, metadata and params-schema."
+tags: [frontmatter, addon fields, common fields, params-schema, name, description, tags, icon, order, aliases, visibility, localization, locale, display-name, display-description]
 ---
 # Common frontmatter fields
 
@@ -36,11 +36,34 @@ This page lists the fields that every addon kind understands. Fields that belong
 | `name` | The addon identity. For skills and sub-agents it must match the folder name (or the file name when the single-file form is used). For tools, commands and other file-based addons, the file name without the extension is the name. Use only lowercase Latin letters, digits and single hyphens, no leading, trailing or doubled hyphens, up to 64 characters. |
 | `description` | A short text that tells the user and the model what the addon is for. The model reads it when deciding whether to use the addon, the interface shows it on the card, and addon search uses it. Write a complete sentence; describe both what the addon does and when to use it. |
 | `title`, `display-name` | A human-friendly name shown in the interface instead of the technical `name`. Both are localized display strings; if both are present, `display-name` is used. |
+| `display-description` | A human-friendly description shown in the interface on the card instead of the plain `description`. Localized the same way as `display-name`. |
 | `category` | A category name used to group the addon in the interface (for example `Filesystem` or `Skills`). |
 | `tags` | Words for search and filtering. Write them as a YAML list (`tags: [git, release]`) or as a single string separated by spaces. |
 | `icon` | The icon shown on the addon card. The value is an icon name from Material Icons, for example `Cards` or `Wrench`. An unknown icon name produces a diagnostic. |
 | `order` | A number that sorts addons in lists. Smaller values go first. |
 | `aliases` | Alternative names for the addon. For commands they become alternative command tokens; for other kinds they help model search to find the addon. |
+
+## Localizing the display fields
+
+The display fields - `display-name`, `title`, `display-description` and `category` - accept either plain text or an inline map of locale code to text. The other fields (`name`, `description`, `tags`, ...) are plain strings and are not localized.
+
+```yaml
+display-name:
+  iv: Release Notes
+  ru-RU: Заметки о релизе
+display-description:
+  iv: Prepare release notes from the git history of the repository.
+  ru-RU: Готовит заметки о релизе по истории git репозитория.
+category: Git
+```
+
+A plain string is treated as a localization key: dASS looks the string up in its `.loc` files and shows the string itself when the key is not found. A map declares the translations inline and needs no `.loc` file at all:
+
+- the keys are locale codes (`en`, `ru-RU`, ...); `iv` (or an empty key) is the invariant, language-neutral text;
+- locale codes are matched case-insensitively, and a lookup tries the full code first, then its parent codes (`zh-Hans-CN` → `zh-Hans` → `zh`), then the invariant entry;
+- when the current language has no entry, the invariant entry is used; a map without one falls back to its first non-empty entry (alphabetically first) and reports a non-fatal diagnostic;
+- the same locale declared twice is a non-fatal diagnostic and the first spelling wins;
+- a map with no non-empty text, or a value that is neither a string nor a map, is a diagnostic and the field is not applied.
 
 ## Default enablement and visibility
 
