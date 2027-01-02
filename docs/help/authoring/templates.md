@@ -76,7 +76,7 @@ Values in `@metadata` are constants: keys go without quotes, string values in si
 | Output | `@expr`, `@(expr)`, `@expr:'format'` |
 | Comments | `@/ to end of line`, `@* block *@` |
 | Escapes | `@@` becomes `@`, `{{` becomes `{`, `}}` becomes `}` |
-| Raw text | wrap a fragment in five backticks (a line of five backticks before and after) |
+| Raw text | wrap a fragment in five backticks (a line of five backticks before and after); everything inside is emitted literally, without evaluating escapes or expressions |
 
 ### Expressions
 
@@ -241,9 +241,7 @@ They do not mix: a plain `SKILL.md` file uses frontmatter, a template skill uses
 	Target: @params.target
 
 	Diff:
-	`````
 	@params.diff
-	`````
 }
 ```
 
@@ -255,7 +253,7 @@ For a diagnostic view of a written addon, call `addon-info` with the addon name:
 
 Common mistakes:
 
-1. **Literal `@`, `{`, `}` in text.** The most common source of breakage - a prompt that talks about markdown mentions, JSON or code with braces. Escape them as `@@`, `{{`, `}}` or wrap the fragment in five backticks. `@@@name` prints a literal `@` plus an expression - handy for mentions like `@Coder`.
+1. **Literal `@`, `{`, `}` in text.** The most common source of breakage - a prompt that talks about markdown mentions, JSON or code with braces. Escape them as `@@`, `{{`, `}}` or wrap the fragment in five backticks. A raw block is literal text: an `@expr` inside it is printed as-is, not evaluated. A value inserted with `@expr` is not re-parsed, so it needs no escaping. `@@@name` prints a literal `@` plus an expression - handy for mentions like `@Coder`.
 2. **Unparenthesized expressions.** `@`-output accepts only simple expressions; write `@(a + b)`, `@(x ?? y)`, `@(cond ? a : b)`.
 3. **Absent property throws.** A plain `name` on an absent property throws; use `?name`, `a?.b` or `??` for possibly missing values. `?:` distinguishes absent from null.
 4. **Reusing identity.** Do not reuse `guid`/`strid` for different parts and do not change them for existing ones - they are the localization key and the settings key.
