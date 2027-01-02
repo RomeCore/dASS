@@ -104,6 +104,8 @@ The body receives:
 
 After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote the file). Check the card in **Chat settings → Addons → Tools** for diagnostics, then call the tool from the chat with `/tool:<name> ...` or ask the assistant to use it.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common problems:
 
 - **Wrong frontmatter marker for the language.** Lua uses `--[[` ... `]]`, Python `"""` ... `"""`, Bash/PowerShell `#---`, Batch `REM ---`. Copying frontmatter between languages breaks the file.

@@ -251,6 +251,8 @@ They do not mix: a plain `SKILL.md` file uses frontmatter, a template skill uses
 
 After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote the file; `dass.addon.reload()` picks it up immediately inside the same run). Check the part in the agent's **Prompts** library, or as a skill/sub-agent card when the type is `skill`/`sub-agent`. The card shows diagnostic chips for metadata problems and a details toggle with the template source.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common mistakes:
 
 1. **Literal `@`, `{`, `}` in text.** The most common source of breakage - a prompt that talks about markdown mentions, JSON or code with braces. Escape them as `@@`, `{{`, `}}` or wrap the fragment in five backticks. `@@@name` prints a literal `@` plus an expression - handy for mentions like `@Coder`.

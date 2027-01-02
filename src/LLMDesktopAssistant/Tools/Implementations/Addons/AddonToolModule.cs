@@ -106,7 +106,9 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				IsFixed = true,
 				Name = "addon-info",
 				Description = "Shows the detailed information about a single addon available to you, " +
-					"looked up by its exact name. Hidden addons are included.",
+					"looked up by its exact name. Hidden addons are included. Also diagnoses an addon by name: " +
+					"reports explicitly when the addon is absent from the addon set, has a fatal diagnostic or is " +
+					"disabled for the agent, and always shows the diagnostics the addon carries.",
 				NameKey = Locale.GetKey("tool.name.addon-info"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-info"),
 				CategoryKey = Locale.GetKey("tool.category.addons"),
@@ -237,18 +239,44 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				: null;
 
 			var builder = new StringBuilder();
-			bool TryAppendInfo(IAddonAgenticSearchProvider provider, string name)
-			{
-				var body = provider.Info(name, agent);
-				if (string.IsNullOrWhiteSpace(body))
-					return false;
+			bool hasFatal = false;
 
+			void AppendHeader(IAddonAgenticSearchProvider provider)
+			{
 				if (builder.Length > 0)
 					builder.AppendLine();
 				builder.Append("**").Append(provider.Title).Append("** - ")
 					.Append(provider.UsageHint).AppendLine(":");
-				builder.AppendLine(body);
-				return true;
+			}
+
+			void TryAppendInfo(IAddonAgenticSearchProvider provider, string addonName)
+			{
+				switch (provider.Info(addonName, agent))
+				{
+					case { State: AddonInfoState.NotInSet }:
+						return;
+
+					case { State: AddonInfoState.Found, Body: { } body, Diagnostic: var diagnostic }:
+						AppendHeader(provider);
+						builder.AppendLine(body);
+						AddonSearchFormatting.AppendDiagnostic(builder, diagnostic);
+						return;
+
+					case { State: AddonInfoState.Fatal, Diagnostic: var diagnostic }:
+						hasFatal = true;
+						AppendHeader(provider);
+						builder.Append("Addon `").Append(addonName)
+							.AppendLine("` is present in the addon set but has a fatal diagnostic, so it cannot be used. Normal addon information is not shown.");
+						AddonSearchFormatting.AppendDiagnostic(builder, diagnostic);
+						return;
+
+					case { State: AddonInfoState.Disabled, Diagnostic: var diagnostic }:
+						AppendHeader(provider);
+						builder.Append("Addon `").Append(addonName)
+							.AppendLine("` exists but is not enabled for this agent (or chat). The user has to enable it in their settings in the UI - **Chat settings → Addons**.");
+						AddonSearchFormatting.AppendDiagnostic(builder, diagnostic);
+						return;
+				}
 			}
 
 			foreach (var (kindString, kind) in _kindByType)
@@ -277,13 +305,14 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 
 			if (builder.Length == 0)
 			{
-				ctx.Call.SetResult($"No addon with the exact name \"{name}\" is available to you. " +
+				ctx.Call.SetResult($"No addon named \"{name}\" is present in the addon set. " +
+					"The addon pack may be disabled, or the addon file is outside the scanned addon folders (or the name is misspelled). " +
 					"Use `addon-list_available` to see the exact available names.");
 				return ToolExecutionResult.Failed;
 			}
 
 			ctx.Call.SetResult(builder.ToString());
-			return ToolExecutionResult.Succeeded;
+			return hasFatal ? ToolExecutionResult.Failed : ToolExecutionResult.Succeeded;
 		}
 
 		/// <summary>

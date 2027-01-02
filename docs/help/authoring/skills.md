@@ -88,6 +88,8 @@ A plain `SKILL.md` file does not use `params_schema`; the `params` engine is for
 
 After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote the file). Check the card in **Chat settings → Addons → Skills** for diagnostics, then try `/skill:<name>` in the chat, or ask the assistant to find and load the skill.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common problems:
 
 - **`name` does not match the folder or file.** The card shows `Name/Directory Mismatch`; the skill is not used.

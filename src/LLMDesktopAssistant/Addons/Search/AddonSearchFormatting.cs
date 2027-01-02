@@ -62,6 +62,30 @@ namespace LLMDesktopAssistant.Addons.Search
 		}
 
 		/// <summary>
+		/// Appends the diagnostic an addon carries: all of its codes, messages and exceptions, fatal or not.
+		/// Does nothing when the addon has no diagnostic.
+		/// </summary>
+		public static void AppendDiagnostic(StringBuilder builder, AddonDiagnostic? diagnostic)
+		{
+			if (diagnostic is null)
+				return;
+
+			var codes = Enum.GetValues<AddonDiagnosticCode>()
+				.Where(flag => flag is not AddonDiagnosticCode.None && diagnostic.Codes.HasFlag(flag))
+				.ToList();
+			if (codes.Count > 0)
+				builder.Append("  - diagnostic codes: ").AppendLine(string.Join(", ", codes));
+
+			foreach (var message in diagnostic.Messages)
+				if (!string.IsNullOrWhiteSpace(message))
+					builder.Append("  - diagnostic message: ").AppendLine(message);
+
+			foreach (var exception in diagnostic.Exceptions)
+				builder.Append("  - diagnostic exception: ")
+					.Append(exception.GetType().Name).Append(": ").AppendLine(exception.Message);
+		}
+
+		/// <summary>
 		/// Appends the common addon metadata block (tags, source pack and home directory) used by the
 		/// providers in the detailed mode.
 		/// </summary>

@@ -103,7 +103,7 @@ A `context/` folder inside an addon source: `.agents/` or `.llmassist/` in a rep
 
 ## Checking and common mistakes
 
-After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote the file; `dass.addon.reload()` picks it up immediately inside the same run). Check the card in **Chat settings → Addons → Prompt contexts** for diagnostics and the kind/variability chips, then send a message and look at the prompt preview or the context in the request. An agent can check the catalogue with `addon-search` and `addon-info` (read-only: it cannot run a context).
+After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote the file; `dass.addon.reload()` picks it up immediately inside the same run). Check the card in **Chat settings → Addons → Prompt contexts** for diagnostics and the kind/variability chips, then send a message and look at the prompt preview or the context in the request. An agent can check the catalogue with `addon-search` and `addon-info` (read-only: it cannot run a context); called with the addon name, `addon-info` also diagnoses the addon: it says explicitly when the context is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
 
 Common problems:
 

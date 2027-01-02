@@ -77,22 +77,34 @@ namespace LLMDesktopAssistant.Addons.Search
 		}
 
 		/// <inheritdoc/>
-		public string? Info(string name, ChatAgentDescriptor? agent)
+		public AddonInfoResult Info(string name, ChatAgentDescriptor? agent)
 		{
 			if (string.IsNullOrWhiteSpace(name))
-				return null;
+				return AddonInfoResult.NotInSet();
 
 			var addon = GetCandidates(agent)
 				.Where(Include)
+				.Where(candidate => candidate.IsValid)
 				.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
 
-			if (addon is null)
-				return null;
+			if (addon is not null)
+			{
+				var builder = new StringBuilder();
+				AppendAddon(builder, addon, AddonSearchDetailLevel.Precise);
 
-			var builder = new StringBuilder();
-			AppendAddon(builder, addon, AddonSearchDetailLevel.Precise);
+				return AddonInfoResult.Found(builder.ToString().TrimEnd(), addon.Diagnostic);
+			}
 
-			return builder.ToString().TrimEnd();
+			var available = _collector.GetAvailableAddons()
+				.Where(Include)
+				.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
+
+			if (available is null)
+				return AddonInfoResult.NotInSet();
+
+			return available.Diagnostic?.IsFatal is true
+				? AddonInfoResult.Fatal(available.Diagnostic)
+				: AddonInfoResult.Disabled(available.Diagnostic);
 		}
 
 		/// <inheritdoc/>

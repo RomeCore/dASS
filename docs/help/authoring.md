@@ -60,7 +60,7 @@ After you write or change an addon file:
 1. **Save the file.** dASS notices the change without a restart. If the file was written by the assistant during its work, the change is picked up when the assistant finishes its current step. If a Lua script needs the addon in the same run, call `dass.addon.reload()` once after the last write.
 2. **Look at the card.** Open **Chat settings → Addons** and the page for that kind. If dASS could not read the file, the card shows a diagnostic message; an addon with a problem is not used by agents.
 3. **Try it in the chat.** Use it the way it is meant to be used: `/skill:<name>` for a skill, `/agent:<name> <message>` for a sub-agent, `/tool:<name>` for a tool, or a message that should make the assistant find and load the addon.
-4. **For an agent-facing check:** `addon-search` should find the addon, and `addon-info` should show its details (for a tool, its argument schema; for a command, its token and arguments).
+4. **For an agent-facing check:** `addon-search` should find the addon, and `addon-info` with the addon name should show its detailed information, including manuals and diagnostics (for a tool, its argument schema; for a command, its token and arguments; and the diagnostics say when the addon is missing from the set, has a fatal diagnostic or is disabled for the agent).
 
 `/addon-reload` is an emergency command that forces a full scan of the addon folders from disk. You normally do not need it: files and assistant-written addons are reloaded automatically.
 

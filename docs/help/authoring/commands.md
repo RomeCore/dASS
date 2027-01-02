@@ -141,6 +141,8 @@ The body receives `command_args` (a dictionary in Python, a `PSCustomObject` in 
 
 After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote it). Check the card in **Chat settings → Addons → Commands** for diagnostics, then type the command in the chat and check the message and the completion popup.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common mistakes:
 
 - **`name` does not match the file name.** The command may load under the wrong name and `/name` stops resolving.

@@ -63,11 +63,13 @@ namespace LLMDesktopAssistant.Addons.Search
 		string? List(ChatAgentDescriptor? agent, bool descriptions);
 
 		/// <summary>
-		/// Renders the precise representation of the addon with the exact specified name as a markdown
-		/// body (without the group header), or <see langword="null"/> when no addon of this kind has such name.
+		/// Looks the addon up by its exact name and reports whether it is usable: the rendered precise
+		/// representation (without the group header) when it is, or the reason it is not - absent from the
+		/// available set, invalid because of a fatal diagnostic, or disabled for the requesting agent/chat -
+		/// together with the diagnostic the addon carries, if any.
 		/// </summary>
 		/// <param name="name">The exact name of the addon.</param>
 		/// <param name="agent">The agent the addons are resolved for. Use <see langword="null"/> to disable agent-specific filters.</param>
-		string? Info(string name, ChatAgentDescriptor? agent);
+		AddonInfoResult Info(string name, ChatAgentDescriptor? agent);
     }
 }

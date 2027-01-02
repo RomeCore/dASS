@@ -85,6 +85,8 @@ Template-backed sub-agents behave the same way as file sub-agents at invocation 
 
 After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote the file). Check the card in **Chat settings → Addons → Sub-Agents** for diagnostics and warning labels, then call the sub-agent with `/agent:<name> <message>` or ask an assistant to call it with `agent-callsub`.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common problems:
 
 - **`name` does not match the folder or file.** The card shows `Name/File Mismatch`; fix the name or rename the file.

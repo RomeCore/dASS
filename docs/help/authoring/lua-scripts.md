@@ -227,6 +227,8 @@ After editing the file, save it. The change is picked up without a restart (or a
 
 The problems counter next to the refresh button filters the list to scripts with a problem. The same state is in the `status:` line of `addon-info`.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common mistakes:
 
 - **A namespace nobody can type.** `namespace: local` parses, loads, and is unreachable as `local.git`.

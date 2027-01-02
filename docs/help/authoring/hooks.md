@@ -165,6 +165,8 @@ A hook may declare `params-schema` in frontmatter; the body reads the user's val
 
 After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote it; `dass.addon.reload()` picks it up immediately inside the same run). Check the card in **Chat settings → Addons → Hooks** for diagnostics and the type/target/flow chips, then trigger the event the hook matches and watch whether the call behaves differently. A hook with the wrong `hook-type` loads and does nothing - the proof is a call that behaves differently, not a file on disk.
 
+For a diagnostic view of a written addon, call `addon-info` with the addon name: it says explicitly when the addon is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
+
 Common mistakes:
 
 - **A bare family name** - `tool.start`, `tool.result`, `fs-*` - matches **nothing**: globs are anchored. Write `tool.start.*`, `native.fs-*`.

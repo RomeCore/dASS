@@ -119,7 +119,7 @@ See [Skills](skills.md).
 
 ## Checking and common mistakes
 
-After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote it; `dass.addon.reload()` picks it up immediately inside the same run). Open Help and check that the page appears under the expected tree node, with the expected title, and that links navigate and images render. For an agent view, check that `addon-search` finds the page by its path/summary and that `addon-info` returns the body.
+After editing the file, save it. The change is picked up without a restart (or at the end of the assistant's current step if the assistant wrote it; `dass.addon.reload()` picks it up immediately inside the same run). Open Help and check that the page appears under the expected tree node, with the expected title, and that links navigate and images render. For an agent view, check that `addon-search` finds the page by its path/summary and that `addon-info` returns the body and reports diagnostics: it says explicitly when the page is absent from the addon set (a disabled pack or a file outside the scanned folders), when it has a fatal diagnostic, and when it is disabled for the agent - and it shows the addon's diagnostics, fatal or not.
 
 Common mistakes:
 
