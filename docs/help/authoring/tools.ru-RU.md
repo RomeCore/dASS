@@ -87,7 +87,7 @@ print(("%d entries"):format(count))
 **Lua (AsyncLua)** - внутри процесса, `await` работает:
 
 - `print(...)` добавляет строку вывода; `return` возвращает результат инструмента.
-- `dass.tool.current_call()` возвращает хендл `tool_call` выполняющегося вызова (или `nil` вне вызова) и позволяет показывать живой вывод: `call:write(...)`, `call.status_icon = icon`, `call.status_title = title`, `call.progress = current` (`call.progress_min`/`call.progress_max` для диапазона), `call.use_markdown = true`, `call:complete(true)`.
+- `dass.tool.current_call()` возвращает хендл `tool_call` выполняющегося вызова (или `nil` вне вызова) и позволяет показывать живой вывод: `call:write(...)`, `call.status_icon = icon` (ссылка на иконку - см. [Иконки](../developers/icons.md)), `call.status_title = title`, `call.progress = current` (`call.progress_min`/`call.progress_max` для диапазона), `call.use_markdown = true`, `call:complete(true)`.
 - Ошибка во время выполнения становится неуспешным результатом инструмента с текстом ошибки.
 - У Lua нет канала stdout и терминала, поэтому `json-output` и `run-terminal` для Lua-файлов отклоняются.
 

@@ -38,7 +38,7 @@ The frontmatter, when present, is a YAML block between two lines of `---` at the
 | `order` | A number that sorts the page among its siblings in the tree. Smaller values go first; pages with equal `order` are sorted by path. |
 | `tags` | Search and filter words for the addon catalogue. |
 | `display-name`, `title` | The title shown in the tree. If omitted, the first `#` heading of the page is used; if there is no heading either, the last path segment is capitalized. |
-| `icon` | An icon name (Material Icons) shown next to the page in the tree. An unknown icon name produces a diagnostic. |
+| `icon` | The icon shown next to the page in the tree. The value is the same icon reference every other place uses - a Material Icons name such as `BookOpenPageVariant`, or `path:<svg path data>`; see [Icons](../developers/icons.md). An unknown name shows the fallback glyph, not a diagnostic. |
 | `locale` | Overrides the locale derived from the file name suffix. Usually not needed - use the file name suffix. |
 
 The page's **name is not taken from the document**: it is always the page path from the file location. A `name` field in frontmatter is ignored for the page path and does not rename the page. The tree layout and the page identity stay in sync because both come from the folder tree.

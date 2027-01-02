@@ -124,7 +124,7 @@ The most common problems are:
 - the frontmatter has no `name` or `description`;
 - the `name` does not match the folder or file name;
 - the YAML in the frontmatter has a syntax error;
-- the `icon` value is not a known icon name;
+- the `icon` value is not a known icon name (this one does not produce a diagnostic: the icon renders as a red fallback glyph - see [Icons](developers/icons.md));
 - the `argument-hint` or `params-schema` field is written incorrectly;
 - a script declares a feature that its language does not support.
 
@@ -168,3 +168,4 @@ Each kind page in this section describes its files and settings. The full refere
 - [Hooks](addons/hooks.md) - scripts that react to chat and tool events.
 - [Help pages](addons/help-pages.md) - markdown pages for the help viewer and for agents.
 - [Authoring addons](authoring.md) - how to write addons yourself or ask an agent to write them.
+- [For developers](developers.md) - the icon reference and the other shared format manuals.

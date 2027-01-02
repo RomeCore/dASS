@@ -24,6 +24,7 @@ A pack can also contain an optional `pack.json` file with a display name, descri
 {
   "name": "My Pack",
   "description": "Personal skills and tools.",
+  "icon": "Puzzle",
   "version": "1.0.0",
   "author": "Me",
   "license": "MIT",
@@ -33,6 +34,7 @@ A pack can also contain an optional `pack.json` file with a display name, descri
 ```
 
 - `name` and `description` are shown in the list of packs. If there is no `pack.json` file, the folder name is used as the pack name.
+- `icon` is the icon shown next to the pack name in the list of packs and on the pack group card in an addon list. The value is an icon name from Material Icons, for example `Puzzle` or `Wrench`. Without it the pack shows the generic pack icon. The value form and the icon packs are described in [Icons](../developers/icons.md).
 - `author`, `version`, `compatibility` and `license` are shown as pack information.
 - `tags` are shown on the pack and can be used to search for it.
 - If the file exists but cannot be read, the pack is marked **Invalid manifest** in the list and the folder name is used instead of the name from the file.

@@ -38,8 +38,9 @@ This page lists the fields that every addon kind understands. Fields that belong
 | `title`, `display-name` | A human-friendly name shown in the interface instead of the technical `name`. Both are localized display strings; if both are present, `display-name` is used. |
 | `display-description` | A human-friendly description shown in the interface on the card instead of the plain `description`. Localized the same way as `display-name`. |
 | `category` | A category name used to group the addon in the interface (for example `Filesystem` or `Skills`). |
+| `category-icon` | The icon shown for the category the addon belongs to: the group card of the category in an addon list and the category chip on the card. The value is an icon reference - see [Icons](../developers/icons.md). When several addons of one category declare different icons, the one declared by the most addons is shown; a tie goes to the first one declared. |
 | `tags` | Words for search and filtering. Write them as a YAML list (`tags: [git, release]`) or as a single string separated by spaces. |
-| `icon` | The icon shown on the addon card. The value is an icon name from Material Icons, for example `Cards` or `Wrench`. An unknown icon name produces a diagnostic. |
+| `icon` | The icon shown on the addon card. The value is an icon reference: a Material Icons name such as `Cards` or `Wrench`, or `path:<svg path data>` for a custom glyph. An unknown name is not a diagnostic - the icon renders as the fallback glyph. See [Icons](../developers/icons.md). |
 | `order` | A number that sorts addons in lists. Smaller values go first. |
 | `aliases` | Alternative names for the addon. For commands they become alternative command tokens; for other kinds they help model search to find the addon. |
 
@@ -150,7 +151,6 @@ When a file cannot be read or a field is wrong, the addon card shows a diagnosti
 | Missing Frontmatter Description | The frontmatter exists but `description` is missing. |
 | Name/Directory Mismatch / Name/File Mismatch | The `name` field does not match the folder or file name. |
 | Invalid Name Format | The name contains characters that are not allowed. |
-| Invalid Icon Format | The `icon` value is not a known icon name. |
 | Invalid Parameter Schema | The `params-schema` block has errors, such as a slider without `min`/`max`, a list without `items` or an object without `properties`. |
 
 ## See also

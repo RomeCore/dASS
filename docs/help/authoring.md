@@ -69,3 +69,4 @@ After you write or change an addon file:
 - [Common frontmatter fields](authoring/frontmatter.md) - fields that every addon kind understands.
 - [Addons](addons.md) - what addons are and how to configure them.
 - [Addon packs](addons/packs.md) - where packs are kept.
+- [For developers](developers.md) - the shared formats an addon file refers to, starting with the [icon reference](developers/icons.md).

@@ -87,7 +87,7 @@ The body receives:
 **Lua (AsyncLua)** - in-process, `await` works:
 
 - `print(...)` adds an output line; `return` returns the tool result.
-- `dass.tool.current_call()` returns the `tool_call` handle of the running call (or `nil` outside a call) and allows live output: `call:write(...)`, `call.status_icon = icon`, `call.status_title = title`, `call.progress = current` (`call.progress_min`/`call.progress_max` for the range), `call.use_markdown = true`, `call:complete(true)`.
+- `dass.tool.current_call()` returns the `tool_call` handle of the running call (or `nil` outside a call) and allows live output: `call:write(...)`, `call.status_icon = icon` (an icon reference - see [Icons](../developers/icons.md)), `call.status_title = title`, `call.progress = current` (`call.progress_min`/`call.progress_max` for the range), `call.use_markdown = true`, `call:complete(true)`.
 - A runtime error becomes a failed tool result with the error message.
 - Lua has no stdout channel and no terminal, so `json-output` and `run-terminal` are refused for Lua files.
 
