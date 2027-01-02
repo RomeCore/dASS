@@ -10,6 +10,7 @@ using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.Loading;
 using LLMDesktopAssistant.Addons.Management;
 using LLMDesktopAssistant.Utils;
+using Material.Icons;
 
 namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 {
@@ -44,6 +45,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-write_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-write_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.FileDirectoryCreate | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
 				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,

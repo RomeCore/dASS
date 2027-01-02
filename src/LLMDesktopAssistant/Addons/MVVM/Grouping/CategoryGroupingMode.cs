@@ -25,5 +25,9 @@ namespace LLMDesktopAssistant.Addons.MVVM.Grouping
 			Title = addon.CategoryKey ?? Locale.GetKey("card.group.uncategorized"),
 			Icon = MaterialIconKind.FolderOutline
 		};
+
+		/// <inheritdoc/>
+		public override VisualIconKind? GetGroupIcon(IReadOnlyList<TAddon> addons) =>
+			base.GetGroupIcon(addons) ?? MaterialIconKind.FolderOutline;
 	}
 }

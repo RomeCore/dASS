@@ -52,6 +52,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-apply_diff"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-apply_diff"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
 				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,

@@ -45,6 +45,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-status"),
 				DescriptionKey = Locale.GetKey("tool.description.web-status"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.InternetAccess
 			});
 
@@ -57,6 +58,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-request"),
 				DescriptionKey = Locale.GetKey("tool.description.web-request"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.InternetAccess
 			});
 
@@ -71,6 +73,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-download"),
 				DescriptionKey = Locale.GetKey("tool.description.web-download"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.FileDirectoryCreate | ToolBehaviour.FileEdit | ToolBehaviour.InternetAccess |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});

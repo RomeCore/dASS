@@ -44,6 +44,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-search_get_engines"),
 				DescriptionKey = Locale.GetKey("tool.description.web-search_get_engines"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.None
 			});
 
@@ -60,6 +61,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-search"),
 				DescriptionKey = Locale.GetKey("tool.description.web-search"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.InternetAccess
 			});
 		}

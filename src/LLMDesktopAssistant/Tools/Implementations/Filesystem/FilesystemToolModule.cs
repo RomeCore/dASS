@@ -44,6 +44,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-get_file_info"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-get_file_info"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileRead | ToolBehaviour.AccessOutsideWorkdir
 			});
 
@@ -57,6 +58,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-read_binary_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-read_binary_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileRead | ToolBehaviour.AccessOutsideWorkdir
 			});
 
@@ -70,6 +72,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-read_document_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-read_document_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileRead | ToolBehaviour.AccessOutsideWorkdir
 			});
 
@@ -83,6 +86,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-write_binary_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-write_binary_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileDirectoryCreate | ToolBehaviour.FileEdit |
 					ToolBehaviour.AccessOutsideWorkdir | ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
@@ -97,6 +101,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-create_directory"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-create_directory"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileDirectoryCreate | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
@@ -113,6 +118,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-delete_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-delete_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileDelete,
 				PossibleBehaviour = ToolBehaviour.FileDelete | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
@@ -128,6 +134,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-delete_directory"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-delete_directory"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.DirectoryDelete | ToolBehaviour.FileDelete | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
@@ -142,6 +149,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-copy_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-copy_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileDirectoryCreate | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
@@ -156,6 +164,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-copy_directory"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-copy_directory"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileDirectoryCreate | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
@@ -170,6 +179,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-rename_file"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-rename_file"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});
@@ -184,6 +194,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-move_directory"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-move_directory"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.DirectoryEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit
 			});

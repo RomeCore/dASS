@@ -104,6 +104,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Scripting
 				NameKey = Locale.GetKey("tool.name.lua-execute"),
 				DescriptionKey = Locale.GetKey("tool.description.lua-execute"),
 				CategoryKey = Locale.GetConstKey("Lua"),
+				CategoryIcon = MaterialIconKind.ScriptTextOutline,
 				DefaultExpectedBehaviour = ToolBehaviour.PossiblyUnexpected
 			});
 		}

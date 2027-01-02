@@ -467,7 +467,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				var builder = (GroupBuilder)entry;
 				var groupCard = _factory.CreateGroup(new AddonGroupCardContext<TAddon, TChange>
 				{
-					Key = builder.Key,
+					Key = builder.Key.WithIcon(mode.GetGroupIcon(builder.Addons)),
 					Addons = [.. builder.Addons],
 					Children = [.. builder.Children],
 					Services = _services,

@@ -517,33 +517,42 @@
 									  VerticalAlignment="Center"
 									  Margin="0,0,8,0"/>
 
-							<StackPanel Grid.Column="1"
-										Spacing="2">
-								<TextBlock Text="{Binding Name}"
-										   FontWeight="Bold"/>
-								<Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="4">
-									<Button Grid.Column="0"
-											Command="{Binding #VMRoot.DataContext.OpenPathCommand}"
-											CommandParameter="{Binding Path}"
-											Classes="icon mini"
-											VerticalAlignment="Center"
-											ToolTip.Tip="{loc:Loc env.open_in_explorer}">
-										<ico:VisualIcon Kind="OpenInNew"/>
-									</Button>
-									<TextBlock Grid.Column="1"
-													   Text="{Binding Path}"
-													   FontFamily="Consolas"
-													   FontSize="11"
-													   Opacity="0.7"
-														 VerticalAlignment="Center"
-													   TextWrapping="Wrap"/>
-								</Grid>
-								
-								<TextBlock Text="{Binding Description}"
-										   Opacity="0.7"
-										   TextWrapping="Wrap"
-										   IsVisible="{Binding Description, Converter={StaticResource StringNonEmptyToBooleanConverter}}"/>
-							</StackPanel>
+							<Grid Grid.Column="1"
+								  ColumnDefinitions="Auto,*"
+								  ColumnSpacing="8">
+								<ico:VisualIcon Grid.Column="0"
+												Kind="{Binding Icon}"
+												Foreground="{DynamicResource PrimaryBase}"
+												Width="20" Height="20"
+												VerticalAlignment="Center"/>
+								<StackPanel Grid.Column="1"
+											Spacing="2">
+									<TextBlock Text="{Binding Name}"
+											   FontWeight="Bold"/>
+									<Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="4">
+										<Button Grid.Column="0"
+												Command="{Binding #VMRoot.DataContext.OpenPathCommand}"
+												CommandParameter="{Binding Path}"
+												Classes="icon mini"
+												VerticalAlignment="Center"
+												ToolTip.Tip="{loc:Loc env.open_in_explorer}">
+											<ico:VisualIcon Kind="OpenInNew"/>
+										</Button>
+										<TextBlock Grid.Column="1"
+														   Text="{Binding Path}"
+														   FontFamily="Consolas"
+														   FontSize="11"
+														   Opacity="0.7"
+														   VerticalAlignment="Center"
+														   TextWrapping="Wrap"/>
+									</Grid>
+
+									<TextBlock Text="{Binding Description}"
+											   Opacity="0.7"
+											   TextWrapping="Wrap"
+											   IsVisible="{Binding Description, Converter={StaticResource StringNonEmptyToBooleanConverter}}"/>
+								</StackPanel>
+							</Grid>
 
 							<StackPanel Grid.Column="2"
 										Spacing="2"

@@ -128,6 +128,8 @@ The card icon comes from the descriptor, so do not repeat it in every status: se
 
 Localized strings follow the existing shape: `tool.name.<tool>`, `tool.description.<tool>`, `tool.category.<category>` and `tool.status.<tool>.<key>` in `src/LLMDesktopAssistant/Localization/Resources/{iv,ru-RU}/tools.loc` (the file's namespace is `tool`, so the key there is `status.<tool>.<key>`). Read them with `Locale.GetKey(key) -> LocaleKeyBase` for the descriptor and `Locale.Get(key) -> string` / `Locale.Format(format, args...) -> string` for a status.
 
+`CategoryIcon` sits next to `CategoryKey` and is set in the same initializer. It is a `VisualIconKind`: a Material name such as `FolderCog`, or a `path:` glyph (the shared icon reference is the `developers/icons` help page). A category is only a name, so the addon list takes the icon most of the addons of that category declare - a tool that sets `CategoryKey` and skips `CategoryIcon` contributes nothing to that choice.
+
 ## Status markup
 
 The status renders through `InlineMarkup` (`src/LLMDesktopAssistant/Controls/Text/InlineMarkup.cs`), which is not Markdown. The whole grammar:
@@ -183,16 +185,16 @@ A tool with none of these is still a valid tool: it declares `DefaultExpectedBeh
 ### 4. Write it, keeping the three audiences apart
 
 - the model's text: description, argument descriptions, result content - English hardcode
-- the user's text: status, tool name, category - locale
+- the user's text: status, tool name, category - locale, plus the category icon (`CategoryIcon`)
 - the gate's data: behaviours, decisions, sync keys - derived, never rebuilt from the empty set
 
 *Done when:* the project builds and no status is written with `MarkdownEscape`.
 
 ### 5. Check the card facts
 
-The addon card is built from the descriptor alone. An icon, a `PossibleBehaviour`, a category key and a description key are what the user gets to see and toggle; a missing one is a blank card, not a runtime error.
+The addon card is built from the descriptor alone. An icon, a `PossibleBehaviour`, a category key with its `CategoryIcon` and a description key are what the user gets to see and toggle; a missing one is a blank card, not a runtime error.
 
-*Done when:* the icon is set, the envelope covers every behaviour the code can produce, and the card's toggles would make sense to someone who has not read the module.
+*Done when:* the icon is set, `CategoryIcon` is set next to `CategoryKey`, the envelope covers every behaviour the code can produce, and the card's toggles would make sense to someone who has not read the module.
 
 ### 6. Report the diff against the model
 

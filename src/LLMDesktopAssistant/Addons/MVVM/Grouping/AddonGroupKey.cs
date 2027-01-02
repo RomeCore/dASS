@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using LLMDesktopAssistant.Localization;
 using Material.Icons;
 
@@ -21,13 +20,25 @@ namespace LLMDesktopAssistant.Addons.MVVM.Grouping
 		public required LocaleKeyBase Title { get; init; }
 
 		/// <summary>
+		/// Gets the optional description of the group, shown under the title of the group card (the location of a
+		/// pack, for example).
+		/// </summary>
+		public LocaleKeyBase? Description { get; init; }
+
+		/// <summary>
 		/// Gets the icon of the group.
 		/// </summary>
 		public VisualIconKind? Icon { get; init; }
 
 		/// <summary>
-		/// Gets the brush of the group name prefix, if any.
+		/// Gets a copy of the key with the icon replaced by the one resolved for the assembled group.
 		/// </summary>
-		public IBrush? Brush { get; init; }
+		public AddonGroupKey WithIcon(VisualIconKind? icon) => new()
+		{
+			Id = Id,
+			Title = Title,
+			Description = Description,
+			Icon = icon
+		};
 	}
 }

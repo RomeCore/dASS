@@ -83,6 +83,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				NameKey = Locale.GetKey("tool.name.addon-search"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-search"),
 				CategoryKey = Locale.GetKey("tool.category.addons"),
+				CategoryIcon = MaterialIconKind.Puzzle,
 				DefaultExpectedBehaviour = ToolBehaviour.None,
 				ModifyArgumentSchema = ModifyArgumentSchema
 			});
@@ -96,6 +97,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				NameKey = Locale.GetKey("tool.name.addon-list_available"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-list_available"),
 				CategoryKey = Locale.GetKey("tool.category.addons"),
+				CategoryIcon = MaterialIconKind.Puzzle,
 				DefaultExpectedBehaviour = ToolBehaviour.None,
 				ModifyArgumentSchema = ModifyArgumentSchema
 			});
@@ -112,6 +114,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				NameKey = Locale.GetKey("tool.name.addon-info"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-info"),
 				CategoryKey = Locale.GetKey("tool.category.addons"),
+				CategoryIcon = MaterialIconKind.Puzzle,
 				DefaultExpectedBehaviour = ToolBehaviour.None
 			});
 		}

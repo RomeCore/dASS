@@ -38,8 +38,13 @@ namespace LLMDesktopAssistant.Addons.MVVM.Grouping
 			{
 				Id = $"pack:{pack.Path}",
 				Title = pack.NameKey,
-				Icon = MaterialIconKind.PackageVariant
+				Description = pack.DescriptionKey ?? Locale.GetConstKey(pack.Path),
+				Icon = pack.Icon ?? MaterialIconKind.PackageVariant
 			};
 		}
+
+		/// <inheritdoc/>
+		public override VisualIconKind? GetGroupIcon(IReadOnlyList<TAddon> addons) =>
+			addons.FirstOrDefault()?.SourcePack?.Icon ?? MaterialIconKind.PackageVariant;
 	}
 }

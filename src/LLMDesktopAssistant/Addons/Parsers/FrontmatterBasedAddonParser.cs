@@ -352,6 +352,10 @@ namespace LLMDesktopAssistant.Addons.Parsers
 				if (frontmatterDocument.TryRequest("category", ref diagnostic, out LocaleKeyBase category))
 					result.CategoryKey = category;
 
+				if (frontmatterDocument.TryRequest("category-icon", ref diagnostic, out string categoryIconStr)
+					&& VisualIconKind.TryParse(categoryIconStr, out var categoryIcon))
+					result.CategoryIcon = categoryIcon;
+
 				result.AdditionalProperties = frontmatterDocument.GetAdditionalProperties();
 			}
 			else

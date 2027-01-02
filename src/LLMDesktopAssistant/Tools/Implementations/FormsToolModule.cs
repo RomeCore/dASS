@@ -6,6 +6,7 @@ using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.LLM.Services;
 using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Tools.Execution.Support;
+using Material.Icons;
 
 namespace LLMDesktopAssistant.Tools.Implementations;
 
@@ -31,6 +32,7 @@ public class FormsToolModule : ToolModule
 			NameKey = Locale.GetKey("tool.name.forms-confirm"),
 			DescriptionKey = Locale.GetKey("tool.description.forms-confirm"),
 			CategoryKey = Locale.GetKey("tool.category.forms"),
+			CategoryIcon = MaterialIconKind.FormTextbox,
 			DefaultExpectedBehaviour = ToolBehaviour.UserInteraction
 		});
 
@@ -44,6 +46,7 @@ public class FormsToolModule : ToolModule
 			NameKey = Locale.GetKey("tool.name.forms-choice"),
 			DescriptionKey = Locale.GetKey("tool.description.forms-choice"),
 			CategoryKey = Locale.GetKey("tool.category.forms"),
+			CategoryIcon = MaterialIconKind.FormTextbox,
 			DefaultExpectedBehaviour = ToolBehaviour.UserInteraction
 		});
 
@@ -57,6 +60,7 @@ public class FormsToolModule : ToolModule
 			NameKey = Locale.GetKey("tool.name.forms-input"),
 			DescriptionKey = Locale.GetKey("tool.description.forms-input"),
 			CategoryKey = Locale.GetKey("tool.category.forms"),
+			CategoryIcon = MaterialIconKind.FormTextbox,
 			DefaultExpectedBehaviour = ToolBehaviour.UserInteraction
 		});
 
@@ -70,6 +74,7 @@ public class FormsToolModule : ToolModule
 			NameKey = Locale.GetKey("tool.name.forms-file_picker"),
 			DescriptionKey = Locale.GetKey("tool.description.forms-file_picker"),
 			CategoryKey = Locale.GetKey("tool.category.forms"),
+			CategoryIcon = MaterialIconKind.FormTextbox,
 			DefaultExpectedBehaviour = ToolBehaviour.UserInteraction | ToolBehaviour.DirectoryRead
 		});
 	}

@@ -25,7 +25,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Lists all working directories configured for the current chat session.",
 				NameKey = Locale.GetKey("tool.name.wd-list"),
 				DescriptionKey = Locale.GetKey("tool.description.wd-list"),
-				CategoryKey = Locale.GetKey("tool.category.workdir")
+				CategoryKey = Locale.GetKey("tool.category.workdir"),
+				CategoryIcon = MaterialIconKind.FolderOpen
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -37,6 +38,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.wd-switch"),
 				DescriptionKey = Locale.GetKey("tool.description.wd-switch"),
 				CategoryKey = Locale.GetKey("tool.category.workdir"),
+				CategoryIcon = MaterialIconKind.FolderOpen,
 				DefaultExpectedBehaviour = ToolBehaviour.WorkdirChange,
 				StaticSyncKeys = [new(ToolSyncKeyKind.AllFiles, string.Empty, ToolSyncAccess.Write)]
 			});

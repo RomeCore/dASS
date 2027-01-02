@@ -9,6 +9,7 @@ using LLMDesktopAssistant.Services;
 using LLMDesktopAssistant.Services.Instances;
 using LLMDesktopAssistant.Settings.Application;
 using LLMDesktopAssistant.Utils;
+using Material.Icons;
 
 namespace LLMDesktopAssistant.LLM.MVVM.Settings;
 
@@ -568,6 +569,11 @@ public class AddonPackItemViewModel : NotifyPropertyChanged
 	/// Gets the pack path.
 	/// </summary>
 	public string Path => Pack.Path;
+
+	/// <summary>
+	/// Gets the icon of the pack: the one its manifest declares, or the generic pack glyph.
+	/// </summary>
+	public VisualIconKind Icon => Pack.Icon ?? MaterialIconKind.PackageVariant;
 
 	/// <summary>
 	/// Gets the localized source display name.

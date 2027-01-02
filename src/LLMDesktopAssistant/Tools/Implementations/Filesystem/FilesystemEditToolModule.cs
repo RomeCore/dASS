@@ -101,6 +101,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-edit"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-edit"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileEdit | ToolBehaviour.AccessOutsideWorkdir |
 					ToolBehaviour.AddonPackEdit | ToolBehaviour.PromptEdit | ToolBehaviour.ScriptEdit,
 				InitializedDecisions = ToolPolicyDecision.Approve | ToolPolicyDecision.Ask,

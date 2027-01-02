@@ -50,6 +50,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-grep"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-grep"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileRead,
 				PossibleBehaviour = ToolBehaviour.FileRead | ToolBehaviour.DirectoryRead |
 					ToolBehaviour.AccessOutsideWorkdir

@@ -70,6 +70,7 @@ namespace LLMDesktopAssistant.Addons.Loading
 					var manifest = JsonNode.Parse(contents);
 
 					string? name = null, description = null;
+					VisualIconKind? icon = null;
 					var metadataBuilder = ImmutableDictionary.CreateBuilder<AddonMetadataType, string>();
 					var additionalMetadataBuilder = ImmutableDictionary.CreateBuilder<string, string>();
 					var tagsBuilder = ImmutableHashSet.CreateBuilder<string>();
@@ -112,6 +113,11 @@ namespace LLMDesktopAssistant.Addons.Loading
 								description = valueStr;
 								break;
 
+							case "icon":
+								if (VisualIconKind.TryParse(valueStr, out var parsedIcon))
+									icon = parsedIcon;
+								break;
+
 							case "author":
 								metadataBuilder.Add(AddonMetadataType.Author, valueStr);
 								break;
@@ -138,6 +144,7 @@ namespace LLMDesktopAssistant.Addons.Loading
 					{
 						Name = name ?? defaultName,
 						Description = description,
+						Icon = icon,
 						Path = packDirectoryPath,
 						Source = source,
 						IsConfigurable = isConfigurable,

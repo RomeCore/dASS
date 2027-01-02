@@ -42,6 +42,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Filesystem
 				NameKey = Locale.GetKey("tool.name.fs-read_entry"),
 				DescriptionKey = Locale.GetKey("tool.description.fs-read_entry"),
 				CategoryKey = Locale.GetKey("tool.category.filesystem"),
+				CategoryIcon = MaterialIconKind.FolderCog,
 				DefaultExpectedBehaviour = ToolBehaviour.FileRead | ToolBehaviour.DirectoryRead | ToolBehaviour.AccessOutsideWorkdir
 			});
 		}

@@ -105,7 +105,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			{
 				Icon = context.Key.Icon ?? TypeIcon,
 				Name = context.Key.Title,
-				NamePrefixBrush = context.Key.Brush,
+				Description = context.Key.Description,
 				ResetCommand = new RelayCommand(() => ResetVisibleChildren(context.Children))
 			};
 
@@ -256,7 +256,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			elements.Add(new AddonCardChip
 			{
 				Order = order,
-				Icon = MaterialIconKind.FolderOutline,
+				Icon = context.Addon.CategoryIcon ?? MaterialIconKind.FolderOutline,
 				Label = category,
 				ToolTip = Locale.GetKey("card.category")
 			});
@@ -627,10 +627,13 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		};
 
 		/// <summary>
-		/// Gets the localized label of the source the addon was loaded from.
+		/// Gets the localized label of the source the addon was loaded from: the name of the pack where there is
+		/// one, so a card of a pack says which pack it comes from instead of just saying that it has a pack.
 		/// </summary>
 		protected static LocaleKeyBase GetSourceLabel(TAddon addon) =>
-			Locale.GetKey($"card.source.{addon.AddonSource.ToString().ToLowerInvariant()}");
+			addon.AddonSource is AddonSource.Pack && addon.SourcePack is { } pack
+				? pack.NameKey
+				: Locale.GetKey($"card.source.{addon.AddonSource.ToString().ToLowerInvariant()}");
 
 		private static VisualIconKind GetMetadataIcon(AddonMetadataType type) => type switch
 		{

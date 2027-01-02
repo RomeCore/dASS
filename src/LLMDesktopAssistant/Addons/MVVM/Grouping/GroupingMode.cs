@@ -58,5 +58,29 @@ namespace LLMDesktopAssistant.Addons.MVVM.Grouping
 		/// the addon (its card is shown on the top level of the list).
 		/// </summary>
 		public abstract AddonGroupKey? GetGroupKey(TAddon addon);
+
+		/// <summary>
+		/// Gets the icon of a group assembled from its addons: the icon the most addons declare, the first
+		/// declared one when the counts are equal, and <see langword="null"/> when none declares any.
+		/// </summary>
+		public virtual VisualIconKind? GetGroupIcon(IReadOnlyList<TAddon> addons)
+		{
+			VisualIconKind? best = null;
+			var bestCount = 0;
+
+			foreach (var declared in addons
+				.Where(addon => addon.CategoryIcon is not null)
+				.GroupBy(addon => addon.CategoryIcon!.Value))
+			{
+				var count = declared.Count();
+				if (count <= bestCount)
+					continue;
+
+				best = declared.Key;
+				bestCount = count;
+			}
+
+			return best;
+		}
 	}
 }

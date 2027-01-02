@@ -6,6 +6,7 @@ using LLMDesktopAssistant.Calculation.Ast;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Tools.Execution.Domain;
 using LLMDesktopAssistant.Tools.Execution.Support;
+using Material.Icons;
 using RCParsing;
 
 namespace LLMDesktopAssistant.Tools.Implementations
@@ -52,7 +53,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					""",
 				NameKey = Locale.GetKey("tool.name.math-calculate"),
 				DescriptionKey = Locale.GetKey("tool.description.math-calculate"),
-				CategoryKey = Locale.GetKey("tool.category.mathematics")
+				CategoryKey = Locale.GetKey("tool.category.mathematics"),
+				CategoryIcon = MaterialIconKind.Calculator
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -76,7 +78,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					""",
 				NameKey = Locale.GetKey("tool.name.math-solve"),
 				DescriptionKey = Locale.GetKey("tool.description.math-solve"),
-				CategoryKey = Locale.GetKey("tool.category.mathematics")
+				CategoryKey = Locale.GetKey("tool.category.mathematics"),
+				CategoryIcon = MaterialIconKind.Calculator
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -98,7 +101,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					""",
 				NameKey = Locale.GetKey("tool.name.math-solve_complex"),
 				DescriptionKey = Locale.GetKey("tool.description.math-solve_complex"),
-				CategoryKey = Locale.GetKey("tool.category.mathematics")
+				CategoryKey = Locale.GetKey("tool.category.mathematics"),
+				CategoryIcon = MaterialIconKind.Calculator
 			});
 		}
 

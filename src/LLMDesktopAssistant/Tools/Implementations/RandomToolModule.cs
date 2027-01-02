@@ -24,7 +24,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Generates a globally unique identifier (GUID).",
 				NameKey = Locale.GetKey("tool.name.random-guid"),
 				DescriptionKey = Locale.GetKey("tool.description.random-guid"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -34,7 +35,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Generates a random integer number.",
 				NameKey = Locale.GetKey("tool.name.random-integer"),
 				DescriptionKey = Locale.GetKey("tool.description.random-integer"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -44,7 +46,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Generates a random floating-point number.",
 				NameKey = Locale.GetKey("tool.name.random-float"),
 				DescriptionKey = Locale.GetKey("tool.description.random-float"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -54,7 +57,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Simulates flipping a coin. Returns 'Heads' or 'Tails'.",
 				NameKey = Locale.GetKey("tool.name.random-coin_flip"),
 				DescriptionKey = Locale.GetKey("tool.description.random-coin_flip"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -64,7 +68,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Simulates a chance check with a given probability. Returns 'Success' or 'Failure'.",
 				NameKey = Locale.GetKey("tool.name.random-check_chance"),
 				DescriptionKey = Locale.GetKey("tool.description.random-check_chance"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -81,7 +86,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 					""",
 				NameKey = Locale.GetKey("tool.name.random-dice"),
 				DescriptionKey = Locale.GetKey("tool.description.random-dice"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -91,7 +97,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Selects a random item from a provided list.",
 				NameKey = Locale.GetKey("tool.name.random-items_from_list"),
 				DescriptionKey = Locale.GetKey("tool.description.random-items_from_list"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -101,7 +108,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Returns a shuffled version of a provided list.",
 				NameKey = Locale.GetKey("tool.name.random-shuffle_list"),
 				DescriptionKey = Locale.GetKey("tool.description.random-shuffle_list"),
-				CategoryKey = Locale.GetKey("tool.category.random")
+				CategoryKey = Locale.GetKey("tool.category.random"),
+				CategoryIcon = MaterialIconKind.Dice5
 			});
 		}
 

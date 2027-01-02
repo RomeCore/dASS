@@ -54,6 +54,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.attach-read_image"),
 				DescriptionKey = Locale.GetKey("tool.description.attach-read_image"),
 				CategoryKey = Locale.GetKey("tool.category.attachments"),
+				CategoryIcon = MaterialIconKind.Paperclip,
 				DefaultExpectedBehaviour = ToolBehaviour.FileRead | ToolBehaviour.AccessOutsideWorkdir
 			});
 
@@ -68,6 +69,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.attach-describe_image"),
 				DescriptionKey = Locale.GetKey("tool.description.attach-describe_image"),
 				CategoryKey = Locale.GetKey("tool.category.attachments"),
+				CategoryIcon = MaterialIconKind.Paperclip,
 				DefaultExpectedBehaviour = ToolBehaviour.AgentExecution | ToolBehaviour.LongRunningTask |
 					ToolBehaviour.FileRead | ToolBehaviour.AccessOutsideWorkdir
 			});

@@ -62,6 +62,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Addons
 				NameKey = Locale.GetKey("tool.name.addon-use"),
 				DescriptionKey = Locale.GetKey("tool.description.addon-use"),
 				CategoryKey = Locale.GetKey("tool.category.addons"),
+				CategoryIcon = MaterialIconKind.Puzzle,
 				DefaultExpectedBehaviour = ToolBehaviour.None
 			});
 		}

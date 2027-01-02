@@ -15,6 +15,12 @@ namespace LLMDesktopAssistant.Addons
 		public string? Description { get; init; }
 
 		/// <summary>
+		/// The icon of the addon pack, declared by the manifest. When it is not set, the pack list and the group
+		/// card of the pack fall back to the generic pack glyph.
+		/// </summary>
+		public VisualIconKind? Icon { get; init; }
+
+		/// <summary>
 		/// The path to the addon pack. This is the full path to the folder containing the addon pack.
 		/// Used for identifying the addon pack.
 		/// </summary>

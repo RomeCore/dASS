@@ -41,7 +41,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 				DefaultExpectedBehaviour = ToolBehaviour.SemanticMemoryWrite,
 				NameKey = Locale.GetKey("tool.name.memory-store_fact"),
 				DescriptionKey = Locale.GetKey("tool.description.memory-store_fact"),
-				CategoryKey = Locale.GetKey("tool.category.memory")
+				CategoryKey = Locale.GetKey("tool.category.memory"),
+				CategoryIcon = MaterialIconKind.Brain
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -55,7 +56,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 				DefaultExpectedBehaviour = ToolBehaviour.SemanticMemoryRead,
 				NameKey = Locale.GetKey("tool.name.memory-retrieve_fact"),
 				DescriptionKey = Locale.GetKey("tool.description.memory-retrieve_fact"),
-				CategoryKey = Locale.GetKey("tool.category.memory")
+				CategoryKey = Locale.GetKey("tool.category.memory"),
+				CategoryIcon = MaterialIconKind.Brain
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -70,7 +72,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 				DefaultExpectedBehaviour = ToolBehaviour.SemanticMemoryDelete,
 				NameKey = Locale.GetKey("tool.name.memory-forget_fact"),
 				DescriptionKey = Locale.GetKey("tool.description.memory-forget_fact"),
-				CategoryKey = Locale.GetKey("tool.category.memory")
+				CategoryKey = Locale.GetKey("tool.category.memory"),
+				CategoryIcon = MaterialIconKind.Brain
 			});
 		}
 

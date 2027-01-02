@@ -48,7 +48,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				DefaultExpectedBehaviour = ToolBehaviour.None,
 				NameKey = Locale.GetKey("tool.name.db-list"),
 				DescriptionKey = Locale.GetKey("tool.description.db-list"),
-				CategoryKey = Locale.GetKey("tool.category.database")
+				CategoryKey = Locale.GetKey("tool.category.database"),
+				CategoryIcon = MaterialIconKind.DatabaseCog
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -63,6 +64,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.db-switch"),
 				DescriptionKey = Locale.GetKey("tool.description.db-switch"),
 				CategoryKey = Locale.GetKey("tool.category.database"),
+				CategoryIcon = MaterialIconKind.DatabaseCog,
 				ModifyArgumentSchema = (name, schema) =>
 				{
 					if (name != "connectorType")
@@ -84,7 +86,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				DefaultExpectedBehaviour = ToolBehaviour.DatabaseRead,
 				NameKey = Locale.GetKey("tool.name.db-schema"),
 				DescriptionKey = Locale.GetKey("tool.description.db-schema"),
-				CategoryKey = Locale.GetKey("tool.category.database")
+				CategoryKey = Locale.GetKey("tool.category.database"),
+				CategoryIcon = MaterialIconKind.DatabaseCog
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -99,7 +102,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				DefaultExpectedBehaviour = ToolBehaviour.DatabaseRead | ToolBehaviour.DatabaseChange,
 				NameKey = Locale.GetKey("tool.name.db-execute"),
 				DescriptionKey = Locale.GetKey("tool.description.db-execute"),
-				CategoryKey = Locale.GetKey("tool.category.database")
+				CategoryKey = Locale.GetKey("tool.category.database"),
+				CategoryIcon = MaterialIconKind.DatabaseCog
 			});
 		}
 

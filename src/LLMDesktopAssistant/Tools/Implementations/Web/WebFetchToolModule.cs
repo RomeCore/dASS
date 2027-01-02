@@ -36,6 +36,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-fetch"),
 				DescriptionKey = Locale.GetKey("tool.description.web-fetch"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.InternetAccess,
 				ModifyArgumentSchema = RemoveUnsupportedArguments
 			});
@@ -49,6 +50,7 @@ namespace LLMDesktopAssistant.Tools.Implementations.Web
 				NameKey = Locale.GetKey("tool.name.web-parse"),
 				DescriptionKey = Locale.GetKey("tool.description.web-parse"),
 				CategoryKey = Locale.GetKey("tool.category.web"),
+				CategoryIcon = MaterialIconKind.Web,
 				DefaultExpectedBehaviour = ToolBehaviour.InternetAccess,
 				ModifyArgumentSchema = RemoveUnsupportedArguments
 			});

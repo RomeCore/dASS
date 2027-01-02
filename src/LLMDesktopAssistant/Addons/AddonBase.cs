@@ -170,6 +170,17 @@ namespace LLMDesktopAssistant.Addons
 			set => SetProperty(ref field, value);
 		}
 
+		/// <summary>
+		/// The icon the addon declares for its category. A category is only a name, so the icon comes from the
+		/// addons that declare one: the group takes the icon most of them declare.
+		/// </summary>
+		[NotFrozen]
+		public VisualIconKind? CategoryIcon
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
 		// ===================================
 		// === Directories and paths       ===
 		// ===================================

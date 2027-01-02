@@ -83,6 +83,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.agent-call"),
 				DescriptionKey = Locale.GetKey("tool.description.agent-call"),
 				CategoryKey = Locale.GetKey("tool.category.agents"),
+				CategoryIcon = MaterialIconKind.Robot,
 				DefaultExpectedBehaviour = ToolBehaviour.AgentExecution | ToolBehaviour.LongRunningTask |
 					ToolBehaviour.FileRead
 			});
@@ -97,6 +98,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.agent-callsub"),
 				DescriptionKey = Locale.GetKey("tool.description.agent-callsub"),
 				CategoryKey = Locale.GetKey("tool.category.agents"),
+				CategoryIcon = MaterialIconKind.Robot,
 				DefaultExpectedBehaviour = ToolBehaviour.AgentExecution | ToolBehaviour.LongRunningTask |
 					ToolBehaviour.FileRead
 			});
@@ -110,6 +112,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.agent-task_list"),
 				DescriptionKey = Locale.GetKey("tool.description.agent-task_list"),
 				CategoryKey = Locale.GetKey("tool.category.agents"),
+				CategoryIcon = MaterialIconKind.Robot,
 				DefaultExpectedBehaviour = ToolBehaviour.None
 			});
 
@@ -122,6 +125,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.agent-task_wait"),
 				DescriptionKey = Locale.GetKey("tool.description.agent-task_wait"),
 				CategoryKey = Locale.GetKey("tool.category.agents"),
+				CategoryIcon = MaterialIconKind.Robot,
 				DefaultExpectedBehaviour = ToolBehaviour.LongRunningTask
 			});
 
@@ -135,6 +139,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.agent-task_continue"),
 				DescriptionKey = Locale.GetKey("tool.description.agent-task_continue"),
 				CategoryKey = Locale.GetKey("tool.category.agents"),
+				CategoryIcon = MaterialIconKind.Robot,
 				DefaultExpectedBehaviour = ToolBehaviour.AgentExecution | ToolBehaviour.FileRead
 			});
 
@@ -146,6 +151,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.agent-task_cancel"),
 				DescriptionKey = Locale.GetKey("tool.description.agent-task_cancel"),
 				CategoryKey = Locale.GetKey("tool.category.agents"),
+				CategoryIcon = MaterialIconKind.Robot,
 				DefaultExpectedBehaviour = ToolBehaviour.None
 			});
 		}

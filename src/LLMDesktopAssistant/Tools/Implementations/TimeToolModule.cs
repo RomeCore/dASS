@@ -18,7 +18,8 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				Description = "Gets the current time in the specified timezone.",
 				NameKey = Locale.GetKey("tool.name.time-get"),
 				DescriptionKey = Locale.GetKey("tool.description.time-get"),
-				CategoryKey = Locale.GetKey("tool.category.time")
+				CategoryKey = Locale.GetKey("tool.category.time"),
+				CategoryIcon = MaterialIconKind.ClockOutline
 			});
 
 			AddTool(new ToolInitializationInfo
@@ -29,6 +30,7 @@ namespace LLMDesktopAssistant.Tools.Implementations
 				NameKey = Locale.GetKey("tool.name.time-wait"),
 				DescriptionKey = Locale.GetKey("tool.description.time-wait"),
 				CategoryKey = Locale.GetKey("tool.category.time"),
+				CategoryIcon = MaterialIconKind.ClockOutline,
 				DefaultExpectedBehaviour = ToolBehaviour.LongRunningTask
 			});
 		}

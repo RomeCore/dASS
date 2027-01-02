@@ -43,7 +43,8 @@ namespace LLMDesktopAssistant.Tools.Implementations.Memory
 				DefaultExpectedBehaviour = ToolBehaviour.SemanticMemoryClear,
 				NameKey = Locale.GetKey("tool.name.memory-clear"),
 				DescriptionKey = Locale.GetKey("tool.description.memory-clear"),
-				CategoryKey = Locale.GetKey("tool.category.memory")
+				CategoryKey = Locale.GetKey("tool.category.memory"),
+				CategoryIcon = MaterialIconKind.Brain
 			});
 		}
 
