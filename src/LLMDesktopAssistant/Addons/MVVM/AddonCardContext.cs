@@ -1,4 +1,5 @@
 using LLMDesktopAssistant.Agents;
+using LLMDesktopAssistant.Addons.MVVM.Grouping;
 
 namespace LLMDesktopAssistant.Addons.MVVM
 {
@@ -41,6 +42,16 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// Gets the callback invoked after the addon file was deleted, so that the page can rebuild its list.
 		/// </summary>
 		public Action? OnDeleted { get; init; }
+
+		/// <summary>
+		/// Gets the title of the group the card sits in, or <see langword="null"/> when the card is not held by
+		/// a grouped list.
+		/// </summary>
+		/// <remarks>
+		/// The list assigns it after the context builder returns, so a page that builds its own context does not
+		/// have to wire the grouping in.
+		/// </remarks>
+		public AddonGroupTitleSource? GroupTitle { get; set; }
 
 		/// <summary>
 		/// Gets a value indicating whether the card is allowed to edit the overrides of the addon.

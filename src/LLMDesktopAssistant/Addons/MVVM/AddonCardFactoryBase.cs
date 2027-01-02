@@ -83,6 +83,11 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			AddActions(context, elements);
 			AddTypeActions(context, elements, ActionOrder + 100);
 
+			// Every chip is told which group the card sits in, so a chip naming the same value as the group card
+			// hides itself. No chip declares it: the comparison is between the label and the title.
+			foreach (var chip in elements.OfType<AddonCardChip>())
+				chip.GroupTitle = context.GroupTitle;
+
 			var (namePrefix, namePrefixKind) = GetNamePrefix(context);
 
 			return new AddonCardViewModel(elements)

@@ -156,7 +156,9 @@ namespace LLMDesktopAssistant.Addons.MVVM
 	/// creating them on every keystroke would be a waste. When an <see cref="IAddonSearchService{T}"/> is
 	/// provided, the list is filtered (and ordered) by the relevance of the search service; otherwise the
 	/// plain substring match is used as a fallback. The single cards are shared by every grouping mode:
-	/// switching the mode only rebuilds <see cref="AddonListViewModel.Items"/> and the group cards.
+	/// switching the mode only rebuilds <see cref="AddonListViewModel.Items"/> and the group cards. The title of
+	/// the group each card sits in is pushed to the card as an observable value, so a chip repeating it hides
+	/// itself on a mode switch without the card being rebuilt.
 	/// </remarks>
 	/// <typeparam name="TAddon">The type of the addon shown by the list.</typeparam>
 	/// <typeparam name="TChange">The type of the change (override) object of that addon.</typeparam>
@@ -177,6 +179,8 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		private readonly Dictionary<AddonCardViewModel, string> _groupIds = [];
 		private readonly Dictionary<AddonCardViewModel, ImmutableList<AddonCardViewModel>> _groupChildrenBase = [];
 		private readonly Dictionary<string, bool> _manualExpansion = [];
+
+		private readonly Dictionary<AddonCardViewModel, AddonGroupTitleSource> _groupTitles = [];
 
 		private ImmutableList<(TAddon Addon, AddonCardViewModel Card)> _pairs = [];
 		private bool _updatingGroupState;
@@ -225,11 +229,14 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 			foreach (var (_, card) in _pairs)
 				card.Dispose();
+			_groupTitles.Clear();
 			DisposeGroupCards();
 
 			_pairs = [.. GetAddons().Select(addon =>
 			{
-				var card = _factory.Create(CreateContext(addon));
+				var groupTitle = new AddonGroupTitleSource();
+				var card = _factory.Create(CreateContext(addon, groupTitle));
+				_groupTitles[card] = groupTitle;
 				return (addon, card);
 			})];
 
@@ -271,18 +278,24 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// <summary>
 		/// Creates the context the card of the given addon is built with.
 		/// </summary>
-		protected virtual AddonCardContext<TAddon, TChange> CreateContext(TAddon addon)
+		/// <param name="addon">The addon the card is built for.</param>
+		/// <param name="groupTitle">The observable title of the group the card sits in.</param>
+		protected virtual AddonCardContext<TAddon, TChange> CreateContext(TAddon addon,
+			AddonGroupTitleSource groupTitle)
 		{
-			if (_contextBuilder is not null)
-				return _contextBuilder(this, addon);
+			var context = _contextBuilder is not null
+				? _contextBuilder(this, addon)
+				: new AddonCardContext<TAddon, TChange>
+				{
+					Addon = addon,
+					Services = _services,
+					TagClickCommand = TagClickCommand,
+					OnDeleted = Update
+				};
 
-			return new AddonCardContext<TAddon, TChange>
-			{
-				Addon = addon,
-				Services = _services,
-				TagClickCommand = TagClickCommand,
-				OnDeleted = Update
-			};
+			// A page builds its own context and knows nothing about the grouping, so the list wires it in.
+			context.GroupTitle = groupTitle;
+			return context;
 		}
 
 		/// <summary>
@@ -416,6 +429,10 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			DisposeGroupCards();
 			_itemAddons.Clear();
 
+			// Every card starts ungrouped; a group names its children while its card is built below.
+			foreach (var (_, card) in _pairs)
+				_groupTitles[card].Title = null;
+
 			// A single card ranks by its own addon; a group card is replaced below by the addons it holds.
 			foreach (var (addon, card) in _pairs)
 				_itemAddons[card] = [addon];
@@ -473,6 +490,10 @@ namespace LLMDesktopAssistant.Addons.MVVM
 					Services = _services,
 					Agent = _agent
 				});
+
+				// The children read as their own group card does, so a chip repeating the title hides itself.
+				foreach (var child in builder.Children)
+					_groupTitles[child].Title = builder.Key.Title;
 
 				_groupCards.Add(groupCard);
 				_groupIds.Add(groupCard, builder.Key.Id);
@@ -564,6 +585,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				foreach (var (_, card) in _pairs)
 					card.Dispose();
 
+				_groupTitles.Clear();
 				_pairs = [];
 				Items.Clear();
 			}
