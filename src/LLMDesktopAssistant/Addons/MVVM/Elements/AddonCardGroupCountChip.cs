@@ -6,8 +6,8 @@ using Material.Icons;
 namespace LLMDesktopAssistant.Addons.MVVM.Elements
 {
 	/// <summary>
-	/// The chip of a group card that shows how many children the group has and, while the search query
-	/// hides some of them, how many of them are visible. The chip updates itself live.
+	/// The chip of a group card that shows how many children the group has, how many of them are enabled and,
+	/// while the search query hides some of them, how many of them are visible. The chip updates itself live.
 	/// </summary>
 	public class AddonCardGroupCountChip : AddonCardElementBase, IAddonCardChip
 	{
@@ -23,7 +23,12 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			_children = children;
 
 			foreach (var child in children)
+			{
 				child.PropertyChanged += Child_PropertyChanged;
+
+				if (GetStateChange(child) is INotifyPropertyChanged notifier)
+					notifier.PropertyChanged += State_PropertyChanged;
+			}
 
 			Refresh();
 		}
@@ -64,7 +69,12 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 			if (disposing)
 			{
 				foreach (var child in _children)
+				{
 					child.PropertyChanged -= Child_PropertyChanged;
+
+					if (GetStateChange(child) is INotifyPropertyChanged notifier)
+						notifier.PropertyChanged -= State_PropertyChanged;
+				}
 			}
 		}
 
@@ -74,14 +84,35 @@ namespace LLMDesktopAssistant.Addons.MVVM.Elements
 				Refresh();
 		}
 
+		private void State_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is nameof(IAddonCardEnabledChange.IsEnabled) or nameof(IAddonCardEnabledHiddenChange.IsEnabled))
+				Refresh();
+		}
+
+		private static IAddonCardChange? GetStateChange(AddonCardViewModel child) =>
+			child.Changes.FirstOrDefault(change => change is IAddonCardEnabledChange or IAddonCardEnabledHiddenChange);
+
+		private static bool IsEnabled(AddonCardViewModel child)
+		{
+			if (child.Changes.OfType<IAddonCardEnabledChange>().FirstOrDefault() is { } enabled)
+				return enabled.IsEnabled;
+
+			if (child.Changes.OfType<IAddonCardEnabledHiddenChange>().FirstOrDefault() is { } hidden)
+				return hidden.IsEnabled;
+
+			return true;
+		}
+
 		private void Refresh()
 		{
 			var total = _children.Count;
 			var visible = _children.Count(child => child.IsVisible);
+			var enabled = _children.Count(IsEnabled);
 
 			Label = visible != total
-				? Locale.GetConstKey(Locale.Format("card.group.visible_count", visible, total))
-				: Locale.GetConstKey(Locale.Format("card.group.count", total));
+				? Locale.GetFormattedKey("card.group.visible_count", visible.ToString(), total.ToString(), enabled.ToString())
+				: Locale.GetFormattedKey("card.group.count", total.ToString(), enabled.ToString());
 		}
 	}
 }

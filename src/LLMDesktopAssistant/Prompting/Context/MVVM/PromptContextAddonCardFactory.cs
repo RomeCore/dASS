@@ -28,6 +28,15 @@ namespace LLMDesktopAssistant.Prompting.Context.MVVM
 		}
 
 		/// <inheritdoc/>
+		protected override void AddGroupHeaderChanges(AddonGroupCardContext<PromptContextInfo, PromptContextChange> context,
+			List<IAddonCardElement> elements)
+		{
+			// A prompt context has no hidden state, so the group aggregates the enabled state only: the default
+			// aggregate pairs itself with the children's visibility elements, and there are none.
+			elements.Add(new AddonCardGroupEnabledChange(context.Children) { Order = HeaderOrder });
+		}
+
+		/// <inheritdoc/>
 		protected override void AddBlocks(AddonCardContext<PromptContextInfo, PromptContextChange> context,
 			List<IAddonCardElement> elements)
 		{

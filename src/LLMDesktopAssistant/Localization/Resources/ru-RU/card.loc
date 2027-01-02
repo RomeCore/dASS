@@ -52,8 +52,8 @@ footprint.group: Все аддоны этой группы занимают ок
 grouping.flat: Плоский список
 grouping.category: По категориям
 grouping.pack: По пакетам аддонов
-group.count: {0} аддонов
-group.visible_count: {0} из {1}
+group.count: {0} аддонов, {1} включено
+group.visible_count: {0} из {1} аддонов, {2} включено
 group.mixed: Смешанно
 group.uncategorized: Без категории
 group.builtin: Встроенные

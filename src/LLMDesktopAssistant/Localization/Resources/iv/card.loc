@@ -52,8 +52,8 @@ footprint.group: The addons of this group together take about {0} tokens of the 
 grouping.flat: Flat list
 grouping.category: By category
 grouping.pack: By addon pack
-group.count: {0} addons
-group.visible_count: {0} of {1}
+group.count: {0} addons, {1} enabled
+group.visible_count: {0} of {1} addons, {2} enabled
 group.mixed: Mixed
 group.uncategorized: Uncategorized
 group.builtin: Built-in
