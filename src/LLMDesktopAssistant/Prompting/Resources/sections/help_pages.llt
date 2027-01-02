@@ -1,0 +1,52 @@
+@* Help pages section: the paths of the help pages the agent can read with `addon-info`. *@
+
+@template help_pages_system_section
+{
+	@metadata
+	{
+		lang: 'iv'
+	}
+	@if lines
+	{
+		<help_pages>
+			These are the paths of the available help pages - the documentation of dASS itself: how to author addons, which settings exist, how the tools behave.
+			Read a page with the `addon-info` tool by its exact path.
+			@foreach line in lines
+			{
+				- `@line`
+			}
+		</help_pages>
+	}
+}
+
+@template help_pages_system_section_delta
+{
+	@metadata
+	{
+		lang: 'iv'
+	}
+	@if lines
+	{
+		The following help pages are available to you (read one with `addon-info` by its exact path):
+		@foreach line in lines
+		{
+			- `@line`
+		}
+	}
+	@if added
+	{
+		New help pages are now available (read one with `addon-info` by its exact path):
+		@foreach line in added
+		{
+			- `@line`
+		}
+	}
+	@if removed
+	{
+		The following help pages are no longer available:
+		@foreach path in removed
+		{
+			- `@path`
+		}
+	}
+}

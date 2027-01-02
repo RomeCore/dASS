@@ -9,7 +9,7 @@ A **prompt context** is a piece of text that becomes part of the instructions se
 
 There are two kinds of prompt contexts:
 
-- **Built-in sections** ship with the application: the base system prompt and its components, identity (persona and specialization), skills, sub-agents, memory blocks, tools, working directories and the system-reminder explanation. Most are always present; the working-directories section can be switched off for an agent.
+- **Built-in sections** ship with the application: the base system prompt and its components, identity (persona and specialization), skills, sub-agents, memory blocks, tools, working directories, help pages and the system-reminder explanation. Most are always present; the working-directories and help-pages sections can be switched off for an agent.
 - **Scriptable contexts** are files you write. A context script runs when the prompt is built and its output becomes a small section of the prompt. This is useful for information that should be fresh on every request: the current git branch and changed files, the time, a probe of the environment, or project rules you always want the assistant to remember.
 
 A context script is not a tool and not a command. It never appears in the addon tools list, the model cannot call it, and it cannot change the conversation. Its only job is to produce text that the prompt engine places into the request.
@@ -67,14 +67,14 @@ If the name starts with a digit, an underscore is added before it: `1-report` be
 
 A context script has a time limit: **2 seconds** by default, up to 10 seconds when declared. If the script runs longer than the limit, or fails with an error, dASS logs a warning and simply leaves the section out - the request is not broken.
 
-Built-in sections use a different mechanism: they are part of the anchored system prompt and are updated as deltas announced to the model. You do not need to configure them unless you want to turn off the working-directories section for an agent.
+Built-in sections use a different mechanism: they are part of the anchored system prompt and are updated as deltas announced to the model. You do not need to configure them unless you want to turn off the working-directories or help-pages section for an agent.
 
 ### Fixed and modifiable contexts
 
 On the agent's page:
 
 - **Fixed** contexts are always enabled and cannot be turned off. These include the base system prompt, identity, skills, sub-agents, memory blocks, tools and system-reminder sections.
-- **Modifiable** contexts can be switched on or off for each agent - the working-directories section and every scriptable context.
+- **Modifiable** contexts can be switched on or off for each agent - the working-directories section, the help-pages section and every scriptable context.
 
 A switched-off context disappears from the system prompt. A context switched on after the prompt was frozen is announced to the agent as a change.
 

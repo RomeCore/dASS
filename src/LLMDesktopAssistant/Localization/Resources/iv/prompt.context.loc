@@ -11,6 +11,7 @@ name.memory-blocks: Memory blocks
 name.tools: Tools
 name.system-reminder: System reminder
 name.working-directories: Working directories
+name.help-pages: Help pages
 
 description.system-slot: The base system prompt of the agent: the free-form prompt text and the enabled system prompt components.
 description.identity: The identity of the agent: the persona, the specialization and the assistant nickname.
@@ -20,6 +21,7 @@ description.memory-blocks: The memory blocks the agent can read and write throug
 description.tools: The tools the agent may call, with their names, descriptions and argument schemas.
 description.system-reminder: Explains the <system-reminder> tags: how changes of the prompt and of the context are announced to the agent.
 description.working-directories: The folders the agent is allowed to work in and which of them is the active root for relative paths, including the shell, Python, Lua, the addon environment and some templates.
+description.help-pages: The paths of the help pages available to the chat, without descriptions: the documentation of dASS itself, which the agent reads by a path through addon-info.
 
 variability.configdriven: Config-driven
 variability.rare: Rare
