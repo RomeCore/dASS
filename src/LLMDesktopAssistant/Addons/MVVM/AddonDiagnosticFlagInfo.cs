@@ -1,5 +1,3 @@
-using Avalonia.Media;
-
 using LLMDesktopAssistant.Localization;
 using Material.Icons;
 
@@ -17,14 +15,14 @@ public class AddonDiagnosticFlagInfo
 	public AddonDiagnosticCode Flag { get; }
 
 	/// <summary>
-	/// Localized display name for the tooltip.
+	/// The reactive display name of the flag.
 	/// </summary>
-	public string DisplayName { get; }
+	public LocaleKeyBase DisplayName { get; }
 
 	/// <summary>
-	/// Localized description text for the tooltip.
+	/// The reactive description of the flag, or <see langword="null"/> when the flag has none.
 	/// </summary>
-	public string Description { get; }
+	public LocaleKeyBase? Description { get; }
 
 	/// <summary>
 	/// Icon to display for this flag.
@@ -32,18 +30,18 @@ public class AddonDiagnosticFlagInfo
 	public VisualIconKind Icon { get; }
 
 	/// <summary>
-	/// Color associated with this flag's severity/category.
+	/// The severity the chip of this flag is painted with.
 	/// </summary>
-	public IBrush Color { get; }
+	public AddonCardChipSeverity Severity { get; }
 
-	public AddonDiagnosticFlagInfo(AddonDiagnosticCode flag, string displayName, string description,
-		VisualIconKind icon, IBrush color)
+	public AddonDiagnosticFlagInfo(AddonDiagnosticCode flag, LocaleKeyBase displayName, LocaleKeyBase? description,
+		VisualIconKind icon, AddonCardChipSeverity severity)
 	{
 		Flag = flag;
 		DisplayName = displayName;
 		Description = description;
 		Icon = icon;
-		Color = color;
+		Severity = severity;
 	}
 
 	/// <summary>
@@ -51,16 +49,19 @@ public class AddonDiagnosticFlagInfo
 	/// </summary>
 	public static AddonDiagnosticFlagInfo Create(AddonDiagnosticCode flag)
 	{
-		var key = $"addon.diagnostic.{flag.ToString().ToLower()}";
-		var displayName = Locale.Get(key);
-		var description = Locale.Get($"{key}.hint");
+		var key = $"addon.diagnostic.{flag.ToString().ToLowerInvariant()}";
 
-		if (displayName == key || string.IsNullOrEmpty(displayName))
-			displayName = flag.ToString();
-		if (description == $"{key}.hint" || string.IsNullOrEmpty(description))
-			description = string.Empty;
+		// Both texts stay keys instead of strings: the card keeps them for as long as it lives, so a string
+		// would freeze the language the card happened to be built in. A flag without an entry falls back to
+		// its own name, so the chip is never blank.
+		LocaleKeyBase displayName = Locale.TryGet(key) is null
+			? Locale.GetConstKey(flag.ToString())
+			: Locale.GetKey(key);
+		LocaleKeyBase? description = Locale.TryGet($"{key}.hint") is null
+			? null
+			: Locale.GetKey($"{key}.hint");
 
-		return new AddonDiagnosticFlagInfo(flag, displayName, description, GetIcon(flag), GetColor(flag));
+		return new AddonDiagnosticFlagInfo(flag, displayName, description, GetIcon(flag), GetSeverity(flag));
 	}
 
 	/// <summary>
@@ -80,24 +81,20 @@ public class AddonDiagnosticFlagInfo
 	/// <summary>
 	/// Creates a list of <see cref="AddonDiagnosticFlagInfo"/> from an <see cref="AddonDiagnostic"/>.
 	/// </summary>
+	/// <remarks>
+	/// The free-form messages and the exception texts are not chips: they are spelled out by the diagnostic
+	/// details block of the card. A diagnostic that has nothing but those still gets the generic parse error
+	/// chip, since an addon with problems must not look clean in the list.
+	/// </remarks>
 	public static ImmutableList<AddonDiagnosticFlagInfo> CreateFromDiagnostic(AddonDiagnostic? diagnostic)
 	{
-		if (diagnostic == null || diagnostic.Codes == AddonDiagnosticCode.None)
+		if (diagnostic is null)
 			return [];
 
 		var flags = CreateForFlags(diagnostic.Codes);
 
-		// Add exception flags if present
-		foreach (var exception in diagnostic.Exceptions)
-		{
-			var exceptionFlag = new AddonDiagnosticFlagInfo(
-				AddonDiagnosticCode.GeneralParsingError,
-				exception.Message,
-				exception.StackTrace ?? string.Empty,
-				MaterialIconKind.AlertCircle,
-				diagnostic.IsFatal ? Brushes.Red : Brushes.Orange);
-			flags = flags.Add(exceptionFlag);
-		}
+		if (flags.Count == 0 && (diagnostic.Messages.Count > 0 || diagnostic.Exceptions.Count > 0))
+			flags = flags.Add(Create(AddonDiagnosticCode.GeneralParsingError));
 
 		return flags;
 	}
@@ -127,28 +124,15 @@ public class AddonDiagnosticFlagInfo
 		_ => MaterialIconKind.HelpCircle
 	};
 
-	private static IBrush GetColor(AddonDiagnosticCode flag) => flag switch
+	/// <summary>
+	/// Maps a flag onto the severity of its chip: the flags that make the addon unusable are errors,
+	/// everything else stays a warning over the working addon.
+	/// </summary>
+	private static AddonCardChipSeverity GetSeverity(AddonDiagnosticCode flag) => flag switch
 	{
-		// Fatal-level issues (red)
-		AddonDiagnosticCode.MissingFile => Brushes.Red,
-		AddonDiagnosticCode.FileAccessError => Brushes.Red,
-		AddonDiagnosticCode.GeneralParsingError => Brushes.Red,
-
-		// Critical warnings (orange)
-		AddonDiagnosticCode.MissingFrontmatter => Brushes.Orange,
-		AddonDiagnosticCode.FrontmatterParsingError => Brushes.Orange,
-		AddonDiagnosticCode.FrontmatterDecodingError => Brushes.Orange,
-		AddonDiagnosticCode.MissingName => Brushes.Orange,
-
-		// Medium warnings (gold)
-		AddonDiagnosticCode.NameFormatError => Brushes.Gold,
-		AddonDiagnosticCode.NameFSMismatch => Brushes.Gold,
-		AddonDiagnosticCode.MissingFrontmatterName => Brushes.Gold,
-		AddonDiagnosticCode.MissingDescription => Brushes.Gold,
-
-		// Low warnings (dodger blue)
-		AddonDiagnosticCode.MissingFrontmatterDescription => Brushes.DodgerBlue,
-
-		_ => Brushes.Gray
+		AddonDiagnosticCode.MissingFile => AddonCardChipSeverity.Error,
+		AddonDiagnosticCode.FileAccessError => AddonCardChipSeverity.Error,
+		AddonDiagnosticCode.GeneralParsingError => AddonCardChipSeverity.Error,
+		_ => AddonCardChipSeverity.Warning
 	};
 }

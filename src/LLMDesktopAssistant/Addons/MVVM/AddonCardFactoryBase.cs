@@ -1,7 +1,7 @@
 using System.Diagnostics;
+using System.Text;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.Addons.Removal;
@@ -32,8 +32,11 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// <summary>The order of the chips.</summary>
 		protected const int ChipOrder = 100;
 
+		/// <summary>The order of the type-specific chips: the band between the common chips and the tags.</summary>
+		protected const int TypeChipOrder = 200;
+
 		/// <summary>The order of the tag chips.</summary>
-		protected const int TagOrder = 200;
+		protected const int TagOrder = 300;
 
 		/// <summary>The order of the blocks.</summary>
 		protected const int BlockOrder = 300;
@@ -75,18 +78,19 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			AddChips(context, elements);
 			AddTags(context, elements);
 			AddBlocks(context, elements);
+			AddDiagnosticBlock(context, elements);
 			AddActionRowElements(context, elements);
 			AddActions(context, elements);
 			AddTypeActions(context, elements, ActionOrder + 100);
 
-			var (namePrefix, namePrefixBrush) = GetNamePrefix(context);
+			var (namePrefix, namePrefixKind) = GetNamePrefix(context);
 
 			return new AddonCardViewModel(elements)
 			{
 				Icon = context.Addon.Icon ?? TypeIcon,
 				Name = context.Addon.NameKey,
 				NamePrefix = namePrefix,
-				NamePrefixBrush = namePrefixBrush,
+				NamePrefixKind = namePrefixKind,
 				Subtitle = GetSubtitle(context),
 				Description = context.Addon.DescriptionKey,
 				ResetCommand = new RelayCommand(context.Reset)
@@ -196,12 +200,13 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		}
 
 		/// <summary>
-		/// Gets the name prefix of the card. By default the card has none; the addon source is shown by
-		/// the source chip instead.
+		/// Gets the name prefix of the card and the theme role it is painted with. By default the card has no
+		/// prefix; the addon source is shown by the source chip instead.
 		/// </summary>
-		protected virtual (LocaleKeyBase? Prefix, IBrush? Brush) GetNamePrefix(AddonCardContext<TAddon, TChange> context)
+		protected virtual (LocaleKeyBase? Prefix, AddonCardNamePrefixKind Kind) GetNamePrefix(
+			AddonCardContext<TAddon, TChange> context)
 		{
-			return (null, null);
+			return (null, AddonCardNamePrefixKind.Default);
 		}
 
 		/// <summary>
@@ -229,15 +234,19 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			AddSourceChip(context, elements, ChipOrder);
 			AddCategoryChip(context, elements, ChipOrder + 1);
 			AddDiagnosticChips(context, elements, ChipOrder + 10);
-			AddTypeChips(context, elements, ChipOrder + 100);
+			AddTypeChips(context, elements, TypeChipOrder);
 		}
 
 		/// <summary>
 		/// Adds the chip that shows where the addon comes from. It is drawn without a border and dimmed,
-		/// so that it does not compete with the meaningful chips.
+		/// so that it does not compete with the meaningful chips. An addon of unknown origin gets no chip:
+		/// the chip would only say that the card does not know.
 		/// </summary>
 		protected virtual void AddSourceChip(AddonCardContext<TAddon, TChange> context, List<IAddonCardElement> elements, int order)
 		{
+			if (context.Addon.AddonSource is AddonSource.Unknown)
+				return;
+
 			elements.Add(new AddonCardChip
 			{
 				Order = order,
@@ -273,13 +282,13 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		{
 			foreach (var flag in AddonDiagnosticFlagInfo.CreateFromDiagnostic(context.Addon.Diagnostic))
 			{
-				elements.Add(new AddonCardChip
+				elements.Add(new AddonCardSeverityChip
 				{
 					Order = order++,
-					Brush = flag.Color,
+					Severity = flag.Severity,
 					Icon = flag.Icon,
-					Label = Locale.GetConstKey(flag.DisplayName),
-					ToolTip = string.IsNullOrWhiteSpace(flag.Description) ? null : Locale.GetConstKey(flag.Description)
+					Label = flag.DisplayName,
+					ToolTip = flag.Description
 				});
 			}
 		}
@@ -440,6 +449,38 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				Visibility = visibility,
 				Chips = chips.ToImmutable()
 			});
+		}
+
+		/// <summary>
+		/// Adds the details block that spells out the free-form diagnostic of the addon: the messages and the
+		/// exception texts, which do not fit into a chip. Does nothing when the diagnostic carries neither.
+		/// </summary>
+		protected virtual void AddDiagnosticBlock(AddonCardContext<TAddon, TChange> context, List<IAddonCardElement> elements)
+		{
+			var diagnostic = context.Addon.Diagnostic;
+
+			if (diagnostic is null)
+				return;
+
+			var builder = new StringBuilder();
+
+			foreach (var message in diagnostic.Messages)
+			{
+				if (string.IsNullOrWhiteSpace(message))
+					continue;
+
+				builder.AppendLine(message.Trim());
+			}
+
+			foreach (var exception in diagnostic.Exceptions)
+			{
+				builder.AppendLine($"{exception.GetType().Name}: {exception.Message}");
+
+				if (!string.IsNullOrWhiteSpace(exception.StackTrace))
+					builder.AppendLine(exception.StackTrace);
+			}
+
+			AddTextBlock(elements, Locale.GetKey("card.diagnostic"), builder.ToString(), BlockOrder + 40);
 		}
 
 		/// <summary>

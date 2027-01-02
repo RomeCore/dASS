@@ -1,7 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Avalonia.Media;
 using LLMDesktopAssistant.Addons.MVVM;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
 using LLMDesktopAssistant.LLM.MVVM.Settings;
@@ -45,13 +44,16 @@ namespace LLMDesktopAssistant.Tools.MVVM
 		protected override VisualIconKind TypeIcon => MaterialIconKind.Wrench;
 
 		/// <inheritdoc/>
-		protected override (LocaleKeyBase? Prefix, IBrush? Brush) GetNamePrefix(AddonCardContext<ToolInfo, ToolChange> context) =>
+		protected override (LocaleKeyBase? Prefix, AddonCardNamePrefixKind Kind) GetNamePrefix(
+			AddonCardContext<ToolInfo, ToolChange> context) =>
 			context.Addon.ToolSource switch
 			{
-				ToolSource.MCP => (Locale.GetKey("tool.source.mcp"), Brushes.LightGreen),
-				ToolSource.Script => (Locale.GetKey("tool.source.script"), Brushes.Magenta),
-				ToolSource.AdHoc => (Locale.GetKey("tool.source.ad-hoc"), Brushes.Gray),
-				_ => (null, null)
+				// A scriptable tool is the one the user edits here, so it takes the accent; an MCP tool comes
+				// from an outside server and reads as informational, an ad-hoc one is deliberately quiet.
+				ToolSource.Script => (Locale.GetKey("tool.source.script"), AddonCardNamePrefixKind.Accent),
+				ToolSource.MCP => (Locale.GetKey("tool.source.mcp"), AddonCardNamePrefixKind.Info),
+				ToolSource.AdHoc => (Locale.GetKey("tool.source.ad-hoc"), AddonCardNamePrefixKind.Muted),
+				_ => (null, AddonCardNamePrefixKind.Default)
 			};
 
 		/// <inheritdoc/>

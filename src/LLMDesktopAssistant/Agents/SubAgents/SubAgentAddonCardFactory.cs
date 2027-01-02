@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using LLMDesktopAssistant.Addons;
 using LLMDesktopAssistant.Addons.MVVM;
 using LLMDesktopAssistant.Addons.MVVM.Elements;
@@ -66,7 +65,7 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 				addon.AllowedTools.Count + addon.AvailableTools.Count + addon.DisallowedTools.Count);
 			AddCountChip(elements, order++, MaterialIconKind.Cards, "card.sub_agents.skills.badge", addon.Skills.Count);
 			AddCountChip(elements, order++, MaterialIconKind.RobotHappy, "card.sub_agents.sub_agents.badge", addon.SubAgents.Count);
-			AddCountChip(elements, order, MaterialIconKind.Database, "card.sub_agents.memory_blocks.badge", addon.MemoryBlocks.Count);
+			AddCountChip(elements, order++, MaterialIconKind.Database, "card.sub_agents.memory_blocks.badge", addon.MemoryBlocks.Count);
 
 			AddLinkIssueChips(elements, context.Services, addon, order);
 		}
@@ -126,10 +125,10 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 				};
 				var label = Locale.GetFormattedKey(key, issue.Name);
 
-				elements.Add(new AddonCardChip
+				elements.Add(new AddonCardSeverityChip
 				{
 					Order = order++,
-					Brush = Brushes.OrangeRed,
+					Severity = AddonCardChipSeverity.Error,
 					Icon = MaterialIconKind.AlertCircle,
 					Label = label,
 					ToolTip = label

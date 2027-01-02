@@ -211,7 +211,7 @@ public class AddonCardsDebugPageViewModel : ViewModelBase
 		{
 			Icon = MaterialIconKind.RobotHappy,
 			NamePrefix = T("Scriptable"),
-			NamePrefixBrush = Brushes.MediumPurple,
+			NamePrefixKind = AddonCardNamePrefixKind.Accent,
 			Name = T("Agent-level sub-agent"),
 			Description = T("Override slots are present but untouched: no accent markers, the reset button appears only after you change something.")
 		};

@@ -18,6 +18,7 @@ metadata.author: Author
 metadata.compatibility: Compatibility
 metadata.license: License
 metadata.version: Version
+diagnostic: Diagnostics
 tag.filter: Filter by this tag
 state.enabled: Toggle the enabled state
 state.visibility.hint: How much of the addon the prompt announces

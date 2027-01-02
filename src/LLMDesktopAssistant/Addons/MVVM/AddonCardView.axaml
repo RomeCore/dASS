@@ -96,6 +96,24 @@
 			<Setter Property="Foreground" Value="{DynamicResource StatusErrorBase}"/>
 		</Style>
 
+		<!-- Name prefix: a label of provenance, never a hand-painted shade. Each class is a colour role of the
+			 theme, so the prefix follows a theme variant switch. -->
+		<Style Selector="TextBlock.namePrefix">
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+		</Style>
+
+		<Style Selector="TextBlock.namePrefix.accent">
+			<Setter Property="Foreground" Value="{DynamicResource AccentBase}"/>
+		</Style>
+
+		<Style Selector="TextBlock.namePrefix.info">
+			<Setter Property="Foreground" Value="{DynamicResource StatusInfoBase}"/>
+		</Style>
+
+		<Style Selector="TextBlock.namePrefix.muted">
+			<Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
+		</Style>
+
 		<!-- A card that holds child cards: the border is emphasized. -->
 		<Style Selector="Border.addonCard.group">
 			<Setter Property="BorderBrush" Value="{DynamicResource PrimaryBase}"/>
@@ -114,7 +132,7 @@
 		</Style>
 
 		<Style Selector="ToggleButton.cardExpander:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Background" Value="#22FFFFFF"/>
+			<Setter Property="Background" Value="{DynamicResource ControlBackgroundHover}"/>
 			<Setter Property="BorderBrush" Value="Transparent"/>
 		</Style>
 
@@ -251,6 +269,7 @@
 			 Must be listed BEFORE the plain chip so that a chip with a severity wins. -->
 		<DataTemplate x:DataType="cards:IAddonCardSeverityChip">
 			<Border Classes="cardChip"
+							Classes.noBorder="{Binding !HasBorder}"
 							Classes.success="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Success}"
 							Classes.warning="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Warning}"
 							Classes.error="{Binding Severity, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Error}"
@@ -380,10 +399,13 @@
 													  Width="20" Height="20"
 													  VerticalAlignment="Center"/>
 					<TextBlock Text="{loc:Loc {Binding NamePrefix}}"
+									   Classes="namePrefix"
+									   Classes.accent="{Binding NamePrefixKind, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Accent}"
+									   Classes.info="{Binding NamePrefixKind, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Info}"
+									   Classes.muted="{Binding NamePrefixKind, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Muted}"
 									   FontWeight="Bold"
 									   VerticalAlignment="Center"
 									   TextTrimming="CharacterEllipsis"
-									   Foreground="{Binding NamePrefixBrush, TargetNullValue=White}"
 									   IsVisible="{Binding HasNamePrefix}"/>
 					<TextBlock Text="{loc:Loc {Binding Name}}"
 									   FontWeight="Bold"

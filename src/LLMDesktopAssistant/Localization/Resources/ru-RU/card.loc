@@ -18,6 +18,7 @@ metadata.author: Автор
 metadata.compatibility: Совместимость
 metadata.license: Лицензия
 metadata.version: Версия
+diagnostic: Диагностика
 tag.filter: Фильтровать по этому тегу
 state.enabled: Включить или выключить
 state.visibility.hint: Насколько аддон объявляется в промпте

@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using LLMDesktopAssistant.Localization;
 using LLMDesktopAssistant.Utils;
@@ -33,14 +32,14 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		public VisualIconKind? Icon { get; init; }
 
 		/// <summary>
-		/// Gets the brush used to paint the name prefix of the addon.
-		/// </summary>
-		public IBrush? NamePrefixBrush { get; init; }
-
-		/// <summary>
 		/// Gets the name prefix of the addon.
 		/// </summary>
 		public LocaleKeyBase? NamePrefix { get; init; }
+
+		/// <summary>
+		/// Gets the theme role the name prefix is painted with.
+		/// </summary>
+		public AddonCardNamePrefixKind NamePrefixKind { get; init; }
 
 		/// <summary>
 		/// Gets the display name of the addon.
