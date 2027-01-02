@@ -428,7 +428,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 		/// Adds a details block with one chip per label. Does nothing when there are no labels.
 		/// </summary>
 		protected static void AddChipsBlock(List<IAddonCardElement> elements, LocaleKeyBase title, VisualIconKind? icon,
-			IEnumerable<string> labels, int order = BlockOrder + 20, AddonCardBlockVisibility visibility = AddonCardBlockVisibility.Details)
+			IEnumerable<LocaleKeyBase> labels, int order = BlockOrder + 20, AddonCardBlockVisibility visibility = AddonCardBlockVisibility.Details)
 		{
 			ImmutableList<IAddonCardChip>.Builder chips = ImmutableList.CreateBuilder<IAddonCardChip>();
 
@@ -436,7 +436,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 				chips.Add(new AddonCardChip
 				{
 					Icon = icon,
-					Label = Locale.GetConstKey(label)
+					Label = label
 				});
 
 			if (chips.Count == 0)
@@ -493,18 +493,31 @@ namespace LLMDesktopAssistant.Addons.MVVM
 			ImmutableList<IAddonCardChip>.Builder chips = ImmutableList.CreateBuilder<IAddonCardChip>();
 
 			foreach (var (type, value) in context.Addon.Metadata)
+			{
+				if (string.IsNullOrWhiteSpace(value))
+					continue;
+
+				// The value is data and stays a constant; the label of the field is a key, so it keeps following
+				// a language change and rides on the tooltip instead of eating half of the chip.
 				chips.Add(new AddonCardChip
 				{
 					Icon = GetMetadataIcon(type),
-					Label = Locale.GetConstKey($"{Locale.Get($"card.metadata.{type.ToString().ToLowerInvariant()}")}: {value}")
+					Label = Locale.GetConstKey(value),
+					ToolTip = Locale.GetKey($"card.metadata.{type.ToString().ToLowerInvariant()}")
 				});
+			}
 
 			foreach (var (key, value) in context.Addon.AdditionalMetadata)
+			{
+				if (string.IsNullOrWhiteSpace(key))
+					continue;
+
 				chips.Add(new AddonCardChip
 				{
 					Icon = MaterialIconKind.CardText,
-					Label = Locale.GetConstKey($"{key}: {value}")
+					Label = Locale.GetConstKey(string.IsNullOrWhiteSpace(value) ? key : $"{key}: {value}")
 				});
+			}
 
 			if (chips.Count == 0)
 				return;
@@ -603,7 +616,7 @@ namespace LLMDesktopAssistant.Addons.MVVM
 
 		/// <summary>Gets the description of the delete confirmation dialog for the given addon.</summary>
 		protected virtual LocaleKeyBase GetDeleteDialogDescription(TAddon addon) =>
-			Locale.GetConstKey(Locale.Format("card.delete.confirm", addon.Path ?? addon.Name));
+			Locale.GetFormattedKey("card.delete.confirm", addon.Path ?? addon.Name);
 
 		private void OpenFile(string path)
 		{

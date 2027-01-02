@@ -30,7 +30,7 @@ namespace LLMDesktopAssistant.Tools.MVVM
 
 		private static readonly ImmutableList<AddonCardSelectorOption<ToolApprovalLevel?>> _approvalOptions =
 			[.. ToolApprovalLevelItem.All.Select(item =>
-				new AddonCardSelectorOption<ToolApprovalLevel?>(item.Value, Locale.GetConstKey(item.DisplayName)))];
+				new AddonCardSelectorOption<ToolApprovalLevel?>(item.Value, item.DisplayName))];
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="ToolAddonCardFactory"/> class.

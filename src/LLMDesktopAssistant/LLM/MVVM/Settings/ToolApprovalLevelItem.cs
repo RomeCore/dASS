@@ -14,15 +14,15 @@ public class ToolApprovalLevelItem
 	public ToolApprovalLevel? Value { get; }
 
 	/// <summary>
-	/// Localized display name.
+	/// The reactive display name; the item is cached for the lifetime of the app, so a plain string would
+	/// freeze the language it was created in.
 	/// </summary>
-	public string DisplayName { get; }
+	public LocaleKeyBase DisplayName { get; }
 
 	public ToolApprovalLevelItem(ToolApprovalLevel? value)
 	{
 		Value = value;
-		var key = $"settings.tool.approval_level.{(value?.ToString().ToLower() ?? "default")}";
-		DisplayName = Locale.Get(key);
+		DisplayName = Locale.GetKey($"settings.tool.approval_level.{(value?.ToString().ToLowerInvariant() ?? "default")}");
 	}
 
 	/// <summary>

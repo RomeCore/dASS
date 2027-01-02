@@ -316,7 +316,7 @@
 
 				<ComboBox.ItemTemplate>
 					<DataTemplate x:DataType="sett:ToolApprovalLevelItem">
-						<TextBlock Text="{Binding DisplayName}"/>
+						<TextBlock Text="{loc:Loc {Binding DisplayName}}"/>
 					</DataTemplate>
 				</ComboBox.ItemTemplate>
 

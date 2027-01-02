@@ -65,7 +65,7 @@ namespace LLMDesktopAssistant.Prompting.Skills
 			{
 				Order = order,
 				Icon = MaterialIconKind.Wrench,
-				Label = Locale.GetConstKey(Locale.Format("card.skills.tools.badge", toolCount))
+				Label = Locale.GetFormattedKey("card.skills.tools.badge", toolCount.ToString())
 			});
 		}
 
@@ -99,7 +99,7 @@ namespace LLMDesktopAssistant.Prompting.Skills
 		private static int CountTools(SkillInfo addon) =>
 			addon.AllowedTools.Count + addon.AvailableTools.Count + addon.DisallowedTools.Count;
 
-		private static IEnumerable<string> FormatTools(ImmutableList<ToolNameWithSpecifier> tools) =>
-			tools.Select(tool => tool.Specifier is null ? tool.ToolName : $"{tool.ToolName}({tool.Specifier})");
+		private static IEnumerable<LocaleKeyBase> FormatTools(ImmutableList<ToolNameWithSpecifier> tools) =>
+			tools.Select(tool => Locale.GetConstKey(tool.Specifier is null ? tool.ToolName : $"{tool.ToolName}({tool.Specifier})"));
 	}
 }

@@ -88,10 +88,12 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 				FormatTools(addon.AvailableTools), order++);
 			AddChipsBlock(elements, Locale.GetKey("card.sub_agents.tools.disallowed"), MaterialIconKind.Close,
 				FormatTools(addon.DisallowedTools), order++);
-			AddChipsBlock(elements, Locale.GetKey("card.sub_agents.skills"), MaterialIconKind.Cards, addon.Skills, order++);
-			AddChipsBlock(elements, Locale.GetKey("card.sub_agents.sub_agents"), MaterialIconKind.RobotHappy, addon.SubAgents, order++);
+			AddChipsBlock(elements, Locale.GetKey("card.sub_agents.skills"), MaterialIconKind.Cards,
+				addon.Skills.Select(Locale.GetConstKey), order++);
+			AddChipsBlock(elements, Locale.GetKey("card.sub_agents.sub_agents"), MaterialIconKind.RobotHappy,
+				addon.SubAgents.Select(Locale.GetConstKey), order++);
 			AddChipsBlock(elements, Locale.GetKey("card.sub_agents.memory_blocks"), MaterialIconKind.Database,
-				addon.MemoryBlocks.Keys, order);
+				addon.MemoryBlocks.Keys.Select(Locale.GetConstKey), order);
 
 			AddTextBlock(elements, Locale.GetKey("card.body"), addon.BodyGetter(addon), BlockOrder + 20);
 			AddMetadataBlock(context, elements, order: BlockOrder + 30);
@@ -145,11 +147,11 @@ namespace LLMDesktopAssistant.Agents.SubAgents
 			{
 				Order = order,
 				Icon = icon,
-				Label = Locale.GetConstKey(Locale.Format(key, count))
+				Label = Locale.GetFormattedKey(key, count.ToString())
 			});
 		}
 
-		private static IEnumerable<string> FormatTools(ImmutableList<ToolNameWithSpecifier> tools) =>
-			tools.Select(tool => tool.Specifier is null ? tool.ToolName : $"{tool.ToolName}({tool.Specifier})");
+		private static IEnumerable<LocaleKeyBase> FormatTools(ImmutableList<ToolNameWithSpecifier> tools) =>
+			tools.Select(tool => Locale.GetConstKey(tool.Specifier is null ? tool.ToolName : $"{tool.ToolName}({tool.Specifier})"));
 	}
 }
